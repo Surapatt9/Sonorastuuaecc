@@ -1,0 +1,8 @@
+node_modules
+.next
+out
+artifact
+public
+test-results
+package-lock.json
+src/audio/instruments/*.json

@@ -1,0 +1,251 @@
+/**
+ * Project document model.
+ *
+ * Musical time is stored in beats (1 beat = one quarter note) and audio time in seconds, so tempo can change at any
+ * moment without touching recorded material. The document holds no audio: clips point at assets by id.
+ */
+
+export const PROJECT_VERSION = 2;
+
+export type Id = string;
+export type TrackType = 'audio' | 'midi' | 'instrument' | 'drum';
+export type Mode = 'major' | 'minor';
+
+export interface TimeSignature {
+  beats: number;
+  unit: number;
+}
+export interface MusicalKey {
+  tonic: number;
+  mode: Mode;
+}
+
+export interface Note {
+  id: Id;
+  /** MIDI pitch 0–127 */
+  pitch: number;
+  /** beats from the start of the clip's content */
+  start: number;
+  duration: number;
+  /** 1–127 */
+  velocity: number;
+}
+
+/** Region of the content that repeats while the clip is longer than it. */
+export interface LoopRegion {
+  start: number;
+  length: number;
+}
+
+interface ClipBase {
+  id: Id;
+  name: string;
+  /** beats from the start of the song */
+  start: number;
+  muted?: boolean;
+}
+
+export interface MidiClip extends ClipBase {
+  kind: 'midi';
+  /** visible length in beats */
+  length: number;
+  /** beats into the content where the clip starts */
+  offset: number;
+  loop: LoopRegion | null;
+  notes: Note[];
+  /** 0–100 % : delays every second 16th */
+  swing?: number;
+}
+
+export interface Take {
+  id: Id;
+  name: string;
+  assetId: Id;
+  start: number;
+  offset: number;
+  duration: number;
+}
+
+export interface AudioClip extends ClipBase {
+  kind: 'audio';
+  assetId: Id;
+  /** seconds into the asset where the clip starts */
+  offset: number;
+  /** visible length in seconds */
+  duration: number;
+  loop: LoopRegion | null;
+  /** dB */
+  gain: number;
+  fadeIn: number;
+  fadeOut: number;
+  /** every recording pass that landed here; nothing is ever overwritten */
+  takes?: Take[];
+  activeTake?: Id;
+}
+
+export type Clip = MidiClip | AudioClip;
+
+export type ParamValue = number | string | boolean;
+export type Params = Record<string, ParamValue>;
+
+export type EffectType = 'eq' | 'compressor' | 'reverb' | 'delay' | 'chorus' | 'phaser' | 'flanger' | 'distortion' | 'gate' | 'limiter';
+
+export interface EffectInstance {
+  id: Id;
+  type: EffectType;
+  enabled: boolean;
+  params: Params;
+}
+
+export interface PadState {
+  gain?: number;
+  pan?: number;
+  tune?: number;
+  decay?: number;
+  mute?: boolean;
+}
+
+export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'played';
+export interface ArpState {
+  enabled: boolean;
+  mode: ArpMode;
+  /** follow the song's tempo with `division`, or run freely at `hz` */
+  sync: boolean;
+  division: string;
+  hz: number;
+  octaves: number;
+  /** % of a step that a note sounds */
+  gate: number;
+  /** % */
+  swing: number;
+  /** keep playing after the keys are let go, until the next chord */
+  hold: boolean;
+}
+
+export interface InstrumentState {
+  presetId: string;
+  params: Params;
+  /** drum kits only: per-pad overrides, keyed by MIDI note */
+  pads?: Record<string, PadState>;
+  /** effects that belong to the sound itself; undefined means "as the preset has them" */
+  fx?: EffectInstance[];
+  arp?: ArpState;
+  /** name of the user's own preset this sound was loaded from */
+  label?: string;
+}
+
+/** A value drawn along the song. Points are sorted by beat. */
+export interface AutoPoint {
+  beat: number;
+  /** in the unit of the control it moves */
+  value: number;
+  /** shape of the way to the next point: 0 straight, −1 … 1 bent, 'hold' jumps at the next point */
+  curve: number | 'hold';
+}
+export interface AutoLane {
+  id: Id;
+  /** 'volume' | 'pan' | 'pitch' | 'mod' | 'inst:<key>' | 'ifx:<effect>:<key>' | 'fx:<effect>:<key>' */
+  target: string;
+  points: AutoPoint[];
+  enabled: boolean;
+}
+
+export type MidiOutput =
+  { type: 'internal' } | { type: 'track'; trackId: Id } | { type: 'device'; deviceId: string; deviceName: string; channel: number };
+
+export type InputChannel = 'mono-1' | 'mono-2' | 'stereo';
+export interface AudioInputConfig {
+  deviceId: string;
+  deviceLabel?: string;
+  channel: InputChannel;
+  /** dB, applied before recording */ gain?: number;
+}
+
+export interface Track {
+  id: Id;
+  type: TrackType;
+  name: string;
+  color: string;
+  /** dB, SILENCE_DB and below is silence */
+  volume: number;
+  /** -1 (left) … 1 (right) */
+  pan: number;
+  mute: boolean;
+  solo: boolean;
+  clips: Clip[];
+  effects: EffectInstance[];
+  automation?: AutoLane[];
+  instrument?: InstrumentState;
+  input?: AudioInputConfig;
+  midiOut?: MidiOutput;
+}
+
+export interface MasterChannel {
+  volume: number;
+  effects: EffectInstance[];
+}
+
+export interface SongLoop {
+  enabled: boolean;
+  start: number;
+  end: number;
+}
+export interface Marker {
+  id: Id;
+  beat: number;
+  name: string;
+}
+
+export interface Project {
+  id: Id;
+  version: number;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  bpm: number;
+  timeSignature: TimeSignature;
+  key: MusicalKey;
+  loop: SongLoop;
+  markers: Marker[];
+  tracks: Track[];
+  master: MasterChannel;
+  /** entry of the song database this project belongs to */
+  songId?: Id;
+  /** files of that song which have been brought into this project */
+  songFiles?: Id[];
+}
+
+export type AssetKind = 'recording' | 'import' | 'render' | 'library';
+
+/** Describes one audio file. The bytes live in a separate store. */
+export interface AssetMeta {
+  id: Id;
+  name: string;
+  kind: AssetKind;
+  mime: string;
+  sampleRate: number;
+  channels: number;
+  duration: number;
+  bytes: number;
+  createdAt: number;
+  /** project the file was first added to */
+  projectId: Id | null;
+}
+
+export const SILENCE_DB = -60;
+export const MIN_BPM = 20;
+export const MAX_BPM = 300;
+export const TRACK_COLORS = [
+  '#ee8a7c',
+  '#e79a55',
+  '#d3ac3d',
+  '#a9ba4f',
+  '#6fc47c',
+  '#3fc7a8',
+  '#3dbfd0',
+  '#62b0ee',
+  '#8f9ff5',
+  '#b590ee',
+  '#d986d3',
+  '#ea82a8',
+] as const;

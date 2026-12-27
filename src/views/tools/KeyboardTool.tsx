@@ -1,0 +1,265 @@
+'use client';
+import { clsx } from 'clsx';
+import { LoaderCircle, RotateCcw } from 'lucide-react';
+import { createEffect, EFFECTS } from '@/audio/effects/defs';
+import {
+  CATEGORIES,
+  ENGINE_PARAMS,
+  getPreset,
+  instrumentFromPreset,
+  KEYBOARD_SOUNDS,
+  presetsIn,
+  type InstrumentPreset,
+} from '@/audio/instruments/presets';
+import { n, num, type NumberParam } from '@/model/params';
+import type { EffectType, InstrumentState } from '@/model/types';
+import { toggleFavorite, useFavorite } from '@/studio/presets';
+import { kindOf, useSource, type Source } from '@/studio/sources';
+import { retrySound, useSoundState } from '@/studio/useSound';
+import { useSettings } from '@/store/settings';
+import { Button } from '@/ui/Button';
+import { useSize } from '@/ui/canvas';
+import { Select } from '@/ui/Fields';
+import { Knob } from '@/ui/Knob';
+import { PianoKeys, PlayControls } from '../shared/Keyboard';
+import { MidiStatus } from '../studio/panels/InstrumentPanel';
+import { ParamKnob, type Auto } from '../shared/ParamControls';
+import { PresetShelf, StarButton } from '../shared/PresetShelf';
+import { ChordRow, KeyChoice, Playing, SustainButton, TouchControl, TransposeControl, useKey, useTouch, Wheels } from './play';
+import { SourceBar } from './SourceBar';
+
+const def = (p: InstrumentPreset, key: string): NumberParam | undefined =>
+  ENGINE_PARAMS[p.engine].find((d): d is NumberParam => d.kind === 'number' && d.key === key);
+const MIX = (type: EffectType): NumberParam => num(`${type}Mix`, EFFECTS[type].name, 0, 100, 0, { unit: '%', step: 1 });
+
+/** how much of one effect is in the sound; the first turn brings the effect along */
+export function MixKnob({ src, type }: { src: Source; type: EffectType }) {
+  const e = src.fx.find((x) => x.type === type);
+  const base = EFFECTS[type].params.find((d) => d.key === 'mix');
+  const value = e?.enabled ? n(e.params, 'mix', base?.kind === 'number' ? base.default : 0) : 0;
+  return (
+    <Knob
+      def={MIX(type)}
+      value={value}
+      onChange={(v) =>
+        src.setFx(
+          `ปรับ ${EFFECTS[type].name}`,
+          (fx) => {
+            let x = fx.find((k) => k.type === type);
+            if (!x) {
+              x = { ...createEffect(type), id: `own-${type}` };
+              fx.push(x);
+            }
+            x.enabled = v > 0;
+            if (v > 0) x.params.mix = v;
+          },
+          `mix.${type}`,
+        )
+      }
+      onEnd={src.end}
+    />
+  );
+}
+/** has anything been changed since the sound was chosen? */
+export function touched(s: InstrumentState): boolean {
+  const base = instrumentFromPreset(s.presetId);
+  return !!s.fx || (!!s.pads && Object.keys(s.pads).length > 0) || Object.entries(base.params).some(([k, v]) => (s.params[k] ?? v) !== v);
+}
+export function ResetSound({ src }: { src: Source }) {
+  if (!touched(src.state)) return null;
+  return (
+    <Button
+      size="sm"
+      look="quiet"
+      className="h-[30px]!"
+      icon={<RotateCcw size={13} />}
+      onClick={() =>
+        src.load({ ...instrumentFromPreset(src.preset.id), ...(src.state.arp ? { arp: src.state.arp } : {}) }, 'คืนค่าเดิมของเสียง')
+      }
+    >
+      คืนค่าเดิม
+    </Button>
+  );
+}
+export function SoundStatus({ id }: { id: string }) {
+  const s = useSoundState(id);
+  if (s === 'loading')
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-dim">
+        <LoaderCircle size={13} className="animate-spin" />
+        กำลังโหลดเสียง
+      </span>
+    );
+  return s === 'error' ? (
+    <Button size="sm" onClick={() => retrySound(id)}>
+      โหลดเสียงไม่สำเร็จ ลองใหม่
+    </Button>
+  ) : null;
+}
+
+function Sound({ id, active, onPick }: { id: string; active: boolean; onPick: (id: string) => void }) {
+  const p = getPreset(id);
+  const star = useFavorite(id);
+  return (
+    <li className={clsx('flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
+      <button
+        type="button"
+        aria-pressed={active}
+        data-tip={p.about}
+        onClick={() => onPick(id)}
+        className={clsx('h-8 min-w-0 flex-1 truncate rounded-sm px-2 text-left text-sm', active && 'font-semibold text-ink')}
+      >
+        {p.name}
+      </button>
+      <StarButton on={star} name={p.name} onClick={() => toggleFavorite(id)} size={26} />
+    </li>
+  );
+}
+/** instruments of every other kind that is played with keys */
+function Others({ value, onPick }: { value: string; onPick: (id: string) => void }) {
+  const groups = CATEGORIES.filter((c) => !['drums', 'pro'].includes(c.id)).map((c) => ({
+    ...c,
+    list: presetsIn(c.id).filter((p) => !KEYBOARD_SOUNDS.includes(p.id)),
+  }));
+  const own = groups.some((g) => g.list.some((p) => p.id === value));
+  return (
+    <Select label="เครื่องดนตรีอื่น" value={own ? value : ''} onChange={(e) => onPick(e.target.value)} className="h-[30px]! w-full">
+      <option value="" disabled>
+        เครื่องดนตรีอื่น…
+      </option>
+      {groups
+        .filter((g) => g.list.length)
+        .map((g) => (
+          <optgroup key={g.id} label={g.label}>
+            {g.list.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+    </Select>
+  );
+}
+
+export function KeyboardTool({ page }: { page?: boolean }) {
+  const [box, { w, h }] = useSize<HTMLDivElement>();
+  const src = useSource('keys');
+  const key = useKey();
+  const touch = useTouch();
+  const favorites = useSettings((s) => s.favorites);
+  const { preset, params, track, to } = src;
+  const wide = w >= 760;
+  const auto: Auto | undefined = track ? { track, prefix: 'inst' } : undefined;
+  const sounds = [...KEYBOARD_SOUNDS].sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)));
+  const knob = (k: string, label?: string) => {
+    const d = def(preset, k);
+    return (
+      d && (
+        <ParamKnob
+          key={k}
+          auto={auto}
+          def={label ? { ...d, label } : d}
+          value={n(params, k, d.default)}
+          onChange={(v) => src.set({ [k]: v })}
+          onEnd={src.end}
+        />
+      )
+    );
+  };
+  const shelf = (
+    <PresetShelf
+      kind="sound"
+      title="Piano Preset ของฉัน"
+      name={src.name}
+      current={() => src.state}
+      filter={(p) => kindOf(p.data.presetId) === 'keys'}
+      detail={(p) => getPreset(p.data.presetId).name}
+      active={(p) => src.state.label === p.name && src.state.presetId === p.data.presetId}
+      onLoad={(p) => src.load({ ...p.data, label: p.name })}
+      empty="ปรับเสียงจนถูกใจแล้วกดบันทึก เรียกใช้ได้ในทุกเพลง"
+    />
+  );
+  const chords = (
+    <div className="flex items-center gap-2">
+      <KeyChoice />
+      <ChordRow to={to} low={Math.max(48, preset.low)} />
+    </div>
+  );
+  return (
+    <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
+      <SourceBar kind="keys" src={src} page={page}>
+        {!wide && (
+          <Select
+            label="เลือกเสียง"
+            value={KEYBOARD_SOUNDS.includes(preset.id) ? preset.id : ''}
+            onChange={(e) => src.pick(e.target.value)}
+            className="h-[30px]! w-44"
+          >
+            {!KEYBOARD_SOUNDS.includes(preset.id) && <option value="">{preset.name}</option>}
+            {KEYBOARD_SOUNDS.map((id) => (
+              <option key={id} value={id}>
+                {getPreset(id).name}
+              </option>
+            ))}
+          </Select>
+        )}
+        <SoundStatus id={preset.id} />
+        <ResetSound src={src} />
+      </SourceBar>
+      <div className="flex min-h-0 flex-1">
+        {wide && (
+          <div className="flex w-60 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-2.5">
+            <ul aria-label="เสียงคีย์บอร์ด">
+              {sounds.map((id) => (
+                <Sound key={id} id={id} active={preset.id === id} onPick={src.pick} />
+              ))}
+            </ul>
+            <Others value={preset.id} onPick={src.pick} />
+            <div className="border-t border-line pt-2.5">{shelf}</div>
+          </div>
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 max-sm:p-3">
+          <header className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-xl font-semibold tracking-tight">{src.name}</h2>
+            <p className="min-w-0 flex-1 basis-60 text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
+          </header>
+          {!wide && chords}
+          <div role="group" aria-label="ปรับเสียง" className="-ml-2 flex flex-wrap gap-y-3">
+            {knob('level', 'Volume')}
+            {knob('attack')}
+            {knob('release', 'Release')}
+            <MixKnob src={src} type="reverb" />
+            <MixKnob src={src} type="chorus" />
+            {knob('tone')}
+            {knob('cutoff')}
+            {knob('body')}
+            {knob('drive')}
+            {knob('tremolo')}
+            {knob('dynamics')}
+          </div>
+          {wide && chords}
+          {h > 620 && wide && <Playing to={to} big className="min-h-24 flex-1" />}
+          {!wide && (
+            <div className="flex flex-col gap-3">
+              <Others value={preset.id} onPick={src.pick} />
+              {shelf}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
+        <PlayControls drum={false} plain />
+        <TransposeControl />
+        <SustainButton />
+        <TouchControl />
+        <MidiStatus />
+        {!(h > 620 && wide) && <Playing to={to} className="min-w-40 flex-1 justify-end" />}
+      </div>
+      <div className="flex shrink-0" style={{ height: Math.round(Math.min(260, Math.max(112, h * 0.31))) }}>
+        <Wheels to={to} />
+        <PianoKeys preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
+      </div>
+    </div>
+  );
+}

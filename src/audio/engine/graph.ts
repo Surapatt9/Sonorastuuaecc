@@ -1,0 +1,286 @@
+import { audibleTracks } from '@/model/clips';
+import { dbToGain } from '@/model/time';
+import type { Id, InstrumentState, Project, Track } from '@/model/types';
+import { restValue, targetsOf } from '../automation/targets';
+import { write } from '../automate';
+import type { Instrument } from '../instruments/types';
+import { loadWorklet } from '../worklets/load';
+import { EffectChain } from './chain';
+import { Meter } from './meter';
+import { InstrumentUnit } from './unit';
+
+const TAU = 0.012;
+const MAX_COMP = 0.2;
+
+/** −1.5 dB at the sides: the middle ground between mono sources (which add up) and wide ones (which do not) */
+export const panTrim = (pan: number): number => Math.pow(10, (-1.5 * Math.abs(pan)) / 20);
+
+/** One track: instrument or clips → effects → delay compensation → fader and pan → master */
+export class TrackChannel {
+  readonly input: GainNode;
+  readonly chain: EffectChain;
+  readonly meter: Meter | null;
+  private unit: InstrumentUnit | null = null;
+  private readonly align: DelayNode;
+  private readonly fader: GainNode;
+  /** volume and pan curves have their own nodes behind the fader; they exist once a curve does */
+  private curve: { gain: GainNode; pan: StereoPannerNode } | null = null;
+  private readonly dest: AudioNode;
+  private readonly changed: () => void;
+  private readonly pan: StereoPannerNode;
+  private track: Track | null = null;
+  private audible: boolean | null = null;
+  private bpm = 0;
+
+  constructor(
+    private readonly ctx: BaseAudioContext,
+    private readonly live: boolean,
+    dest: AudioNode,
+    onLatency: () => void,
+  ) {
+    this.dest = dest;
+    this.changed = onLatency;
+    this.input = ctx.createGain();
+    this.chain = new EffectChain(ctx, live, onLatency);
+    this.align = ctx.createDelay(MAX_COMP);
+    this.fader = ctx.createGain();
+    this.fader.channelCount = 2;
+    this.fader.channelCountMode = 'explicit';
+    this.pan = ctx.createStereoPanner();
+    this.input.connect(this.chain.input);
+    this.chain.output.connect(this.align).connect(this.fader).connect(this.pan).connect(dest);
+    this.meter = live ? new Meter(ctx, this.pan) : null;
+  }
+
+  get instrument(): Instrument | null {
+    return this.unit?.instrument ?? null;
+  }
+
+  private set(a: AudioParam, v: number): void {
+    if (!this.live || !this.track) a.value = v;
+    else a.setTargetAtTime(v, this.ctx.currentTime, TAU);
+  }
+
+  sync(t: Track, audible: boolean, bpm: number): void {
+    const prev = this.track;
+    if (!prev || prev.volume !== t.volume || prev.pan !== t.pan || this.audible !== audible) {
+      this.set(this.fader.gain, audible ? dbToGain(t.volume) * panTrim(t.pan) : 0);
+      this.set(this.pan.pan, t.pan);
+    }
+    if (!prev || prev.effects !== t.effects || this.bpm !== bpm) this.chain.sync(t.effects, bpm);
+    if (prev?.instrument !== t.instrument || this.bpm !== bpm) this.syncInstrument(t.instrument, bpm);
+    if (prev?.automation !== t.automation) this.release(prev, t);
+    this.track = t;
+    this.audible = audible;
+    this.bpm = bpm;
+  }
+
+  private syncInstrument(state: InstrumentState | undefined, bpm: number): void {
+    if (!state) {
+      this.dropInstrument();
+      return;
+    }
+    if (this.unit?.presetId === state.presetId) {
+      this.unit.sync(state, bpm);
+      return;
+    }
+    this.dropInstrument();
+    this.unit = new InstrumentUnit(this.ctx, this.live, state, bpm, this.changed);
+    this.unit.output.connect(this.input);
+    this.changed();
+  }
+  private dropInstrument(): void {
+    const old = this.unit;
+    if (!old) return;
+    this.unit = null;
+    old.instrument.stopAll(this.ctx.currentTime);
+    if (this.live) setTimeout(() => old.dispose(), 120);
+    else old.dispose();
+  }
+
+  /** curves that are gone or switched off hand their control back to the knob */
+  private release(prev: Track | null, t: Track): void {
+    const on = (x: Track | null): string[] => (x?.automation ?? []).filter((l) => l.enabled && l.points.length).map((l) => l.target);
+    const now = new Set(on(t));
+    const gone = on(prev).filter((id) => !now.has(id));
+    if (!gone.length) return;
+    const at = this.ctx.currentTime;
+    this.cancelCurves(at);
+    for (const id of gone) this.automate(id, restValue(t, id), at, true);
+  }
+  /** one step of an automation curve */
+  automate(target: string, value: number, at: number, jump: boolean): void {
+    const [kind, a, b] = target.split(':');
+    switch (kind) {
+      case 'volume':
+        write(this.curves().gain.gain, dbToGain(value), at, jump);
+        break;
+      case 'pan':
+        write(this.curves().pan.pan, value / 100, at, jump);
+        break;
+      case 'pitch':
+        this.instrument?.bend?.(value, at, 1, jump);
+        break;
+      case 'mod':
+        this.instrument?.wheel?.(value / 100, at, 1, jump);
+        break;
+      case 'inst':
+        this.instrument?.param?.(a, value, at, jump);
+        break;
+      case 'ifx':
+        this.unit?.chain.node(a)?.param?.(b, value, at, jump);
+        break;
+      case 'fx':
+        this.chain.node(a)?.param?.(b, value, at, jump);
+        break;
+    }
+  }
+  private curves(): { gain: GainNode; pan: StereoPannerNode } {
+    if (!this.curve) {
+      this.curve = { gain: this.ctx.createGain(), pan: this.ctx.createStereoPanner() };
+      this.pan.disconnect(this.dest);
+      this.pan.connect(this.curve.gain).connect(this.curve.pan).connect(this.dest);
+      this.meter?.from(this.curve.pan);
+    }
+    return this.curve;
+  }
+  /** forget what curves have written ahead of `at` */
+  cancelCurves(at: number): void {
+    if (this.curve) for (const a of [this.curve.gain.gain, this.curve.pan.pan]) a.cancelScheduledValues(at);
+    this.instrument?.cancelControl?.(at);
+  }
+  /** can this curve do anything here? */
+  has(target: string): boolean {
+    return !!this.track && targetsOf(this.track).some((x) => x.id === target);
+  }
+
+  get latency(): number {
+    return this.chain.latency + (this.unit?.chain.latency ?? 0);
+  }
+  compensate(seconds: number): void {
+    const v = Math.min(MAX_COMP, Math.max(0, seconds));
+    if (Math.abs(this.align.delayTime.value - v) > 1e-6) this.align.delayTime.value = v;
+  }
+
+  dispose(): void {
+    const { ctx } = this;
+    if (this.live) this.fader.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
+    const end = () => {
+      this.unit?.dispose();
+      this.chain.dispose();
+      this.meter?.dispose();
+      for (const x of [this.input, this.align, this.fader, this.pan, this.curve?.gain, this.curve?.pan]) x?.disconnect();
+    };
+    if (this.live) setTimeout(end, 60);
+    else end();
+  }
+}
+
+/**
+ * The whole mixer as audio nodes. It mirrors a project document and touches only what changed, and it is the same code
+ * for the speakers and for exports, so what you hear is what you get.
+ */
+export class MixGraph {
+  readonly masterInput: GainNode;
+  readonly masterChain: EffectChain;
+  readonly masterFader: GainNode;
+  readonly masterMeter: Meter | null;
+  private channels = new Map<Id, TrackChannel>();
+  private project: Project | null = null;
+  audible = new Set<Id>();
+
+  /** call after `prepare(ctx)` */
+  constructor(
+    readonly ctx: BaseAudioContext,
+    readonly live: boolean,
+    dest: AudioNode = ctx.destination,
+  ) {
+    this.masterInput = ctx.createGain();
+    this.masterInput.channelCount = 2;
+    this.masterInput.channelCountMode = 'explicit';
+    this.masterChain = new EffectChain(ctx, live, () => {});
+    this.masterFader = ctx.createGain();
+    this.masterInput.connect(this.masterChain.input);
+    this.masterChain.output.connect(this.masterFader).connect(dest);
+    this.masterMeter = live ? new Meter(ctx, this.masterFader) : null;
+  }
+
+  static async prepare(ctx: BaseAudioContext): Promise<boolean> {
+    const [effects] = await Promise.all([loadWorklet(ctx, 'effects'), loadWorklet(ctx, 'synth')]);
+    return effects;
+  }
+  /** offline only: every note has been scheduled for the instruments that need to know them all */
+  commit(): void {
+    for (const c of this.channels.values()) c.instrument?.commit?.();
+  }
+
+  sync(p: Project): void {
+    const prev = this.project;
+    if (prev === p) return;
+    this.project = p;
+    if (prev?.master !== p.master || prev.bpm !== p.bpm) {
+      this.masterChain.sync(p.master.effects, p.bpm);
+      const v = dbToGain(p.master.volume);
+      if (!this.live || !prev) this.masterFader.gain.value = v;
+      else this.masterFader.gain.setTargetAtTime(v, this.ctx.currentTime, TAU);
+    }
+    if (prev?.tracks === p.tracks && prev.bpm === p.bpm) return;
+    this.audible = audibleTracks(p.tracks);
+    const ids = new Set(p.tracks.map((t) => t.id));
+    for (const [id, c] of this.channels)
+      if (!ids.has(id)) {
+        c.dispose();
+        this.channels.delete(id);
+      }
+    for (const t of p.tracks) {
+      let c = this.channels.get(t.id);
+      if (!c) {
+        c = new TrackChannel(this.ctx, this.live, this.masterInput, () => this.align());
+        this.channels.set(t.id, c);
+      }
+      c.sync(t, this.audible.has(t.id), p.bpm);
+    }
+    this.align();
+  }
+
+  /** effects that look ahead delay their own track; hold every other track back by the same amount */
+  private align(): void {
+    let max = 0;
+    for (const c of this.channels.values()) max = Math.max(max, c.latency);
+    for (const c of this.channels.values()) c.compensate(max - c.latency);
+  }
+  /** seconds between scheduling a sound and hearing it at the output */
+  get latency(): number {
+    let max = 0;
+    for (const c of this.channels.values()) max = Math.max(max, c.latency);
+    return max + this.masterChain.latency;
+  }
+
+  channel(id: Id): TrackChannel | undefined {
+    return this.channels.get(id);
+  }
+  *all(): IterableIterator<[Id, TrackChannel]> {
+    yield* this.channels;
+  }
+
+  /** resolves when every instrument has its sounds; rejects with the first one that failed */
+  async ready(): Promise<void> {
+    await Promise.all([...this.channels.values()].map((c) => c.instrument?.ready));
+  }
+
+  stopNotes(t: number): void {
+    for (const c of this.channels.values()) c.instrument?.stopAll(t);
+  }
+  cancelCurves(t: number): void {
+    for (const c of this.channels.values()) c.cancelCurves(t);
+  }
+
+  dispose(): void {
+    for (const c of this.channels.values()) c.dispose();
+    this.channels.clear();
+    this.masterChain.dispose();
+    this.masterMeter?.dispose();
+    this.masterInput.disconnect();
+    this.masterFader.disconnect();
+  }
+}

@@ -1,0 +1,242 @@
+import { audit, song } from './audit';
+import { addSetlist, addSong, dump, restore } from './band';
+import { clips, expect, home, inStudio, newSong, panel, saved, test, trackHead, type Page } from './studio';
+
+test.describe.configure({ mode: 'parallel' });
+const studio = (name: string, scope: string, open: (page: Page) => Promise<void>, except?: RegExp) =>
+  test(`studio, ${name}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const reset = await song(page);
+    await audit(
+      page,
+      scope,
+      async () => {
+        await reset();
+        await open(page);
+      },
+      except,
+    );
+  });
+const track = (page: Page, name: string): Promise<void> => trackHead(page, name).click({ position: { x: 90, y: 14 } });
+/** a level display that has nothing to forget yet; clicking it is checked with the mixer */
+const PEAK = /Peak/;
+
+studio('top bar', 'header', async () => {}, PEAK);
+studio(
+  'tool bar with a clip chosen',
+  '[aria-label="เครื่องมือตัดต่อ"]',
+  async (page) => {
+    await clips(page).nth(1).click();
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+Shift+z');
+    await page.keyboard.press('Control+z');
+    await clips(page).nth(1).click();
+    // the message about the copy made here has to be gone, or the same message again would not be a change
+    await expect(page.getByText('คัดลอก 1 คลิป')).toHaveCount(0);
+  },
+  /รวมคลิป MIDI/,
+);
+studio(
+  'track list and ruler',
+  'main',
+  async () => {},
+  /^button\|(Editor|เครื่องดนตรี|เอฟเฟกต์|Automation|Mixer)$|^button\|คลิป |^(button|tab)\|.*(แผง)/,
+);
+studio(
+  'step sequencer',
+  '[role="tabpanel"]',
+  async (page) => {
+    await track(page, 'กลองชุด');
+    await panel(page, 'Editor');
+  },
+  /ช่อง (?!1$)/,
+);
+studio('piano roll', '[role="tabpanel"]', async (page) => {
+  await track(page, 'เบส');
+  await panel(page, 'Editor');
+});
+studio('audio editor', '[role="tabpanel"]', async (page) => {
+  await clips(page).last().click();
+  await panel(page, 'Editor');
+});
+studio('instrument panel', '[role="tabpanel"]', async (page) => {
+  await track(page, 'เปียโน');
+  await panel(page, 'เครื่องดนตรี');
+});
+studio('drum kit panel', '[role="tabpanel"]', async (page) => {
+  await track(page, 'กลองชุด');
+  await panel(page, 'เครื่องดนตรี');
+});
+studio(
+  'microphone panel',
+  '[role="tabpanel"]',
+  async (page) => {
+    await track(page, 'เสียงร้อง');
+    await panel(page, 'ไมค์และอินพุต');
+  },
+  PEAK,
+);
+studio('effects panel', '[role="tabpanel"]', async (page) => {
+  await track(page, 'เสียงร้อง');
+  await panel(page, 'เอฟเฟกต์');
+});
+studio(
+  'mixer',
+  '[role="tabpanel"]',
+  async (page) => {
+    await panel(page, 'Mixer');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(1200);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(700);
+  },
+  PEAK,
+);
+for (const [name, tab] of [
+  ['instruments', 'เครื่องดนตรี'],
+  ['patterns', 'แพตเทิร์น'],
+  ['sounds', 'เสียง'],
+  ['files', 'ไฟล์'],
+] as const)
+  studio(`side library, ${name}`, 'aside', async (page) => {
+    if (!(await page.getByRole('complementary', { name: 'คลังเสียง' }).count())) await page.keyboard.press('5');
+    await page.getByRole('complementary', { name: 'คลังเสียง' }).getByRole('radio', { name: tab, exact: true }).click();
+  });
+
+test('dashboard without songs', async ({ page }) => {
+  await audit(page, 'body', async () => {
+    await page.goto('about:blank');
+    await home(page);
+  });
+});
+test('dashboard with songs', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const n of ['หนึ่ง', 'สอง']) await newSong(page, { name: n, starter: 'บีต' });
+  await audit(page, 'main, header', async () => {
+    await page.goto('about:blank');
+    await home(page);
+  });
+});
+for (const [n, category] of ['เปียโนและคีย์บอร์ด', 'ชุดกลอง', 'ซินธิไซเซอร์', 'จังหวะและคอร์ด', 'เสียงตัวอย่าง', 'ไฟล์'].entries())
+  test(`library, ${category}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await audit(page, n ? 'main' : 'body', async () => {
+      await page.goto('about:blank');
+      await page.goto('./#library');
+      await page
+        .getByRole('navigation', { name: 'หมวดของคลัง' })
+        .getByRole('button', { name: new RegExp(`^${category}`) })
+        .click();
+    });
+  });
+for (const format of ['MP3', 'WAV', 'MIDI', 'แยกแทร็ก'])
+  test(`export, ${format}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await newSong(page, { name: 'ตรวจปุ่ม', starter: 'บีต' });
+    const url = page.url().replace('#studio-', '#export-');
+    await saved(page);
+    await audit(page, 'body', async () => {
+      await page.goto('about:blank');
+      await page.goto(url);
+      await page.getByRole('radio', { name: new RegExp(`^${format}`) }).click();
+    });
+  });
+for (const [name, open] of [
+  ['settings', 'ตั้งค่า'],
+  ['shortcuts', 'คีย์ลัด'],
+] as const)
+  test(`dialog, ${name}`, async ({ page }) => {
+    await newSong(page);
+    await saved(page);
+    const url = page.url();
+    await audit(page, '[role="dialog"]', async () => {
+      await page.goto('about:blank');
+      await page.goto(url);
+      await inStudio(page);
+      await page.getByRole('button', { name: open, exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    });
+  });
+
+/* ---- the tools and the pages of the band ---- */
+
+studio('automation panel', '[role="tabpanel"]', async (page) => {
+  await track(page, 'เปียโน');
+  await page.getByRole('tab', { name: 'Automation', exact: true }).click();
+});
+/** its middle lies under the closed hi-hat, as on a real one; its edge is played in tools.spec.ts */
+const UNDER = /Hi-Hat Open/;
+for (const [name, tool] of [
+  ['Virtual Keyboard', /^Virtual Keyboard/],
+  ['Pro Synth', /^Pro Synth/],
+  ['Virtual Drum', /^Virtual Drum/],
+  ['Metronome', /^Metronome/],
+  ['Setlist', /^Setlist/],
+] as const)
+  studio(
+    `${name} as a window`,
+    `[aria-label="หน้าต่าง ${name}"]`,
+    async (page) => {
+      await page.getByRole('button', { name: 'เครื่องมือ', exact: true }).click();
+      await page.getByRole('menuitem', { name: tool }).click();
+      await expect(page.getByRole('region', { name: `หน้าต่าง ${name}` })).toBeVisible();
+    },
+    UNDER,
+  );
+for (const hash of ['keys', 'synth', 'drums', 'metronome'])
+  test(`page #${hash} without a song`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await home(page);
+    const keep = await dump(page);
+    const settings = await page.evaluate(() => ({ ...localStorage }));
+    // sounds and settings of these pages are remembered without a song too
+    const reset = async (): Promise<void> => {
+      await page.goto('about:blank');
+      await page.goto('./licenses.txt');
+      await restore(page, keep);
+      await page.evaluate((x) => {
+        localStorage.clear();
+        for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v);
+      }, settings);
+      await page.goto(`./#${hash}`);
+      await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
+    };
+    await audit(page, 'body', reset, UNDER);
+  });
+test('pages of the band, empty', async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const hash of ['songs', 'setlists'])
+    await audit(page, 'body', async () => {
+      await page.goto('about:blank');
+      await page.goto(`./#${hash}`);
+      await expect(
+        page
+          .getByRole('heading', { level: 1 })
+          .or(page.getByRole('heading', { level: 2 }))
+          .first(),
+      ).toBeVisible({ timeout: 15_000 });
+    });
+});
+for (const name of ['songs', 'setlists', 'song', 'setlist', 'stage'])
+  test(`page #${name} with songs and setlists`, async ({ page }) => {
+    test.setTimeout(150_000);
+    const one = await addSong(page, 'หนึ่ง', { artist: 'วงทดสอบ', from: 'blues' });
+    await addSong(page, 'สอง', { from: 'pop' });
+    const set = await addSetlist(page, 'ซ้อมวันเสาร์', ['หนึ่ง', 'สอง'], 'Rehearsal');
+    await page.waitForTimeout(700);
+    const hash = name === 'song' ? `song-${one}` : name === 'setlist' || name === 'stage' ? `${name}-${set}` : name;
+    // what a press changes in the lists is put back before the next one that needs a fresh page
+    const keep = await dump(page);
+    const reset = async (): Promise<void> => {
+      await page.goto('about:blank');
+      await page.goto('./licenses.txt');
+      await restore(page, keep);
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto(`./#${hash}`);
+      await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(400);
+    };
+    // handles are dragged, or moved with the arrow keys: band.spec.ts
+    await audit(page, 'body', reset, /^button\|ย้าย /);
+  });

@@ -1,0 +1,23 @@
+'use client';
+import type { ToolId } from '@/store/windows';
+import { DrumTool } from './DrumTool';
+import { KeyboardTool } from './KeyboardTool';
+import { MetronomeTool } from './MetronomeTool';
+import { SetlistTool } from './SetlistTool';
+import { SynthTool } from './SynthTool';
+
+/** the same tool on a page, in a floating window, at the edge of the studio or in a window of the browser */
+export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
+  switch (id) {
+    case 'keys':
+      return <KeyboardTool page={page} />;
+    case 'synth':
+      return <SynthTool page={page} />;
+    case 'drums':
+      return <DrumTool page={page} />;
+    case 'metronome':
+      return <MetronomeTool />;
+    case 'setlist':
+      return <SetlistTool />;
+  }
+}

@@ -1,0 +1,218 @@
+import { produce, type Draft } from 'immer';
+import { useMemo } from 'react';
+import { create } from 'zustand';
+import type { Target } from '@/audio/engine/performer';
+import { DRUM_SETS, getPreset, instrumentFromPreset, resolveFx, resolveParams, type InstrumentPreset } from '@/audio/instruments/presets';
+import { DEFAULT_ARP } from '@/model/userPresets';
+import type { ArpState, EffectInstance, Id, InstrumentState, PadState, Params, Project, Track } from '@/model/types';
+import { edit, endGesture, useProject } from '@/store/project';
+import { setUi, useUi } from '@/store/ui';
+import { setInstrument } from './actions/tracks';
+import { engineNow, getEngine, playSound } from './engine';
+
+/** The three virtual instruments, and the track of the song each one plays. */
+export type SourceKind = 'keys' | 'synth' | 'drums';
+
+/** One instrument with everything a panel can do to it, no matter whether it belongs to a track or is only being tried. */
+export interface Source {
+  track: Track | null;
+  state: InstrumentState;
+  preset: InstrumentPreset;
+  /** name of the sound: the user's own preset, or the factory one */
+  name: string;
+  params: Params;
+  fx: readonly EffectInstance[];
+  arp: ArpState;
+  to: Target;
+  pick(presetId: string): void;
+  /** replace the whole sound, e.g. with a preset of the user */
+  load(s: InstrumentState, label?: string): void;
+  set(patch: Params): void;
+  setPad(note: number, patch: Partial<PadState>): void;
+  setFx(label: string, recipe: (fx: EffectInstance[]) => void, merge?: string): void;
+  setArp(patch: Partial<ArpState>): void;
+  /** a drag is over: the next change is a new step of undo */
+  end(): void;
+}
+type Change = (label: string, recipe: (s: Draft<InstrumentState>) => void, merge?: string) => void;
+
+export function makeSource(
+  track: Track | null,
+  state: InstrumentState,
+  to: Target,
+  change: Change,
+  pick: (id: string) => void,
+  load: (s: InstrumentState, label?: string) => void,
+): Source {
+  const preset = getPreset(state.presetId);
+  return {
+    track,
+    state,
+    preset,
+    name: state.label ?? preset.name,
+    params: resolveParams(state),
+    fx: resolveFx(state),
+    arp: { ...DEFAULT_ARP, ...state.arp },
+    to,
+    pick,
+    load,
+    set: (patch) => change('ปรับเครื่องดนตรี', (s) => void Object.assign(s.params, patch), `inst.${Object.keys(patch).join()}`),
+    setPad: (note, patch) =>
+      change(
+        'ปรับแผ่นกลอง',
+        (s) => {
+          s.pads ??= {};
+          s.pads[note] = { ...s.pads[note], ...patch };
+        },
+        `pad${note}.${Object.keys(patch)[0]}`,
+      ),
+    setFx: (label, recipe, merge) =>
+      change(
+        label,
+        (s) => {
+          s.fx ??= resolveFx(state).map((e) => ({ ...e, params: { ...e.params } }));
+          recipe(s.fx);
+        },
+        merge,
+      ),
+    setArp: (patch) =>
+      change(
+        'ปรับ Arpeggiator',
+        (s) => {
+          s.arp = { ...DEFAULT_ARP, ...s.arp, ...patch };
+        },
+        `arp.${Object.keys(patch)[0]}`,
+      ),
+    end: endGesture,
+  };
+}
+
+export const trackSource = (t: Track): Source => {
+  const change: Change = (label, recipe, merge) => {
+    edit(
+      label,
+      (d) => {
+        const x = d.tracks.find((k) => k.id === t.id);
+        if (x?.instrument) recipe(x.instrument);
+      },
+      { merge: merge && `${t.id}.${merge}` },
+    );
+  };
+  return makeSource(
+    t,
+    t.instrument!,
+    { track: t.id },
+    change,
+    (id) => setInstrument(t.id, id),
+    (s, label) =>
+      edit(label ?? 'เปลี่ยนเสียง', (d) => {
+        const x = d.tracks.find((k) => k.id === t.id);
+        if (x) x.instrument = structuredClone(s);
+      }),
+  );
+};
+
+/* ---- sounds that are played without a track; they are remembered between visits ---- */
+
+type Free = Record<SourceKind, InstrumentState>;
+const KEY = 'sonora.tools';
+const START: Record<SourceKind, string> = { keys: 'grand-piano', synth: 'pro-supersaw', drums: DRUM_SETS[0] };
+const first = (k: SourceKind): InstrumentState => instrumentFromPreset(START[k]);
+function read(): Free {
+  const out: Free = { keys: first('keys'), synth: first('synth'), drums: first('drums') };
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Free>;
+    for (const k of Object.keys(out) as SourceKind[]) {
+      const s = raw[k];
+      if (s && typeof s.presetId === 'string' && s.params && typeof s.params === 'object' && kindOf(s.presetId) === k) out[k] = s;
+    }
+  } catch {
+    /* nothing remembered */
+  }
+  return out;
+}
+export const kindOf = (presetId: string): SourceKind => {
+  const { engine, category } = getPreset(presetId);
+  return engine === 'drum' ? 'drums' : engine === 'pro' && category === 'pro' ? 'synth' : 'keys';
+};
+export const useFree = create<Free>(() => (typeof window === 'undefined' ? ({} as Free) : read()));
+let timer: ReturnType<typeof setTimeout> | undefined;
+function setFree(kind: SourceKind, s: InstrumentState): void {
+  useFree.setState({ [kind]: s });
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(useFree.getState()));
+    } catch {
+      /* private window */
+    }
+  }, 400);
+  // the instrument is told at once, so that a knob is heard while a note rings
+  const e = engineNow();
+  if (!e) return;
+  if (focused === kind) playSound(s);
+  else e.preview.instrument(s);
+}
+const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
+  makeSource(
+    null,
+    state,
+    { sound: state },
+    (_label, recipe) => setFree(kind, produce(useFree.getState()[kind], recipe)),
+    // the arpeggiator belongs to the player: trying another sound keeps it running
+    (id) => setFree(kind, { ...instrumentFromPreset(id), ...(state.arp ? { arp: state.arp } : {}) }),
+    (s) => setFree(kind, structuredClone(s)),
+  );
+
+/* ---- which one a tool shows ---- */
+
+const own = (t: Track): boolean => !!t.instrument && (t.type !== 'midi' || !t.midiOut || t.midiOut.type === 'internal');
+export const fitsKind = (kind: SourceKind, t: Track | undefined): t is Track => !!t && own(t) && kindOf(t.instrument!.presetId) === kind;
+
+const last: Partial<Record<SourceKind, Id>> = {};
+/** the selected track if it fits, else the one that was used last, else the first obvious one */
+export function trackFor(kind: SourceKind, p: Project | null, selected: Id | null): Track | null {
+  if (!p) return null;
+  const find = (id: Id | null | undefined): Track | undefined => p.tracks.find((t) => t.id === id);
+  const now = find(selected);
+  if (fitsKind(kind, now)) {
+    last[kind] = now.id;
+    return now;
+  }
+  const old = find(last[kind]);
+  if (fitsKind(kind, old)) return old;
+  return p.tracks.find((t) => fitsKind(kind, t) && (kind !== 'keys' || getPreset(t.instrument!.presetId).category === 'keys')) ?? null;
+}
+export function useSource(kind: SourceKind): Source {
+  const project = useProject((s) => s.project);
+  const selected = useUi((s) => s.track);
+  const free = useFree((s) => s[kind]);
+  const track = trackFor(kind, project, selected);
+  return useMemo(() => (track ? trackSource(track) : freeSource(kind, free)), [track, kind, free]);
+}
+export const tracksOf = (kind: SourceKind, p: Project | null): Track[] => p?.tracks.filter((t) => fitsKind(kind, t)) ?? [];
+
+let focused: SourceKind | null = null;
+/** the computer keyboard, MIDI devices and the record button follow the tool that was touched last */
+export function focusSource(kind: SourceKind): void {
+  const t = trackFor(kind, useProject.getState().project, useUi.getState().track);
+  if (t) {
+    focused = null;
+    if (useUi.getState().track !== t.id) setUi({ track: t.id, effectsOf: t.id });
+    const e = engineNow();
+    if (e?.target && 'sound' in e.target) playSound(null);
+    return;
+  }
+  focused = kind;
+  void getEngine()
+    .then(() => {
+      if (focused === kind) playSound(useFree.getState()[kind]);
+    })
+    .catch(() => {});
+}
+/** back to the selected track */
+export function dropFocus(): void {
+  if (!focused) return;
+  focused = null;
+  playSound(null);
+}

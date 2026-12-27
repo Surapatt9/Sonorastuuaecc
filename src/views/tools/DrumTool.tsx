@@ -1,0 +1,459 @@
+'use client';
+import { clsx } from 'clsx';
+import { CopyPlus, Download, FolderHeart, Keyboard as KeyboardIcon, ListMusic, PanelsTopLeft, Play, Plus, Square } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { KITS } from '@/audio/instruments/kits';
+import { DRUM_SETS, getPreset } from '@/audio/instruments/presets';
+import { GROOVES, grooveClip } from '@/library/grooves';
+import type { MidiClip, Project, Track } from '@/model/types';
+import { duplicateClips } from '@/studio/actions/clips';
+import { engineNow, getEngine } from '@/studio/engine';
+import { assignKey, assignMidi, canAssign, keyLetter, padId, resetPadKeys } from '@/studio/padKeys';
+import { applyPattern, exportPattern, patternOf } from '@/studio/patterns';
+import { loadPresets, useUserPresets } from '@/studio/presets';
+import { useSource, type Source } from '@/studio/sources';
+import { lastClip, loopClip, newPattern, openInStudio } from '@/studio/toolRecord';
+import { stop, useTransport } from '@/studio/transport';
+import { useProject } from '@/store/project';
+import { setSettings, useSettings } from '@/store/settings';
+import { toast } from '@/store/toasts';
+import { setUi, useUi } from '@/store/ui';
+import { Button, IconButton, Segmented } from '@/ui/Button';
+import { useSize } from '@/ui/canvas';
+import { Select } from '@/ui/Fields';
+import { useLatest } from '@/ui/frame';
+import { Menu, type MenuEntry } from '@/ui/Menu';
+import { Pop } from '@/ui/Overlay';
+import { DrumPads, PlayControls } from '../shared/Keyboard';
+import { PresetShelf, SavePreset } from '../shared/PresetShelf';
+import { StepBar } from '../studio/editor/EditorPanel';
+import { StepSequencer } from '../studio/editor/StepSequencer';
+import { useSteps, type StepGrid } from '../studio/editor/steps';
+import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
+import { DrumSet, drawnNotes, lookOf } from './DrumSet';
+import { ResetSound, SoundStatus } from './KeyboardTool';
+import { SourceBar } from './SourceBar';
+
+function KitButton({ id, active, onPick }: { id: string; active: boolean; onPick: (id: string) => void }) {
+  const p = getPreset(id);
+  const l = lookOf(id);
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      data-tip={p.about}
+      onClick={() => onPick(id)}
+      className={clsx(
+        'flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-sm transition-colors',
+        active ? 'bg-accent-low font-semibold' : 'hover:bg-control/60',
+      )}
+    >
+      <span aria-hidden className="flex h-5 w-7 shrink-0 flex-col overflow-hidden rounded-xs">
+        <i className="h-2" style={{ background: l.head }} />
+        <i className="flex-1" style={{ background: l.shell }} />
+      </span>
+      <span className="truncate" aria-hidden>
+        {p.name.replace(/ Kit$/, '')}
+      </span>
+      <span className="sr-only">{p.name}</span>
+    </button>
+  );
+}
+
+/** choose a drum, then press the key or hit the pad that should play it */
+function useLearning(box: React.RefObject<HTMLElement | null>, kitId: string, note: number, on: boolean): string {
+  const [said, say] = useState('');
+  const kit = KITS[kitId];
+  const live = useLatest({ note, kit });
+  useEffect(() => {
+    if (!on) return;
+    say('');
+    const name = (): string => live.current.kit.pads.find((p) => p.note === live.current.note)?.name ?? '';
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === 'Tab' || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!canAssign(e.code)) {
+        if (/^Key[ZXCV]$/.test(e.code)) say(`ปุ่ม ${keyLetter(e.code)} ใช้ปรับ Octave และ Velocity อยู่ เลือกปุ่มอื่น`);
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      assignKey(padId(live.current.kit, live.current.note), e.code);
+      say(`${name()} เล่นด้วยปุ่ม ${keyLetter(e.code)}`);
+    };
+    const win = box.current?.ownerDocument.defaultView ?? window;
+    win.addEventListener('keydown', key, true);
+    let gone = false;
+    const midi = (pitch: number): boolean => {
+      assignMidi(padId(live.current.kit, live.current.note), pitch);
+      say(`${name()} เล่นด้วยแพด MIDI หมายเลข ${pitch}`);
+      return true;
+    };
+    void getEngine()
+      .then((e) => {
+        if (!gone) e.midi.onNote = midi;
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      win.removeEventListener('keydown', key, true);
+      const m = engineNow()?.midi;
+      if (m?.onNote === midi) m.onNote = null;
+    };
+  }, [on, box, live]);
+  return on ? said || 'กดกลองที่ต้องการ แล้วกดปุ่มคีย์บอร์ดหรือตีแพด MIDI ที่จะใช้เล่น' : '';
+}
+
+/* ---- the beat ---- */
+
+function PatternBar({ clip, track, project }: { clip: MidiClip; track: Track; project: Project }) {
+  const playing = useTransport((s) => s.state === 'playing');
+  const mine = useUserPresets('pattern');
+  const grid = useSteps((s) => s.grid);
+  const clips = track.clips.filter((c): c is MidiClip => c.kind === 'midi').sort((a, b) => a.start - b.start);
+  const bar = (project.timeSignature.beats * 4) / project.timeSignature.unit;
+  useEffect(() => {
+    void loadPresets();
+  }, []);
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5">
+      <Button
+        size="sm"
+        look={playing ? 'normal' : 'primary'}
+        className="h-[30px]!"
+        icon={playing ? <Square size={11} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+        onClick={() => (playing ? stop() : void loopClip(clip.id))}
+      >
+        {playing ? 'หยุด' : 'เล่น Pattern'}
+      </Button>
+      {clips.length > 1 && (
+        <Select
+          label="Pattern ที่แก้ไข"
+          value={clip.id}
+          onChange={(e) => setUi({ editing: e.target.value, clips: [e.target.value] })}
+          className="h-[30px]! w-44"
+        >
+          {clips.map((c) => (
+            <option key={c.id} value={c.id}>
+              {`ห้อง ${Math.floor(c.start / bar + 1e-6) + 1}: ${c.name}`}
+            </option>
+          ))}
+        </Select>
+      )}
+      <IconButton label="Pattern ใหม่ต่อท้าย" size={30} onClick={() => void newPattern(1)}>
+        <Plus size={16} />
+      </IconButton>
+      <IconButton label="ทำซ้ำ Pattern นี้ต่อท้ายบน Timeline" size={30} onClick={() => duplicateClips([clip.id])}>
+        <CopyPlus size={15} />
+      </IconButton>
+      <SavePreset kind="pattern" name={clip.name} current={() => patternOf(clip, grid)} label="บันทึก Pattern" />
+      <Pop
+        className="w-80"
+        align="start"
+        trigger={
+          <Button size="sm" className="h-[30px]!" icon={<FolderHeart size={14} />}>
+            Pattern ของฉัน {mine.length ? `(${mine.length})` : ''}
+          </Button>
+        }
+      >
+        <PresetShelf
+          kind="pattern"
+          title="Pattern ของฉัน"
+          name={clip.name}
+          current={() => patternOf(clip, grid)}
+          detail={(p) => `${Number((p.data.length / bar).toFixed(2))} ห้อง`}
+          onLoad={(p) => {
+            applyPattern(clip.id, p.data, p.name);
+            if (p.data.grid) useSteps.setState({ grid: p.data.grid as StepGrid });
+          }}
+          empty="บันทึก Pattern ที่ชอบไว้ แล้วเรียกใช้ในเพลงไหนก็ได้"
+        />
+      </Pop>
+      <span className="flex-1" />
+      <Menu
+        align="end"
+        items={() => [
+          { label: 'MIDI (.mid)', note: 'โน้ตของ Pattern นี้', run: () => void exportPattern(track, clip, 'midi') },
+          { label: 'เสียง WAV', note: '24-bit', run: () => void exportPattern(track, clip, 'wav') },
+          { label: 'เสียง MP3', note: '320 kbps', run: () => void exportPattern(track, clip, 'mp3') },
+        ]}
+      >
+        <Button size="sm" className="h-[30px]!" icon={<Download size={14} />}>
+          ส่งออก Pattern
+        </Button>
+      </Menu>
+      <Button size="sm" className="h-[30px]!" icon={<PanelsTopLeft size={14} />} onClick={() => openInStudio(track, 'steps')}>
+        ดูบน Timeline
+      </Button>
+    </div>
+  );
+}
+function StartPattern() {
+  const ts = useProject((s) => s.project?.timeSignature);
+  const free = useSettings();
+  const mine = useUserPresets('pattern');
+  const [bars, setBars] = useState('1');
+  const beats = ts?.beats ?? free.freeBeats;
+  const unit = ts?.unit ?? free.freeUnit;
+  useEffect(() => {
+    void loadPresets();
+  }, []);
+  const fit = GROOVES.filter((g) => g.ts.beats === beats && g.ts.unit === unit);
+  const items = (): MenuEntry[] => [
+    ...[...new Set(fit.map((g) => g.genre))].map((genre) => ({
+      label: genre,
+      items: fit
+        .filter((g) => g.genre === genre)
+        .map((g) => ({
+          label: g.name,
+          run: () => {
+            const c = grooveClip(g);
+            void newPattern(1, c.notes, { name: g.name, swing: c.swing, length: c.length });
+          },
+        })),
+    })),
+    !!mine.length && ('sep' as const),
+    !!mine.length && {
+      label: 'Pattern ของฉัน',
+      items: mine.map((p) => ({
+        label: p.name,
+        run: () => void newPattern(1, p.data.notes, { name: p.name, swing: p.data.swing, length: p.data.length }),
+      })),
+    },
+    !fit.length && !mine.length && { heading: `ยังไม่มีแพตเทิร์นสำหรับ ${beats}/${unit}` },
+  ];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
+      <p className="max-w-md text-sm text-dim">สร้างจังหวะด้วย Step Sequencer จังหวะจะอยู่บน Timeline ของเพลงทันที และเล่นตาม BPM ของเพลง</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Segmented
+          label="ความยาว Pattern"
+          size="sm"
+          value={bars}
+          onChange={setBars}
+          options={['1', '2', '4', '8'].map((b) => ({ value: b, label: `${b} ห้อง` }))}
+        />
+        <Button look="primary" icon={<Plus size={16} />} onClick={() => void newPattern(Number(bars))}>
+          เริ่ม Pattern
+        </Button>
+        <Menu items={items}>
+          <Button icon={<ListMusic size={16} />}>เริ่มจากแพตเทิร์นสำเร็จรูป</Button>
+        </Menu>
+      </div>
+    </div>
+  );
+}
+function Pattern({ src, compact }: { src: Source; compact: boolean }) {
+  const project = useProject((s) => s.project);
+  useUi((s) => s.editing);
+  const clip = lastClip(src.track);
+  if (!project || !src.track || !clip) return <StartPattern />;
+  return (
+    <>
+      <PatternBar clip={clip} track={src.track} project={project} />
+      <StepBar clip={clip} project={project}>
+        <span className="shrink-0 text-xs text-dim">Step Sequencer</span>
+      </StepBar>
+      <StepSequencer key={clip.id} clip={clip} track={src.track} project={project} compact={compact} />
+    </>
+  );
+}
+
+export function DrumTool({ page }: { page?: boolean }) {
+  const [box, { w, h }] = useSize<HTMLDivElement>();
+  const src = useSource('drums');
+  const { preset, state, to } = src;
+  const kit = KITS[preset.source!];
+  const [picked, pick] = useState(38);
+  const [view, setView] = useState<'kit' | 'steps'>('kit');
+  const [learning, learn] = useState(false);
+  const even = useSettings((s) => s.evenTouch);
+  const own = useSettings((s) => Object.keys(s.padKeys).length + Object.keys(s.padNotes).length > 0);
+  const note = kit.pads.some((p) => p.note === picked) ? picked : kit.pads[0].note;
+  const hint = useLearning(box, preset.source!, note, learning);
+  const both = h >= 690 && w >= 620;
+  const wide = w >= 900;
+  const drawn = drawnNotes(preset);
+  const extra = kit.pads.filter((p) => !drawn.has(p.note)).map((p) => p.note);
+  const drag = useRef<{ y: number; h: number } | null>(null);
+  const [split, setSplit] = useState(0.44);
+  const setKnob = (k: string, v: string | number | boolean): void => src.set({ [k]: v });
+  const shelf = (
+    <PresetShelf
+      kind="drumkit"
+      title="Drum Preset ของฉัน"
+      name={src.name}
+      current={() => state}
+      detail={(p) => getPreset(p.data.presetId).name}
+      active={(p) => state.label === p.name && state.presetId === p.data.presetId}
+      onLoad={(p) => src.load({ ...p.data, label: p.name })}
+      empty="ปรับเสียงกลองแต่ละชิ้นแล้วกดบันทึก เรียกใช้ได้ในทุกเพลง"
+    />
+  );
+  const tuning = (
+    <>
+      <PadKnobs state={state} note={note} onChange={(patch) => src.setPad(note, patch)} onEnd={src.end} />
+      <section className="mt-3 border-t border-line pt-3">
+        <h3 className="mb-1 pl-2 text-xs font-semibold text-dim">ทั้งชุด</h3>
+        <InstrumentKnobs state={state} onChange={setKnob} onEnd={src.end} />
+      </section>
+    </>
+  );
+  const showKit = both || view === 'kit';
+  const showSteps = both || view === 'steps';
+  return (
+    <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
+      <SourceBar kind="drums" src={src} page={page}>
+        {!wide && (
+          <Select label="ชุดกลอง" value={preset.id} onChange={(e) => src.pick(e.target.value)} className="h-[30px]! w-48">
+            {!DRUM_SETS.includes(preset.id) && <option value={preset.id}>{preset.name}</option>}
+            {DRUM_SETS.map((id) => (
+              <option key={id} value={id}>
+                {getPreset(id).name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {!both && (
+          <Segmented
+            size="sm"
+            label="มุมมองกลอง"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'kit', label: 'ชุดกลอง' },
+              { value: 'steps', label: 'Pattern' },
+            ]}
+          />
+        )}
+        {!wide && (
+          <Pop
+            align="start"
+            className="flex w-[21rem] flex-col gap-4"
+            trigger={
+              <Button size="sm" className="h-[30px]!">
+                ปรับเสียง
+              </Button>
+            }
+          >
+            {tuning}
+            <div className="border-t border-line pt-3">{shelf}</div>
+          </Pop>
+        )}
+        <SoundStatus id={preset.id} />
+        <ResetSound src={src} />
+      </SourceBar>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {showKit && (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <DrumSet key={preset.id} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
+              {extra.length > 0 && (
+                <DrumPads
+                  preset={preset}
+                  to={to}
+                  notes={extra}
+                  selected={note}
+                  onSelect={pick}
+                  className="shrink-0 grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))]! px-3 pb-2"
+                />
+              )}
+              <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
+                <PlayControls drum />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={even}
+                  data-tip={even ? 'ทุกครั้งที่ตีดังเท่ากัน' : 'ตีกลางหนังดังกว่าตีขอบ'}
+                  onClick={() => setSettings({ evenTouch: !even })}
+                  className={clsx(
+                    'h-7 rounded-sm px-2 text-xs font-medium transition-colors',
+                    even ? 'bg-accent-low text-accent-high' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+                  )}
+                >
+                  ดังเท่ากันทุกครั้ง
+                </button>
+                <Button
+                  size="sm"
+                  aria-pressed={learning}
+                  look={learning ? 'primary' : 'normal'}
+                  icon={<KeyboardIcon size={14} />}
+                  onClick={() => {
+                    learn(!learning);
+                    if (!learning) setUi({ typing: true });
+                  }}
+                >
+                  {learning ? 'เสร็จแล้ว' : 'กำหนดปุ่ม'}
+                </Button>
+                {learning && own && (
+                  <Button
+                    size="sm"
+                    look="quiet"
+                    onClick={() => {
+                      resetPadKeys();
+                      toast('info', 'คืนปุ่มกลองเป็นค่าเดิมแล้ว');
+                    }}
+                  >
+                    คืนปุ่มเดิมทั้งหมด
+                  </Button>
+                )}
+                <MidiStatus pads />
+                <p role="status" className="min-w-0 flex-1 basis-52 text-xs text-accent-high">
+                  {hint}
+                </p>
+              </div>
+            </div>
+          )}
+          {showSteps && (
+            <div className="relative flex min-h-0 flex-col border-t border-edge" style={both ? { height: `${split * 100}%` } : { flex: 1 }}>
+              {both && (
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="ปรับความสูงของ Pattern"
+                  aria-valuenow={Math.round(split * 100)}
+                  tabIndex={0}
+                  className="group absolute inset-x-0 -top-1 z-30 h-2 cursor-row-resize touch-none"
+                  onPointerDown={(e) => {
+                    if (e.button) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = { y: e.clientY, h: split };
+                  }}
+                  onPointerMove={(e) => {
+                    const d = drag.current;
+                    if (d) setSplit(Math.min(0.68, Math.max(0.28, d.h + (d.y - e.clientY) / h)));
+                  }}
+                  onPointerUp={() => (drag.current = null)}
+                  onPointerCancel={() => (drag.current = null)}
+                  onKeyDown={(e) => {
+                    const d = e.key === 'ArrowUp' ? 0.04 : e.key === 'ArrowDown' ? -0.04 : 0;
+                    if (!d) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSplit(Math.min(0.68, Math.max(0.28, split + d)));
+                  }}
+                >
+                  <i className="absolute inset-x-0 top-[3px] h-0.5 bg-accent opacity-0 transition-opacity group-hover:opacity-100" />
+                </div>
+              )}
+              <Pattern src={src} compact={w < 720} />
+            </div>
+          )}
+        </div>
+        {wide && (
+          <aside
+            aria-label="เสียงกลอง"
+            className="flex w-[21rem] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-panel p-2.5"
+          >
+            <div role="group" aria-label="ชุดกลอง" className="grid grid-cols-2 gap-0.5">
+              {DRUM_SETS.map((id) => (
+                <KitButton key={id} id={id} active={preset.id === id} onPick={src.pick} />
+              ))}
+            </div>
+            <div className="border-t border-line pt-3">{tuning}</div>
+            <div className="border-t border-line pt-3">{shelf}</div>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

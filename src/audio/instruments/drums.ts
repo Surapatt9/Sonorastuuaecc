@@ -1,0 +1,207 @@
+import type { PadState, Params } from '@/model/types';
+import { n } from '@/model/params';
+import { dbToGain } from '@/model/time';
+import { lofi, renderDrum, tape } from '../dsp/drums';
+import { KITS, type PadDef } from './kits';
+import { loadSamples } from './sampleBank';
+import { ToneStage } from './toneStage';
+import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
+
+interface PadSound {
+  buffer: AudioBuffer;
+  start: number;
+  duration: number;
+}
+const SPRITE = 'drums-acoustic';
+const sounds = new Map<string, Promise<Map<number, PadSound>>>();
+
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
+
+/** pad sounds are prepared once per kit and shared by every track and render */
+export function loadKit(id: string): Promise<Map<number, PadSound>> {
+  let p = sounds.get(id);
+  if (!p) {
+    p = (async () => {
+      const kit = KITS[id];
+      if (!kit) throw new Error(`unknown kit ${id}`);
+      const out = new Map<number, PadSound>();
+      const usesSprite = (x: PadDef) => 'sprite' in x.source || !!(x.layer && 'sprite' in x.layer.source);
+      const sprite = kit.pads.some(usesSprite) ? await loadSamples(SPRITE) : null;
+      const zone = (name: string) => {
+        const z = sprite!.zones.find((q) => q.name === name);
+        if (!z) throw new Error(`missing sound ${name}`);
+        return z;
+      };
+      const cut = (name: string): Float32Array => {
+        const z = zone(name);
+        const sr = sprite!.buffer.sampleRate;
+        const a = Math.round(z.start * sr);
+        return sprite!.buffer.getChannelData(0).slice(a, a + Math.round(z.duration * sr));
+      };
+      for (const pad of kit.pads) {
+        if ('sprite' in pad.source) {
+          const name = pad.source.sprite;
+          const punch = kit.punch && SKINS.test(name) ? kit.punch : 0;
+          if (!pad.lofi && !pad.tape && !pad.layer && !punch) {
+            const z = zone(name);
+            out.set(pad.note, { buffer: sprite!.buffer, start: z.start, duration: z.duration });
+            continue;
+          }
+          const sr = sprite!.buffer.sampleRate;
+          let data = cut(name);
+          if (pad.layer) data = stack(data, layerOf(pad.layer.source, sr, cut), pad.layer.gain);
+          if (pad.lofi) data = lofi(data, sr, pad.lofi);
+          if (pad.tape) data = tape(data, sr, pad.tape);
+          if (punch) saturate(data, punch);
+          out.set(pad.note, toBuffer(data, sr));
+        } else {
+          const base = renderDrum(pad.source.synth, 48000);
+          out.set(pad.note, toBuffer(pad.layer ? stack(base, layerOf(pad.layer.source, 48000, cut), pad.layer.gain) : base, 48000));
+        }
+        await breathe();
+      }
+      return out;
+    })();
+    p.catch(() => sounds.delete(id));
+    sounds.set(id, p);
+  }
+  return p;
+}
+type Source = PadDef['source'];
+const layerOf = (s: Source, sr: number, cut: (name: string) => Float32Array): Float32Array =>
+  'sprite' in s ? cut(s.sprite) : renderDrum(s.synth, sr);
+/** two hits as one, no louder at its peak than the first alone */
+function stack(a: Float32Array, b: Float32Array, db: number): Float32Array {
+  const g = dbToGain(db);
+  const peakOf = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const pa = peakOf(a);
+  const k = (g * pa) / (peakOf(b) || 1);
+  const out = new Float32Array(Math.max(a.length, b.length));
+  out.set(a);
+  for (let i = 0; i < b.length; i++) out[i] += b[i] * k;
+  const trim = pa / (peakOf(out) || 1);
+  for (let i = 0; i < out.length; i++) out[i] *= trim;
+  return out;
+}
+const SKINS = /^(kick|snare|tom|ptom|clap|rim|conga|bongo|brush-(tap|slap))/;
+function saturate(d: Float32Array, k: number): void {
+  let peak = 0;
+  for (const v of d) peak = Math.max(peak, Math.abs(v));
+  if (!peak) return;
+  const norm = peak / Math.tanh(k);
+  for (let i = 0; i < d.length; i++) d[i] = Math.tanh((d[i] / peak) * k) * norm;
+}
+function toBuffer(data: Float32Array, sr: number): PadSound {
+  const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: sr });
+  buffer.getChannelData(0).set(data);
+  return { buffer, start: 0, duration: data.length / sr };
+}
+
+/** One-shot pads with per-pad volume, pan, tuning and decay, and hi-hats that choke each other. */
+export class DrumInstrument implements Instrument {
+  readonly ready: Promise<void>;
+  private readonly stage: ToneStage;
+  private readonly pool: VoicePool;
+  private readonly defs: Map<number, PadDef>;
+  private map: Map<number, PadSound> | null = null;
+  private p: Params = {};
+  private pads: Record<string, PadState> = {};
+  private choke = new Map<number, Voice[]>();
+
+  constructor(
+    private readonly ctx: BaseAudioContext,
+    kitId: string,
+    trimDb: number,
+  ) {
+    this.stage = new ToneStage(ctx, trimDb, false);
+    this.pool = new VoicePool(ctx, 48);
+    this.defs = new Map((KITS[kitId]?.pads ?? []).map((d) => [d.note, d]));
+    this.ready = loadKit(kitId).then((m) => {
+      this.map = m;
+    });
+    this.ready.catch(() => {});
+  }
+  get output(): AudioNode {
+    return this.stage.output;
+  }
+  get activeVoices(): number {
+    return this.pool.size;
+  }
+  setParams(p: Params, pads: Record<string, PadState> = {}): void {
+    this.p = p;
+    this.pads = pads;
+    this.stage.set(p);
+  }
+
+  play(pitch: number, velocity: number, when: number): Voice | null {
+    const def = this.defs.get(pitch);
+    const snd = this.map?.get(pitch);
+    const st = this.pads[pitch] ?? {};
+    if (!def || !snd || st.mute) return null;
+    const { ctx } = this;
+    const at = Math.max(when, ctx.currentTime);
+    const src = ctx.createBufferSource();
+    src.buffer = snd.buffer;
+    const rate = Math.pow(2, ((def.tune ?? 0) + (st.tune ?? 0) + n(this.p, 'tune')) / 12);
+    src.playbackRate.value = rate;
+    const amp = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, def.pan + (st.pan ?? 0)));
+    const g = dbToGain(def.gain + (st.gain ?? 0), -90) * velocityGain(velocity, n(this.p, 'dynamics', 100) / 100);
+    amp.gain.setValueAtTime(g, at);
+    src.connect(amp).connect(pan).connect(this.stage.input);
+    let len = snd.duration / rate;
+    const decay = Math.min(1, (def.decay ?? 1) * (st.decay ?? 1) * (n(this.p, 'decay', 100) / 100));
+    if (decay < 0.99) {
+      const tau = Math.max(0.006, len * decay * 0.28);
+      amp.gain.setTargetAtTime(0, at + 0.004, tau);
+      len = Math.min(len, tau * 7);
+    }
+    src.start(at, snd.start, snd.duration);
+    src.stop(at + len);
+    src.onended = () => {
+      src.disconnect();
+      amp.disconnect();
+      pan.disconnect();
+    };
+    const voice: Voice = {
+      pitch,
+      startAt: at,
+      endAt: at + len,
+      release: () => {},
+      kill: (t) => {
+        if (voice.endAt <= t) return;
+        const k = Math.max(t, ctx.currentTime);
+        amp.gain.cancelScheduledValues(k);
+        amp.gain.setTargetAtTime(0, k, 0.006);
+        voice.endAt = k + 0.04;
+        src.stop(voice.endAt);
+      },
+    };
+    if (def.choke !== undefined) {
+      const group = (this.choke.get(def.choke) ?? []).filter((v) => v.endAt > ctx.currentTime);
+      for (const v of group) if (v.startAt < at && v.endAt > at) v.kill(at);
+      group.push(voice);
+      this.choke.set(def.choke, group);
+    }
+    this.pool.add(voice);
+    return voice;
+  }
+  param(key: string, value: number, at: number, jump: boolean): void {
+    this.stage.param(key, value, at, jump);
+  }
+  cancelControl(at: number): void {
+    this.stage.cancel(at);
+  }
+  stopAll(t: number): void {
+    this.pool.stopAll(t);
+    this.choke.clear();
+  }
+  cancelFrom(t: number): void {
+    this.pool.cancelFrom(t);
+  }
+  dispose(): void {
+    this.pool.stopAll(this.ctx.currentTime);
+    this.stage.dispose();
+  }
+}

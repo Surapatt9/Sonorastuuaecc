@@ -1,0 +1,112 @@
+import { create } from 'zustand';
+import type { ClickSound } from '@/audio/engine/metronome';
+import type { LatencyMode } from '@/audio/engine/engine';
+import type { ClickAccent } from '@/model/click';
+import type { SnapId } from '@/model/time';
+import type { MusicalKey } from '@/model/types';
+
+/** Small personal preferences, kept in Local Storage. */
+export interface Settings {
+  metronome: boolean;
+  clickVolume: number;
+  clickSound: ClickSound;
+  /** sound of the first beat; 'same' only makes it higher and louder */
+  clickAccent: ClickSound | 'same';
+  /** clicks per beat */
+  clickDivision: number;
+  clickSwing: number;
+  /** per beat of the bar; empty means the usual accents */
+  clickAccents: ClickAccent[];
+  countInBars: number;
+  /** tempo while no song is open */
+  freeBpm: number;
+  freeBeats: number;
+  freeUnit: number;
+  /** key of the chord buttons while no song is open */
+  freeKey: MusicalKey;
+  /** semitones added to everything that is played by hand */
+  transpose: number;
+  /** keys on screen sound equally loud wherever they are hit */
+  evenTouch: boolean;
+  /** factory sounds with a star */
+  favorites: string[];
+  /** computer keys chosen for single drums: drum → key code */
+  padKeys: Record<string, string>;
+  /** pads of a MIDI device: incoming note → drum */
+  padNotes: Record<string, string>;
+  /** ms, added to the measured latency when recordings are placed */
+  latencyOffset: number;
+  latencyMode: LatencyMode;
+  inputProcessing: boolean;
+  inputDevice: string;
+  inputDeviceLabel: string;
+  autoStop: boolean;
+  returnOnStop: boolean;
+  follow: boolean;
+  snap: SnapId;
+  previewNotes: boolean;
+  typingVelocity: number;
+  recordQuantize: SnapId;
+  trackSize: 'compact' | 'normal' | 'large';
+  /** height of the lower panel; 0 follows the window */
+  panelHeight: number;
+  artist: string;
+  seenTour: boolean;
+}
+const DEFAULTS: Settings = {
+  metronome: false,
+  clickVolume: 0.7,
+  clickSound: 'wood',
+  clickAccent: 'same',
+  clickDivision: 1,
+  clickSwing: 0,
+  clickAccents: [],
+  countInBars: 1,
+  freeBpm: 120,
+  freeBeats: 4,
+  freeUnit: 4,
+  freeKey: { tonic: 0, mode: 'major' },
+  transpose: 0,
+  evenTouch: false,
+  favorites: [],
+  padKeys: {},
+  padNotes: {},
+  latencyOffset: 0,
+  latencyMode: 'interactive',
+  inputProcessing: false,
+  inputDevice: '',
+  inputDeviceLabel: '',
+  autoStop: true,
+  returnOnStop: false,
+  follow: true,
+  snap: '1/16',
+  previewNotes: true,
+  typingVelocity: 100,
+  recordQuantize: 'off',
+  trackSize: 'normal',
+  panelHeight: 0,
+  artist: '',
+  seenTour: false,
+};
+const KEY = 'sonora.settings';
+
+function read(): Settings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const out = { ...DEFAULTS };
+    for (const k of Object.keys(DEFAULTS) as (keyof Settings)[])
+      if (typeof raw[k] === typeof DEFAULTS[k]) (out as Record<string, unknown>)[k] = raw[k];
+    return out;
+  } catch {
+    return DEFAULTS;
+  }
+}
+export const useSettings = create<Settings>(() => (typeof window === 'undefined' ? DEFAULTS : read()));
+export function setSettings(patch: Partial<Settings>): void {
+  useSettings.setState(patch);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(useSettings.getState()));
+  } catch {
+    /* private window: applies until the page closes */
+  }
+}

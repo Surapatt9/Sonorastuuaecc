@@ -1,0 +1,104 @@
+import { createEffect } from '@/audio/effects/defs';
+import { getPreset, instrumentFromPreset } from '@/audio/instruments/presets';
+import { uid } from './id';
+import {
+  PROJECT_VERSION,
+  TRACK_COLORS,
+  type Clip,
+  type MusicalKey,
+  type Project,
+  type TimeSignature,
+  type Track,
+  type TrackType,
+} from './types';
+
+export interface NewProject {
+  name?: string;
+  bpm?: number;
+  timeSignature?: TimeSignature;
+  key?: MusicalKey;
+}
+
+export function createProject(o: NewProject = {}): Project {
+  const now = Date.now();
+  return {
+    id: uid(),
+    version: PROJECT_VERSION,
+    name: o.name?.trim() || 'เพลงใหม่',
+    createdAt: now,
+    updatedAt: now,
+    bpm: o.bpm ?? 120,
+    timeSignature: o.timeSignature ?? { beats: 4, unit: 4 },
+    key: o.key ?? { tonic: 0, mode: 'major' },
+    loop: { enabled: false, start: 0, end: 16 },
+    markers: [],
+    tracks: [],
+    master: { volume: 0, effects: [createEffect('limiter', { gain: 0, ceiling: -1, release: 80 })] },
+  };
+}
+
+/** the least used colour, so neighbouring tracks are easy to tell apart */
+export function nextColor(tracks: Pick<Track, 'color'>[]): string {
+  const used = TRACK_COLORS.map((c) => tracks.filter((t) => t.color === c).length);
+  const start = (tracks.length * 5) % TRACK_COLORS.length;
+  let best = start;
+  for (let i = 0; i < TRACK_COLORS.length; i++) {
+    const k = (start + i) % TRACK_COLORS.length;
+    if (used[k] < used[best]) best = k;
+  }
+  return TRACK_COLORS[best];
+}
+export function uniqueName(base: string, taken: string[]): string {
+  if (!taken.includes(base)) return base;
+  let i = 2;
+  while (taken.includes(`${base} ${i}`)) i++;
+  return `${base} ${i}`;
+}
+
+export interface NewTrack {
+  type: TrackType;
+  presetId?: string;
+  name?: string;
+  color?: string;
+  clips?: Clip[];
+}
+export function createTrack(tracks: Track[], o: NewTrack): Track {
+  const presetId = o.type === 'audio' ? undefined : (o.presetId ?? (o.type === 'drum' ? 'kit-studio' : 'grand-piano'));
+  const base = o.name ?? (presetId && o.type !== 'midi' ? getPreset(presetId).name : o.type === 'midi' ? 'MIDI' : 'Audio');
+  return {
+    id: uid(),
+    type: o.type,
+    name: uniqueName(
+      base,
+      tracks.map((t) => t.name),
+    ),
+    color: o.color ?? nextColor(tracks),
+    volume: 0,
+    pan: 0,
+    mute: false,
+    solo: false,
+    clips: o.clips ?? [],
+    effects: [],
+    instrument: presetId ? instrumentFromPreset(presetId) : undefined,
+    input: o.type === 'audio' ? { deviceId: '', channel: 'mono-1' } : undefined,
+    midiOut: o.type === 'midi' ? { type: 'internal' } : undefined,
+  };
+}
+
+/** bring documents written by older versions up to date, and refuse things that are not a project */
+export function migrate(raw: unknown): Project {
+  const p = raw as Partial<Project> | null;
+  if (!p || typeof p !== 'object' || !Array.isArray(p.tracks) || typeof p.bpm !== 'number') throw new Error('not a SONORA project');
+  if ((p.version ?? 0) > PROJECT_VERSION) throw new Error('newer version');
+  const base = createProject();
+  return {
+    ...base,
+    ...p,
+    id: p.id ?? base.id,
+    version: PROJECT_VERSION,
+    loop: { ...base.loop, ...p.loop },
+    markers: p.markers ?? [],
+    master: p.master ?? base.master,
+    tracks: p.tracks.map((t) => ({ ...t, clips: t.clips ?? [], effects: t.effects ?? [] })),
+  };
+}

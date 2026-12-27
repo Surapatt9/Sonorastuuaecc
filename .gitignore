@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+artifact
+next-env.d.ts
+*.tsbuildinfo
+test-results
+playwright-report
+.DS_Store
+
+# made by `npm run assets`, which dev and build run by themselves
+public/workers
+public/worklets
+public/licenses.txt

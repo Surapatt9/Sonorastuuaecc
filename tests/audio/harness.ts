@@ -1,0 +1,56 @@
+// Exposes the audio engine to headless-browser checks. Bundled by the test scripts, never shipped with the app.
+import { createInstrument } from '@/audio/instruments/create';
+import { DRUM_SETS, KEYBOARD_SOUNDS, PRESETS, instrumentFromPreset, getPreset, presetTrim, resolveFx } from '@/audio/instruments/presets';
+import { KITS } from '@/audio/instruments/kits';
+import { EffectChain } from '@/audio/engine/chain';
+import { InstrumentUnit } from '@/audio/engine/unit';
+import { EFFECTS, createEffect } from '@/audio/effects/defs';
+import { Arpeggiator } from '@/audio/engine/arpeggiator';
+import { CLICK_SOUNDS, FreeClick, Metronome } from '@/audio/engine/metronome';
+import { openDeviceStorage } from '@/storage/idb';
+import { createSetlist, createSong } from '@/model/songs';
+import { createEffectNode } from '@/audio/effects/nodes';
+import { loadWorklet } from '@/audio/worklets/load';
+import { measureLoudness } from '@/audio/dsp/loudness';
+import { renderProject } from '@/audio/render/renderProject';
+import { encode } from '@/audio/render/encodeClient';
+import { encodeAudio } from '@/audio/render/encode';
+import { createProject, createTrack } from '@/model/project';
+import { uid } from '@/model/id';
+import { demoSong, STARTERS } from '@/library/starters';
+
+const api = {
+  Arpeggiator,
+  CLICK_SOUNDS,
+  FreeClick,
+  Metronome,
+  openDeviceStorage,
+  createSetlist,
+  createSong,
+  createInstrument,
+  PRESETS,
+  instrumentFromPreset,
+  getPreset,
+  presetTrim,
+  resolveFx,
+  KEYBOARD_SOUNDS,
+  DRUM_SETS,
+  EffectChain,
+  InstrumentUnit,
+  KITS,
+  EFFECTS,
+  createEffect,
+  createEffectNode,
+  loadWorklet,
+  measureLoudness,
+  renderProject,
+  encode,
+  encodeAudio,
+  createProject,
+  createTrack,
+  uid,
+  demoSong,
+  STARTERS,
+};
+export type Harness = typeof api;
+(globalThis as unknown as { H: Harness }).H = api;
