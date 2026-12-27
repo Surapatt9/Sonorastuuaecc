@@ -175,3 +175,48 @@ test('8 ชุดกลองต่างกันจริงทุกคู่
   console.log(`เสียงเดียวกันเล่นเบาลง ${c.same.toFixed(1)} dB · คู่ที่ใกล้กันที่สุด: ${c.pairs.join(', ')}`);
   expect(c.d).toBeGreaterThan(Math.max(3, c.same * 3));
 });
+
+test('Orchestra Hit ดังทันที ตรงคีย์ และจบเอง แม้กดค้าง', async ({ page }) => {
+  const notes = await page.evaluate(async () => {
+    const SR = 48000;
+    const out: { note: number; peak: number; early: number; tail: number; cents: number }[] = [];
+    for (const note of [48, 60, 72, 84]) {
+      const ctx = new OfflineAudioContext(1, SR * 5, SR);
+      const unit = new H.InstrumentUnit(ctx, false, H.instrumentFromPreset('orchestra-hit'), 120, () => {});
+      await unit.instrument.ready;
+      unit.output.connect(ctx.destination);
+      unit.instrument.play(note, 110, 0, 4.5);
+      const x = (await ctx.startRendering()).getChannelData(0);
+      const top = (from: number, to: number) => x.slice(from * SR, to * SR).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      // a whole orchestra has no single clean partial: see how far each of several is off, and take the middle one
+      const hz = 440 * 2 ** ((note - 69) / 12);
+      const N = Math.min(2 * SR, Math.floor(0.7 * SR * 2 ** (((note > 74 ? 80 : 68) - note) / 12)));
+      const off = [0.5, 1, 1.5, 3, 4].map((partial) => {
+        let best = { power: 0, cents: 0 };
+        for (let cents = -50; cents <= 50; cents += 5) {
+          const w = (2 * Math.PI * hz * partial * 2 ** (cents / 1200)) / SR;
+          let re = 0;
+          let im = 0;
+          for (let i = 0; i < N; i++) {
+            const v = x[i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+            re += v * Math.cos(w * i);
+            im += v * Math.sin(w * i);
+          }
+          if (re * re + im * im > best.power) best = { power: re * re + im * im, cents };
+        }
+        return best.cents;
+      });
+      const cents = off.sort((a, b) => a - b)[2];
+      out.push({ note, peak: top(0, 5), early: top(0, 0.05), tail: top(4, 5), cents });
+    }
+    return out;
+  });
+  console.log(JSON.stringify(notes));
+  for (const n of notes) {
+    expect(n.peak, `${n.note}`).toBeGreaterThan(0.05);
+    expect(n.peak, `${n.note}`).toBeLessThan(1);
+    expect(n.early, `${n.note}`).toBeGreaterThan(n.peak * 0.4);
+    expect(n.tail, `${n.note}`).toBeLessThan(0.001);
+    expect(Math.abs(n.cents), `${n.note}`).toBeLessThanOrEqual(15);
+  }
+});

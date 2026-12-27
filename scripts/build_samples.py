@@ -275,6 +275,7 @@ SPECS = {
  'pizzicato': dict(kind='oneshot', stereo=True, kbps=112, length=P(1.6, 0.6), fade=0.4, preset=(0, 45), layers=[dict(match=lambda n, z: ('_v1L' in n or '_r1L' in n))]),
  'choir': dict(kind='sustain', kbps=96, preset=(0, 52), layers=[dict(match=lambda n, z: n.endswith('-L'))]),
  'brass-section': dict(kind='sustain', kbps=96, looplen=(1.2, 2.2), xf=0.3, preset=(0, 61), layers=[dict()]),
+ 'orchestra-hit': dict(kind='oneshot', kbps=96, length=lambda r: 1.2, fade=0.12, preset=(0, 55), layers=[dict()]),
  'flute': dict(kind='sustain', kbps=96, preset=(0, 73), layers=[dict()]),
  'alto-sax': dict(kind='sustain', kbps=96, preset=(0, 65), layers=[dict()]),
  'dulcimer': dict(kind='pluck', kbps=96, preset=(0, 15), layers=[dict()]),

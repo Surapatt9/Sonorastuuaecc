@@ -947,6 +947,19 @@ sampler('alto-sax', 'Alto Sax', 'more', 'เครื่องเป่า', 'al
 sampler('flute', 'Flute', 'more', 'เครื่องเป่า', 'flute', { attack: 22, release: 130, vibrato: 12 }, 60, 96, 60, 73, 'ฟลุต ใสและเบา');
 sampler('dulcimer', 'Hammered Dulcimer', 'more', 'เครื่องเคาะ', 'dulcimer', { release: 900 }, 48, 100, 60, 15, 'พิณตีด้วยไม้ โทนใกล้เคียงขิม');
 sampler('marimba', 'Marimba', 'more', 'เครื่องเคาะ', 'marimba', { release: 500 }, 45, 96, 48, 12, 'มาริมบาไม้ เสียงกลม');
+sampler(
+  'orchestra-hit',
+  'Orchestra Hit',
+  'more',
+  'ออร์เคสตรา',
+  'orchestra-hit',
+  { release: 700 },
+  36,
+  96,
+  48,
+  55,
+  'ทั้งวงกระแทกพร้อมกันสั้น ๆ สำหรับเน้นจังหวะและช่วงเปลี่ยนท่อน',
+);
 
 /* Newer sounds stay behind the older ones: the MIDI importer takes the first match for a General MIDI program. */
 sampler(

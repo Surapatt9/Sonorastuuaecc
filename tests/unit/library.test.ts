@@ -45,6 +45,7 @@ describe('sounds', () => {
       'violin',
       'cello',
       'ensemble',
+      'orchestra hit',
     ])
       expect(names).toContain(want);
   });
