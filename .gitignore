@@ -12,3 +12,5 @@ playwright-report
 public/workers
 public/worklets
 public/licenses.txt
+
+__pycache__
