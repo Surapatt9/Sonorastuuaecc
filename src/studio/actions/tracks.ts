@@ -166,7 +166,9 @@ const chain = (d: { tracks: unknown[]; master: { effects: unknown[] } }, o: Owne
   (o === 'master' ? d.master.effects : at(d.tracks as Track[], o)?.effects) as EffectInstance[] | undefined;
 
 export function addEffect(o: Owner, type: EffectType, params?: Params): EffectInstance {
-  const e = createEffect(type, params);
+  // harmonies are only right in the key of the song
+  const key = type === 'harmony' && !params?.key ? getProject()?.key : undefined;
+  const e = createEffect(type, { ...(key ? { key: String(key.tonic), scale: key.mode } : {}), ...params });
   edit(`เพิ่ม ${EFFECTS[type].name}`, (d) => {
     chain(d, o)?.push(e);
   });

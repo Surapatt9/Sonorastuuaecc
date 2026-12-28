@@ -64,6 +64,7 @@ export class AudioEngine {
         return !!s && isDrumPreset(s.presetId);
       },
       outputLatency: () => this.transport.outputLatency,
+      lead: (t) => ('track' in t ? (this.graph.channel(this.routed(t)?.id ?? '')?.lead ?? 0) : 0),
       clock: {
         now: () => ctx.currentTime,
         bpm: () => this.bpm,

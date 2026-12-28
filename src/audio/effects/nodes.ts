@@ -4,7 +4,9 @@ import type { EffectType, Params } from '@/model/types';
 import { write } from '../automate';
 import { unplug } from '../unplug';
 import { Limiter } from '../dsp/dynamics';
+import type { HarmonySettings, HarmonyValues } from '../dsp/harmony';
 import { MOD_PARAMS, type ModValues } from '../dsp/modulation';
+import { frameSize, MAX_SHIFT, type PitchValues } from '../dsp/pitch';
 import { hasWorklets } from '../worklets/load';
 import { delaySeconds } from './defs';
 import { buildImpulse, type Space } from './impulse';
@@ -14,7 +16,7 @@ import { curveMakeup, distortionCurve } from './shapes';
 export interface EffectNode {
   readonly input: AudioNode;
   readonly output: AudioNode;
-  /** seconds the effect delays the signal */
+  /** seconds the effect delays the signal; a quality setting may change it */
   readonly latency: number;
   /** false when this browser cannot run the effect and the signal passes through untouched */
   readonly available: boolean;
@@ -640,6 +642,83 @@ function modulation(ctx: BaseAudioContext, mode: 'phaser' | 'flanger', first: Pa
   };
 }
 
+/** the sound passes through untouched where the audio thread cannot be reached */
+function bypass(ctx: BaseAudioContext): EffectNode {
+  const g = ctx.createGain();
+  return { input: g, output: g, latency: 0, available: false, set: () => {}, dispose: () => g.disconnect() };
+}
+/** pitch shifter and harmonizer: everything happens on the audio thread, including the dry signal, which has to wait */
+function spectral(ctx: BaseAudioContext, mode: 'pitch' | 'harmony', first: Params): EffectNode {
+  if (!hasWorklets(ctx)) return bypass(ctx);
+  const values = (p: Params): Record<string, number> => (mode === 'pitch' ? pitchValues(p) : harmonyValues(p));
+  let now = first;
+  let size = frameSize(s(first, 'quality', 'balanced'), ctx.sampleRate);
+  const setup = (p: Params) => ({ size, preserve: b(p, 'preserve', true), harmony: mode === 'harmony' ? harmonySettings(p) : null });
+  const node = new AudioWorkletNode(ctx, mode === 'pitch' ? 'sonora-pitch' : 'sonora-harmony', {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    outputChannelCount: [2],
+    channelCount: 2,
+    channelCountMode: 'explicit',
+    processorOptions: setup(first),
+    parameterData: values(first),
+  });
+  let sent = JSON.stringify(setup(first));
+  return {
+    input: node,
+    output: node,
+    get latency() {
+      return size / ctx.sampleRate;
+    },
+    available: true,
+    set: (p) => {
+      now = p;
+      size = frameSize(s(p, 'quality', 'balanced'), ctx.sampleRate);
+      for (const [k, v] of Object.entries(values(p))) glide(ctx, node.parameters.get(k)!, v, 0.015);
+      const next = setup(p);
+      const text = JSON.stringify(next);
+      if (text !== sent) node.port.postMessage({ type: 'setup', setup: next });
+      sent = text;
+    },
+    param: (key, v, at, jump) => {
+      const before = values(now);
+      now = { ...now, [key]: v };
+      const after = values(now);
+      // a knob on the panel may stand for part of a value on the audio thread
+      for (const k of Object.keys(after)) if (jump || after[k] !== before[k]) write(node.parameters.get(k)!, after[k], at, jump);
+    },
+    dispose: () => {
+      node.port.postMessage({ type: 'dispose' });
+      node.disconnect();
+    },
+  };
+}
+const pitchValues = (p: Params): PitchValues => ({
+  shift: Math.min(MAX_SHIFT, Math.max(-MAX_SHIFT, n(p, 'octave') * 12 + n(p, 'semitones') + n(p, 'fine') / 100 + n(p, 'bend'))),
+  formant: n(p, 'formant'),
+  mix: n(p, 'mix', 100) / 100,
+  level: dbToGain(n(p, 'level'), -90),
+});
+const harmonyValues = (p: Params): HarmonyValues => ({
+  dry: dbToGain(n(p, 'dry'), -59.9),
+  level1: dbToGain(n(p, 'h1Level', -6), -59.9),
+  level2: dbToGain(n(p, 'h2Level', -6), -59.9),
+  level3: dbToGain(n(p, 'h3Level', -6), -59.9),
+  pan1: n(p, 'h1Pan') / 100,
+  pan2: n(p, 'h2Pan') / 100,
+  pan3: n(p, 'h3Pan') / 100,
+});
+const harmonySettings = (p: Params): HarmonySettings => ({
+  tonic: Number(s(p, 'key', '0')),
+  scale: s(p, 'scale', 'major'),
+  preserve: b(p, 'preserve', true),
+  glide: n(p, 'glide', 30) / 1000,
+  voices: [1, 2, 3].map((i) => {
+    const interval = s(p, `h${i}Interval`, 'off');
+    return { interval, custom: n(p, `h${i}Custom`), cents: n(p, `h${i}Pitch`), on: i <= Number(s(p, 'voices', '2')) && interval !== 'off' };
+  }),
+});
+
 export function createEffectNode(ctx: BaseAudioContext, type: EffectType, params: Params, bpm: number, meter: boolean): EffectNode {
   const node =
     type === 'eq'
@@ -654,7 +733,9 @@ export function createEffectNode(ctx: BaseAudioContext, type: EffectType, params
               ? distortion(ctx)
               : type === 'phaser' || type === 'flanger'
                 ? modulation(ctx, type, params)
-                : dynamics(ctx, type, params, meter);
+                : type === 'pitch' || type === 'harmony'
+                  ? spectral(ctx, type, params)
+                  : dynamics(ctx, type, params, meter);
   node.set(params, bpm);
   return node;
 }

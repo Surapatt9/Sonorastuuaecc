@@ -63,7 +63,9 @@ export class Sequencer {
       if (!t.clips.length) continue;
       const device = t.midiOut?.type === 'device' ? t.midiOut : null;
       const target = device ? null : this.target(p, t);
-      const inst = target ? graph.channel(target.id)?.instrument : null;
+      const ch = target ? graph.channel(target.id) : null;
+      const inst = ch?.instrument;
+      const late = device ? graph.trackLatency : (ch?.lead ?? 0);
       if (!device && !inst) continue;
       const routed = target?.id !== t.id;
       if (routed && !graph.audible.has(t.id)) continue;
@@ -78,8 +80,8 @@ export class Sequencer {
         if (chase && !drum) playedNotes(c, from, to, 'overlap', buf);
         for (let i = 0; i < buf.length; i++) {
           const n = buf[i];
-          const start = timeAt(i < begun ? Math.max(from, n.start) : from);
-          const end = timeAt(Math.min(n.end, wall));
+          const start = timeAt(i < begun ? Math.max(from, n.start) : from) + late;
+          const end = timeAt(Math.min(n.end, wall)) + late;
           const vel = Math.max(1, Math.min(127, Math.round(n.velocity * scale)));
           if (device) {
             this.midi?.(device.deviceId, device.channel, n.pitch, vel, start, end);
@@ -169,7 +171,7 @@ export class Sequencer {
       this.graph.ctx,
       c,
       buffer,
-      ch.input,
+      ch.clips,
       timeAt(at),
       beatsToSeconds(at - c.start, p.bpm),
       wall < end ? timeAt(wall) : Infinity,

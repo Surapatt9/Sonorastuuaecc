@@ -1,6 +1,8 @@
 import { StereoDelay, type DelayParams } from '../dsp/delay';
 import { Compressor, Gate, Limiter, type DynamicsParams } from '../dsp/dynamics';
+import { HARMONY_PARAMS, Harmonizer, type HarmonySettings, type HarmonyValues } from '../dsp/harmony';
 import { Flanger, MOD_PARAMS, Phaser, type ModValues } from '../dsp/modulation';
+import { PITCH_PARAMS, PitchShifter, type PitchValues } from '../dsp/pitch';
 
 /** Compressor, noise gate and look-ahead limiter behind one processor; `mode` picks the algorithm. */
 class DynamicsProcessor extends AudioWorkletProcessor {
@@ -101,3 +103,85 @@ class ModulationProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor('sonora-modulation', ModulationProcessor);
+
+interface Setup {
+  size: number;
+  preserve: boolean;
+  harmony: HarmonySettings | null;
+}
+/** Pitch shifter and harmonizer. Another quality means another frame length, so the unit is built anew for it. */
+abstract class SpectralProcessor<V extends Record<string, number>> extends AudioWorkletProcessor {
+  protected readonly now = {} as V;
+  protected setup: Setup;
+  private alive = true;
+  constructor(
+    options: AudioWorkletNodeOptions,
+    private readonly keys: readonly string[],
+  ) {
+    super(options);
+    this.setup = options.processorOptions as Setup;
+    this.port.onmessage = (e: MessageEvent<{ type: 'setup'; setup: Setup } | { type: 'dispose' }>) => {
+      if (e.data.type === 'dispose') {
+        this.alive = false;
+        return;
+      }
+      const old = this.setup;
+      this.setup = e.data.setup;
+      this.change(old.size !== this.setup.size);
+    };
+  }
+  protected abstract change(rebuild: boolean): void;
+  protected abstract run(l: Float32Array | null, r: Float32Array | null, ol: Float32Array, or: Float32Array): void;
+  process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>): boolean {
+    const [l, r] = inputs[0];
+    const out = outputs[0];
+    for (const k of this.keys) (this.now as Record<string, number>)[k] = params[k][0];
+    this.run(l ?? null, r ?? null, out[0], out[1]);
+    return this.alive;
+  }
+}
+const kRate = (names: readonly string[]): AudioParamDescriptor[] =>
+  names.map((name) => ({ name, defaultValue: 0, automationRate: 'k-rate' as const }));
+
+class PitchProcessor extends SpectralProcessor<PitchValues> {
+  static get parameterDescriptors(): AudioParamDescriptor[] {
+    return kRate(PITCH_PARAMS);
+  }
+  private unit: PitchShifter;
+  constructor(options: AudioWorkletNodeOptions) {
+    super(options, PITCH_PARAMS);
+    this.unit = this.make();
+  }
+  private make(): PitchShifter {
+    const u = new PitchShifter(this.setup.size);
+    u.preserve = this.setup.preserve;
+    return u;
+  }
+  protected change(rebuild: boolean): void {
+    if (rebuild) this.unit = this.make();
+    else this.unit.preserve = this.setup.preserve;
+  }
+  protected run(l: Float32Array | null, r: Float32Array | null, ol: Float32Array, or: Float32Array): void {
+    this.unit.process(l, r, ol, or, this.now);
+  }
+}
+registerProcessor('sonora-pitch', PitchProcessor);
+
+class HarmonyProcessor extends SpectralProcessor<HarmonyValues> {
+  static get parameterDescriptors(): AudioParamDescriptor[] {
+    return kRate(HARMONY_PARAMS);
+  }
+  private unit: Harmonizer;
+  constructor(options: AudioWorkletNodeOptions) {
+    super(options, HARMONY_PARAMS);
+    this.unit = new Harmonizer(this.setup.size, sampleRate, this.setup.harmony!);
+  }
+  protected change(rebuild: boolean): void {
+    if (rebuild) this.unit = new Harmonizer(this.setup.size, sampleRate, this.setup.harmony!);
+    else this.unit.settings = this.setup.harmony!;
+  }
+  protected run(l: Float32Array | null, r: Float32Array | null, ol: Float32Array, or: Float32Array): void {
+    this.unit.process(l, r, ol, or, this.now);
+  }
+}
+registerProcessor('sonora-harmony', HarmonyProcessor);

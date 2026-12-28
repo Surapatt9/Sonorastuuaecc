@@ -12,6 +12,8 @@ export interface EffectDef {
   about: string;
   params: ParamDef[];
   presets: EffectPreset[];
+  /** settings that belong to the song and stay as they are when a preset is chosen */
+  keep?: string[];
 }
 
 export const DELAY_DIVISIONS: [string, string, number][] = [
@@ -29,7 +31,127 @@ export const DELAY_DIVISIONS: [string, string, number][] = [
   ['free', 'กำหนดเอง', 0],
 ];
 
+const KEY_NAMES = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B'];
+const QUALITY = select(
+  'quality',
+  'คุณภาพ',
+  'balanced',
+  [
+    ['live', 'เล่นสด (ดีเลย์ต่ำ)'],
+    ['balanced', 'สมดุล'],
+    ['high', 'ละเอียดสุด'],
+  ],
+  'เล่นสดหน่วง 21 ms สมดุล 43 ms ละเอียดสุด 85 ms เพลงที่เล่นกลับจะชดเชยให้ตรงเสมอ',
+);
+const INTERVAL_NAMES: [string, string][] = [
+  ['off', 'ปิด'],
+  ['unison', 'Unison'],
+  ['thirdUp', 'Third Up'],
+  ['thirdDown', 'Third Down'],
+  ['fourthUp', 'Fourth Up'],
+  ['fourthDown', 'Fourth Down'],
+  ['fifthUp', 'Fifth Up'],
+  ['fifthDown', 'Fifth Down'],
+  ['sixthUp', 'Sixth Up'],
+  ['sixthDown', 'Sixth Down'],
+  ['octUp', 'Octave Up'],
+  ['octDown', 'Octave Down'],
+  ['custom', 'Custom'],
+];
+const harmonyVoice = (i: number, interval: string, pan: number): ParamDef[] => [
+  select(`h${i}Interval`, `เสียงที่ ${i}`, interval, INTERVAL_NAMES, 'ระยะจากเสียงหลัก เดินตามโน้ตในคีย์ที่เลือก'),
+  num(`h${i}Level`, `Volume ${i}`, -60, 6, -6, { unit: 'dB', step: 0.1, origin: 0 }),
+  num(`h${i}Pan`, `Pan ${i}`, -100, 100, pan, { unit: '%', step: 1, origin: 0 }),
+  num(`h${i}Pitch`, `Pitch ${i}`, -100, 100, 0, { unit: 'ct', step: 1, origin: 0, hint: 'จูนละเอียดของเสียงประสานนี้' }),
+  num(`h${i}Custom`, `Custom ${i}`, -24, 24, 0, { unit: 'st', step: 1, origin: 0, hint: 'ใช้เมื่อเลือกระยะเป็น Custom' }),
+];
+
 export const EFFECTS: Record<EffectType, EffectDef> = {
+  pitch: {
+    type: 'pitch',
+    name: 'Pitch Shifter',
+    about: 'เปลี่ยนระดับเสียงโดยไม่เปลี่ยนความเร็ว',
+    params: [
+      num('semitones', 'Semitone', -12, 12, 0, { unit: 'st', step: 1, origin: 0 }),
+      num('octave', 'Octave', -2, 2, 0, { step: 1, origin: 0 }),
+      num('fine', 'Fine Tune', -100, 100, 0, { unit: 'ct', step: 1, origin: 0 }),
+      num('bend', 'Pitch Bend', -12, 12, 0, { unit: 'st', step: 0.01, origin: 0, hint: 'เลื่อนเสียงแบบต่อเนื่อง เหมาะกับการทำ Automation' }),
+      num('formant', 'Formant', -12, 12, 0, { unit: 'st', step: 0.1, origin: 0, hint: 'ซ้ายเสียงใหญ่ทุ้ม ขวาเสียงเล็กใส โดยโน้ตไม่เปลี่ยน' }),
+      toggle('preserve', 'คงเนื้อเสียง', true, 'เปิด: เปลี่ยนโน้ตแต่ยังเป็นเสียงคนเดิม ปิด: เสียงเล็กลงหรือใหญ่ขึ้นตามโน้ต'),
+      num('mix', 'Wet / Dry', 0, 100, 100, { unit: '%', step: 1, hint: '0% เสียงเดิมล้วน 100% เสียงที่ปรับแล้วล้วน' }),
+      num('level', 'Output', -24, 12, 0, { unit: 'dB', step: 0.1, origin: 0 }),
+      QUALITY,
+    ],
+    presets: [
+      { name: 'ขึ้นหนึ่ง Octave', params: { octave: 1 } },
+      { name: 'ลงหนึ่ง Octave', params: { octave: -1 } },
+      { name: 'ขึ้นครึ่งเสียง', params: { semitones: 1 } },
+      { name: 'ลงครึ่งเสียง', params: { semitones: -1 } },
+      { name: 'เสียงเล็กแบบการ์ตูน', params: { semitones: 7, preserve: false } },
+      { name: 'เสียงยักษ์', params: { semitones: -7, preserve: false, formant: -2 } },
+      { name: 'ร้องหนาเบื้องหลัง', params: { fine: 14, formant: -1, mix: 40 } },
+      { name: 'เบสซ้อนล่าง', params: { octave: -1, mix: 45, preserve: false } },
+      { name: 'กีตาร์ 12 สาย', params: { octave: 1, fine: 6, mix: 35, preserve: false } },
+    ],
+  },
+  harmony: {
+    type: 'harmony',
+    name: 'Harmonizer',
+    about: 'สร้างเสียงประสานตามคีย์และสเกลของเพลง',
+    keep: ['key', 'scale'],
+    params: [
+      select(
+        'key',
+        'Key',
+        '0',
+        KEY_NAMES.map((k, i) => [String(i), k]),
+        'เสียงประสานทุกเสียงจะเป็นโน้ตในคีย์นี้',
+      ),
+      select('scale', 'Scale', 'major', [
+        ['major', 'Major'],
+        ['minor', 'Minor'],
+        ['harmonic', 'Harmonic Minor'],
+      ]),
+      select('voices', 'จำนวนเสียงประสาน', '2', [
+        ['1', '1 เสียง'],
+        ['2', '2 เสียง'],
+        ['3', '3 เสียง'],
+      ]),
+      num('dry', 'Original', -60, 6, 0, { unit: 'dB', step: 0.1, origin: 0, hint: 'ความดังของเสียงต้นฉบับ' }),
+      num('glide', 'Glide', 5, 300, 30, { unit: 'ms', curve: 'log', hint: 'เวลาที่เสียงประสานเลื่อนไปโน้ตใหม่' }),
+      toggle('preserve', 'คงเนื้อเสียง', true, 'ให้เสียงประสานยังฟังเป็นคนหรือเครื่องดนตรีเดิม'),
+      QUALITY,
+      ...harmonyVoice(1, 'thirdUp', -35),
+      ...harmonyVoice(2, 'fifthUp', 35),
+      ...harmonyVoice(3, 'octDown', 0),
+    ],
+    presets: [
+      { name: 'Third Up', params: { voices: '1', h1Interval: 'thirdUp', h1Pan: 0, h1Level: -5 } },
+      { name: 'Third Down', params: { voices: '1', h1Interval: 'thirdDown', h1Pan: 0, h1Level: -5 } },
+      { name: 'สามเสียงแบบคอรัส', params: { voices: '2', h1Interval: 'thirdUp', h2Interval: 'fifthUp' } },
+      { name: 'บนและล่าง', params: { voices: '2', h1Interval: 'thirdUp', h2Interval: 'fourthDown' } },
+      {
+        name: 'Unison กว้าง',
+        params: { voices: '2', h1Interval: 'unison', h2Interval: 'unison', h1Pitch: 13, h2Pitch: -13, h1Pan: -90, h2Pan: 90 },
+      },
+      { name: 'Octave คู่', params: { voices: '2', h1Interval: 'octUp', h2Interval: 'octDown', h1Level: -10, h2Level: -8 } },
+      {
+        name: 'คณะประสานเสียง',
+        params: {
+          voices: '3',
+          h1Interval: 'thirdUp',
+          h2Interval: 'fifthUp',
+          h3Interval: 'octDown',
+          h1Pitch: 5,
+          h2Pitch: -6,
+          h1Pan: -60,
+          h2Pan: 60,
+          h3Level: -9,
+        },
+      },
+      { name: 'Power (คู่ห้า)', params: { voices: '2', h1Interval: 'custom', h1Custom: 7, h2Interval: 'octDown', preserve: false } },
+    ],
+  },
   eq: {
     type: 'eq',
     name: 'EQ',
@@ -299,6 +421,8 @@ export const EFFECTS: Record<EffectType, EffectDef> = {
   },
 };
 export const EFFECT_ORDER: EffectType[] = [
+  'pitch',
+  'harmony',
   'eq',
   'compressor',
   'reverb',
@@ -313,6 +437,8 @@ export const EFFECT_ORDER: EffectType[] = [
 
 /** controls that can follow an automation curve to the exact moment */
 export const AUTOMATABLE: Record<EffectType, string[]> = {
+  pitch: ['semitones', 'octave', 'fine', 'bend', 'formant', 'mix', 'level'],
+  harmony: ['dry', 'h1Level', 'h2Level', 'h3Level', 'h1Pan', 'h2Pan', 'h3Pan'],
   eq: ['lowCut', 'lowGain', 'mid1Freq', 'mid1Gain', 'mid2Freq', 'mid2Gain', 'highGain', 'highCut', 'level'],
   compressor: [],
   reverb: ['mix', 'predelay', 'width', 'lowCut', 'highCut'],
@@ -337,4 +463,14 @@ export function delaySeconds(p: Params, bpm: number): number {
   const d = DELAY_DIVISIONS.find(([v]) => v === p.division);
   const sec = d && d[2] > 0 ? (d[2] * 60) / bpm : (typeof p.time === 'number' ? p.time : 350) / 1000;
   return Math.min(5, Math.max(0.01, sec));
+}
+
+/** a factory preset laid over the settings of a running effect */
+export const presetOf = (type: EffectType, preset: EffectPreset, now: Params): Params => {
+  const d = EFFECTS[type];
+  return { ...defaults(d.params), ...preset.params, ...Object.fromEntries((d.keep ?? []).map((k) => [k, now[k]])) };
+};
+/** which factory preset an effect stands on; −1 when a control was moved */
+export function presetIndex(type: EffectType, params: Params): number {
+  return EFFECTS[type].presets.findIndex((p) => Object.entries(presetOf(type, p, params)).every(([k, v]) => params[k] === v));
 }

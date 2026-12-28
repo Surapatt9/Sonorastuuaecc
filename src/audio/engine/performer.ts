@@ -27,6 +27,8 @@ export interface PerformerHost {
   state(t: Target): InstrumentState | undefined;
   isDrum(t: Target): boolean;
   outputLatency(): number;
+  /** seconds the notes of this target have to wait for slower tracks when they follow the song's grid */
+  lead(t: Target): number;
   clock: ArpClock;
 }
 /** where a performance goes while it is being recorded */
@@ -158,7 +160,7 @@ export class Performer {
     if (!a) {
       const { clock } = this.host;
       a = new Arpeggiator(s, clock, (pitch, velocity, at, seconds) => {
-        const voice = this.host.instrument(t)?.play(pitch, velocity, at, seconds);
+        const voice = this.host.instrument(t)?.play(pitch, velocity, clock.rolling() ? at + this.host.lead(t) : at, seconds);
         if (!voice) return null;
         const start = this.sink?.exact(at) ?? null;
         if (start === null) return { voice };

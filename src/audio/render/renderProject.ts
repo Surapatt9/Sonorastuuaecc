@@ -2,6 +2,7 @@ import { assetIdsOf } from '@/model/clips';
 import { n, s } from '@/model/params';
 import { beatsToSeconds, secondsToBeats } from '@/model/time';
 import type { EffectInstance, Id, Project } from '@/model/types';
+import { frameSize } from '../dsp/pitch';
 import { delaySeconds } from '../effects/defs';
 import { MixGraph } from '../engine/graph';
 import { Sequencer } from '../engine/sequencer';
@@ -38,8 +39,18 @@ function effectTail(fx: EffectInstance[], bpm: number): number {
       t += delaySeconds(e.params, bpm) * (1 + (fb > 0.02 ? Math.log(0.0006) / Math.log(fb) : 1));
     }
     if (e.type === 'chorus' || e.type === 'phaser' || e.type === 'flanger') t += 0.3;
+    if (e.type === 'pitch' || e.type === 'harmony') t += 0.1;
   }
   return t;
+}
+/** seconds by which look-ahead and pitch effects can make a song late; the finished file is moved back by them */
+function lateness(p: Project, rate: number): number {
+  const of = (fx: readonly EffectInstance[]): number =>
+    fx.reduce((t, e) => {
+      if (!e.enabled) return t;
+      return t + (e.type === 'pitch' || e.type === 'harmony' ? frameSize(s(e.params, 'quality', 'balanced'), rate) / rate : 0.01);
+    }, 0);
+  return Math.max(0, ...p.tracks.map((t) => of(t.effects) + (t.instrument ? of(resolveFx(t.instrument)) : 0))) + of(p.master.effects);
 }
 /** the longest anything can still ring after the last beat, in seconds */
 export function tailSeconds(p: Project): number {
@@ -69,7 +80,7 @@ export async function renderProject(o: RenderOptions): Promise<Rendered> {
   const seconds = beatsToSeconds(to - from, p.bpm);
   const tail = o.tail ? tailSeconds(p) : 0;
 
-  const probe = Math.ceil((seconds + tail + 0.05) * rate);
+  const probe = Math.ceil((seconds + tail + 0.05 + lateness(p, rate)) * rate);
   const ctx = new OfflineAudioContext(2, probe, rate);
   await MixGraph.prepare(ctx);
   const graph = new MixGraph(ctx, false);

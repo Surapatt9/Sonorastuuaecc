@@ -40,14 +40,18 @@ export class EffectChain {
     this.want = { effects, bpm };
     const on = effects.filter((e) => e.enabled);
     const order = on.map((e) => e.id);
+    let moved = false;
     for (const e of on) {
       const s = this.slots.get(e.id);
       if (s && (s.params !== e.params || s.bpm !== bpm)) {
+        const late = s.node.latency;
         s.node.set(e.params, bpm);
+        moved ||= s.node.latency !== late;
         s.params = e.params;
         s.bpm = bpm;
       }
     }
+    if (moved) this.onLatency();
     if (this.wired && order.length === this.wired.length && order.every((id, i) => id === this.wired![i])) return;
     if (!this.live || !this.wired || this.ctx.state !== 'running') {
       this.rewire();

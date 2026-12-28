@@ -88,7 +88,8 @@ export type Clip = MidiClip | AudioClip;
 export type ParamValue = number | string | boolean;
 export type Params = Record<string, ParamValue>;
 
-export type EffectType = 'eq' | 'compressor' | 'reverb' | 'delay' | 'chorus' | 'phaser' | 'flanger' | 'distortion' | 'gate' | 'limiter';
+export type EffectType =
+  'pitch' | 'harmony' | 'eq' | 'compressor' | 'reverb' | 'delay' | 'chorus' | 'phaser' | 'flanger' | 'distortion' | 'gate' | 'limiter';
 
 export interface EffectInstance {
   id: Id;

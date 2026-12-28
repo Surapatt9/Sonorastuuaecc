@@ -10,18 +10,26 @@ import { Meter } from './meter';
 import { InstrumentUnit } from './unit';
 
 const TAU = 0.012;
-const MAX_COMP = 0.2;
+const MAX_COMP = 0.8;
 
 /** −1.5 dB at the sides: the middle ground between mono sources (which add up) and wide ones (which do not) */
 export const panTrim = (pan: number): number => Math.pow(10, (-1.5 * Math.abs(pan)) / 20);
 
-/** One track: instrument or clips → effects → delay compensation → fader and pan → master */
+/**
+ * One track: instrument or clips → effects → fader and pan → master.
+ *
+ * Tracks whose effects take less time than those of others are held back before their effects: clips by a delay, notes
+ * and curves by being scheduled later. What is played or sung by hand is never held back.
+ */
 export class TrackChannel {
   readonly input: GainNode;
   readonly chain: EffectChain;
   readonly meter: Meter | null;
   private unit: InstrumentUnit | null = null;
-  private readonly align: DelayNode;
+  /** where the clips of an audio track come in */
+  readonly clips: DelayNode;
+  /** seconds that notes and curves of this track have to be scheduled later than the song says */
+  lead = 0;
   private readonly fader: GainNode;
   /** volume and pan curves have their own nodes behind the fader; they exist once a curve does */
   private curve: { gain: GainNode; pan: StereoPannerNode } | null = null;
@@ -42,13 +50,15 @@ export class TrackChannel {
     this.changed = onLatency;
     this.input = ctx.createGain();
     this.chain = new EffectChain(ctx, live, onLatency);
-    this.align = ctx.createDelay(MAX_COMP);
+    this.clips = ctx.createDelay(MAX_COMP);
+    this.clips.delayTime.value = 0;
+    this.clips.connect(this.input);
     this.fader = ctx.createGain();
     this.fader.channelCount = 2;
     this.fader.channelCountMode = 'explicit';
     this.pan = ctx.createStereoPanner();
     this.input.connect(this.chain.input);
-    this.chain.output.connect(this.align).connect(this.fader).connect(this.pan).connect(dest);
+    this.chain.output.connect(this.fader).connect(this.pan).connect(dest);
     this.meter = live ? new Meter(ctx, this.pan) : null;
   }
 
@@ -108,9 +118,12 @@ export class TrackChannel {
     this.cancelCurves(at);
     for (const id of gone) this.automate(id, restValue(t, id), at, true);
   }
-  /** one step of an automation curve */
-  automate(target: string, value: number, at: number, jump: boolean): void {
+  /** one step of an automation curve; `at` is the moment the song says, before any effect has delayed the sound */
+  automate(target: string, value: number, when: number, jump: boolean): void {
     const [kind, a, b] = target.split(':');
+    const own = this.unit?.chain.latency ?? 0;
+    // the sound reaches the fader later than it leaves the instrument
+    const at = when + this.lead + (kind === 'volume' || kind === 'pan' ? this.latency : kind === 'fx' ? own : 0);
     switch (kind) {
       case 'volume':
         write(this.curves().gain.gain, dbToGain(value), at, jump);
@@ -159,7 +172,8 @@ export class TrackChannel {
   }
   compensate(seconds: number): void {
     const v = Math.min(MAX_COMP, Math.max(0, seconds));
-    if (Math.abs(this.align.delayTime.value - v) > 1e-6) this.align.delayTime.value = v;
+    this.lead = v;
+    if (Math.abs(this.clips.delayTime.value - v) > 1e-6) this.clips.delayTime.value = v;
   }
 
   dispose(): void {
@@ -169,7 +183,7 @@ export class TrackChannel {
       this.unit?.dispose();
       this.chain.dispose();
       this.meter?.dispose();
-      for (const x of [this.input, this.align, this.fader, this.pan, this.curve?.gain, this.curve?.pan]) x?.disconnect();
+      for (const x of [this.input, this.clips, this.fader, this.pan, this.curve?.gain, this.curve?.pan]) x?.disconnect();
     };
     if (this.live) setTimeout(end, 60);
     else end();
@@ -245,15 +259,18 @@ export class MixGraph {
 
   /** effects that look ahead delay their own track; hold every other track back by the same amount */
   private align(): void {
+    const max = this.trackLatency;
+    for (const c of this.channels.values()) c.compensate(max - c.latency);
+  }
+  /** seconds the slowest track needs for its effects; every other track waits for it */
+  get trackLatency(): number {
     let max = 0;
     for (const c of this.channels.values()) max = Math.max(max, c.latency);
-    for (const c of this.channels.values()) c.compensate(max - c.latency);
+    return max;
   }
   /** seconds between scheduling a sound and hearing it at the output */
   get latency(): number {
-    let max = 0;
-    for (const c of this.channels.values()) max = Math.max(max, c.latency);
-    return max + this.masterChain.latency;
+    return this.trackLatency + this.masterChain.latency;
   }
 
   channel(id: Id): TrackChannel | undefined {

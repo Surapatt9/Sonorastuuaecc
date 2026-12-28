@@ -1,11 +1,13 @@
 'use client';
 import { clsx } from 'clsx';
 import {
+  ArrowUpDown,
   AudioWaveform,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
   Gauge,
+  Music4,
   Orbit,
   Plane,
   Plus,
@@ -35,6 +37,8 @@ import { EqGraph } from './EqGraph';
 
 type Owner = Id | 'master';
 export const EFFECT_ICON: Record<EffectType, Icon> = {
+  pitch: ArrowUpDown,
+  harmony: Music4,
   eq: SlidersHorizontal,
   compressor: Gauge,
   reverb: Waves,
