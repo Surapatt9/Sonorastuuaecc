@@ -385,7 +385,18 @@ test('every control of the glass keys changes the sound the way its name says, a
       const ctx = new OfflineAudioContext(2, 48000 * 5, 48000);
       await H.loadWorklet(ctx, 'effects');
       const s = H.instrumentFromPreset(id);
-      const plain = { attack: 0, decay: 1500, sustain: 100, release: 200, brightness: 50, resonance: 0, reverb: 0, chorus: 0, tremolo: 0, width: 100 };
+      const plain = {
+        attack: 0,
+        decay: 1500,
+        sustain: 100,
+        release: 200,
+        brightness: 50,
+        resonance: 0,
+        reverb: 0,
+        chorus: 0,
+        tremolo: 0,
+        width: 100,
+      };
       const inst = H.createInstrument(ctx, { ...s, params: { ...s.params, ...plain, ...params } } as never);
       await inst.ready;
       inst.output.connect(ctx.destination);
@@ -429,6 +440,7 @@ test('every control of the glass keys changes the sound the way its name says, a
       wide: await play(id, { width: 150 }),
       soft: await play(id, {}, { velocity: 40 }),
       even: await play(id, { dynamics: 0 }, { velocity: 40 }),
+      evenLoud: await play(id, { dynamics: 0 }),
       up: await play(id, { transpose: 12 }, { pitch: 60 }),
       pitches,
     };
@@ -446,7 +458,7 @@ test('every control of the glass keys changes the sound the way its name says, a
   expect(r.wide.side).toBeGreaterThan(r.plain.side + 2);
   expect(r.soft.early - r.plain.early).toBeLessThan(-8);
   expect(r.soft.high).toBeLessThan(r.plain.high - 3);
-  expect(Math.abs(r.even.early - r.plain.early)).toBeLessThan(0.5);
+  expect(Math.abs(r.even.early - r.evenLoud.early)).toBeLessThan(0.5);
   expect(Math.abs(r.up.own - r.plain.own)).toBeLessThan(4);
   for (const [id, clear] of Object.entries(r.pitches)) expect(clear, id).toBeGreaterThan(15);
 });

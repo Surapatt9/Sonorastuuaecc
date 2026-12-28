@@ -376,7 +376,7 @@ export function InstrumentPanel({ project, track, compact }: { project: Project;
         {!remote && (
           <div className="flex items-center gap-1.5">
             <MyPresets src={src} />
-            <OpenWindow id={drum ? 'drums' : 'keys'} />
+            <OpenWindow id={kindOf(preset.id)} />
           </div>
         )}
         <div className="mt-auto flex flex-col items-start gap-2">

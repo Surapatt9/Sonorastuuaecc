@@ -75,8 +75,11 @@ export function useDown(
   dep: unknown,
   to?: Target,
   hit?: (pitch: number, velocity: number, el: HTMLElement) => void,
+  /** which element shows a note, where there are several */
+  locate?: (root: HTMLElement, pitch: number) => HTMLElement | null,
 ): void {
   const f = useLatest(hit);
+  const where = useLatest(locate);
   const key = to ? targetKey(to) : '';
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -86,7 +89,8 @@ export function useDown(
         if (gone) return;
         const own = (): string => key || targetKey(e.target);
         const root = box.current;
-        const at = (pitch: number): HTMLElement | null | undefined => root?.querySelector<HTMLElement>(`[data-key="${pitch}"]`);
+        const at = (pitch: number): HTMLElement | null | undefined =>
+          root && (where.current ? where.current(root, pitch) : root.querySelector<HTMLElement>(`[data-key="${pitch}"]`));
         off = e.performer.on((x) => {
           if (x.type !== 'key' || x.target !== own()) return;
           const el = at(x.pitch);
@@ -108,7 +112,7 @@ export function useDown(
       off?.();
       root?.querySelectorAll<HTMLElement>('[data-down]').forEach((el) => delete el.dataset.down);
     };
-  }, [box, dep, key, f]);
+  }, [box, dep, key, f, where]);
 }
 
 /** keys that are down on an instrument right now, lowest first */

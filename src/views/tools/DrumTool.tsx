@@ -30,6 +30,7 @@ import { StepBar } from '../studio/editor/EditorPanel';
 import { StepSequencer } from '../studio/editor/StepSequencer';
 import { useSteps, type StepGrid } from '../studio/editor/steps';
 import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
+import { CymbalLibrary } from './CymbalLibrary';
 import { DrumMixer, useDrumView } from './DrumMixer';
 import { DrumSet, drawnNotes, lookOf } from './DrumSet';
 import { ResetSound, SoundStatus } from './KeyboardTool';
@@ -327,6 +328,7 @@ export function DrumTool({ page }: { page?: boolean }) {
               { value: 'kit', label: 'ชุดกลอง' },
               { value: 'steps', label: 'Pattern' },
               { value: 'mixer', label: 'Drum Mixer' },
+              { value: 'cymbals', label: 'Cymbal Library' },
             ]}
           />
         )}
@@ -450,11 +452,18 @@ export function DrumTool({ page }: { page?: boolean }) {
                     options={[
                       { value: 'steps', label: 'Pattern' },
                       { value: 'mixer', label: 'Drum Mixer' },
+                      { value: 'cymbals', label: 'Cymbal Library' },
                     ]}
                   />
                 </div>
               )}
-              {part === 'mixer' ? <DrumMixer src={src} selected={note} onSelect={pick} /> : <Pattern src={src} compact={w < 720} />}
+              {part === 'mixer' ? (
+                <DrumMixer src={src} selected={note} onSelect={pick} />
+              ) : part === 'cymbals' ? (
+                <CymbalLibrary src={src} onSelect={pick} />
+              ) : (
+                <Pattern src={src} compact={w < 720} />
+              )}
             </div>
           )}
         </div>

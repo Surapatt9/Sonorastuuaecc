@@ -4,6 +4,7 @@ import { dbToGain } from '@/model/time';
 import { lofi, renderDrum, tape } from '../dsp/drums';
 import type { EffectNode } from '../effects/nodes';
 import { KITS, type PadDef } from './kits';
+import { presetTrim } from './presets';
 import { createRoom, needsStrip, PadStrip } from './padStrip';
 import { loadSamples } from './sampleBank';
 import { ToneStage } from './toneStage';
@@ -109,7 +110,7 @@ function toBuffer(data: Float32Array, sr: number): PadSound {
 
 /** One-shot pads with a mixer channel for each of them, and hi-hats that choke each other. */
 export class DrumInstrument implements Instrument {
-  readonly ready: Promise<void>;
+  private readonly loading: Promise<void>[] = [];
   private readonly stage: ToneStage;
   private readonly pool: VoicePool;
   private readonly defs: Map<number, PadDef>;
@@ -120,19 +121,40 @@ export class DrumInstrument implements Instrument {
   private readonly strips = new Map<number, PadStrip>();
   private room: EffectNode | null = null;
   private solo = false;
+  /** sounds taken from other kits */
+  private readonly guests = new Map<string, { def: PadDef; snd: PadSound; trim: number }>();
 
   constructor(
     private readonly ctx: BaseAudioContext,
-    kitId: string,
+    private readonly kitId: string,
     trimDb: number,
   ) {
     this.stage = new ToneStage(ctx, trimDb, false);
     this.pool = new VoicePool(ctx, 48);
     this.defs = new Map((KITS[kitId]?.pads ?? []).map((d) => [d.note, d]));
-    this.ready = loadKit(kitId).then((m) => {
-      this.map = m;
-    });
-    this.ready.catch(() => {});
+    this.wait(
+      loadKit(kitId).then((m) => {
+        this.map = m;
+      }),
+    );
+  }
+  private wait(p: Promise<void>): void {
+    p.catch(() => {});
+    this.loading.push(p);
+  }
+  get ready(): Promise<void> {
+    return Promise.all(this.loading).then(() => {});
+  }
+  private invite(from: string): void {
+    const [kit, note] = from.split(':');
+    const def = KITS[kit]?.pads.find((d) => d.note === Number(note));
+    if (!def || this.guests.has(from)) return;
+    this.wait(
+      loadKit(kit).then((m) => {
+        const snd = m.get(def.note);
+        if (snd) this.guests.set(from, { def, snd, trim: presetTrim(kit) - presetTrim(this.kitId) });
+      }),
+    );
   }
   get output(): AudioNode {
     return this.stage.output;
@@ -149,6 +171,7 @@ export class DrumInstrument implements Instrument {
     this.solo = Object.values(pads).some((s) => s.solo);
     for (const [note, def] of this.defs) {
       const st = pads[note];
+      if (st?.from) this.invite(st.from);
       let strip = this.strips.get(note);
       if (!strip && needsStrip(st)) {
         strip = new PadStrip(this.ctx, this.stage.input, () => (this.room ??= createRoom(this.ctx, this.stage.input)).input, def.pan);
@@ -169,9 +192,12 @@ export class DrumInstrument implements Instrument {
   }
 
   play(pitch: number, velocity: number, when: number): Voice | null {
-    const def = this.defs.get(pitch);
-    const snd = this.map?.get(pitch);
     const st = this.pads[pitch] ?? {};
+    const guest = st.from ? this.guests.get(st.from) : undefined;
+    const own = this.defs.get(pitch);
+    // a guest sounds as it does at home, in the place and with the chokes of the piece it stands for
+    const def = own && guest ? { ...own, tune: guest.def.tune, decay: guest.def.decay, gain: guest.def.gain + guest.trim } : own;
+    const snd = guest?.snd ?? this.map?.get(pitch);
     if (!def || !snd || !this.audible(pitch)) return null;
     const { ctx } = this;
     const at = Math.max(when, ctx.currentTime);

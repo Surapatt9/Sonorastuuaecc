@@ -21,7 +21,10 @@ import { TrackDb, TrackFader, TrackPan } from '../shared/TrackLevel';
 import { MuteSolo } from '../studio/timeline/TrackHeader';
 
 /** what the drum tool shows; kept here so that the main mixer can open the drum mixer */
-export const useDrumView = create<{ view: 'kit' | 'steps' | 'mixer'; lower: 'steps' | 'mixer' }>(() => ({ view: 'kit', lower: 'steps' }));
+export const useDrumView = create<{ view: 'kit' | 'steps' | 'mixer' | 'cymbals'; lower: 'steps' | 'mixer' | 'cymbals' }>(() => ({
+  view: 'kit',
+  lower: 'steps',
+}));
 
 type StripKey = 'low' | 'mid' | 'high' | 'comp' | 'reverb' | 'pan';
 /** the controls of one drum's channel */

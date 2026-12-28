@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   Drum,
   FolderOpen,
+  Gem,
+  Guitar,
   Library,
   ListOrdered,
   Metronome,
@@ -19,7 +21,7 @@ import { useProject } from '@/store/project';
 import { setUi } from '@/store/ui';
 import { Button, IconButton } from '@/ui/Button';
 import { HostButtons } from '@/ui/Host';
-import { Logo } from '@/ui/icons';
+import { BassClef, Logo } from '@/ui/icons';
 import { Menu } from '@/ui/Menu';
 
 type Plain = Exclude<Page, 'studio' | 'export' | 'setlist' | 'song' | 'stage'>;
@@ -28,8 +30,11 @@ const HEADER_PAGES: { page: Plain; label: string; icon: (p: { size?: number }) =
   { page: 'setlists', label: 'เซตลิสต์', icon: ListOrdered, inside: ['setlist'] },
   { page: 'songs', label: 'คลังเพลง', icon: Music, inside: ['song'] },
   { page: 'keys', label: 'คีย์บอร์ด', icon: Piano },
+  { page: 'glass', label: 'Glass Keys', icon: Gem },
   { page: 'synth', label: 'Synth', icon: AudioLines },
   { page: 'drums', label: 'กลอง', icon: Drum },
+  { page: 'bass', label: 'เบส', icon: BassClef },
+  { page: 'guitar', label: 'กีตาร์', icon: Guitar },
   { page: 'metronome', label: 'Metronome', icon: Metronome },
   { page: 'library', label: 'คลังเครื่องดนตรี', icon: Library },
 ];
@@ -44,7 +49,7 @@ export function AppHeader() {
   const song = useProject((s) => s.project);
   const wide = useSyncExternalStore(
     onResize,
-    () => window.innerWidth >= 1180,
+    () => window.innerWidth >= 1240,
     () => true,
   );
   const here = HEADER_PAGES.find((p) => p.page === page || p.inside?.includes(page)) ?? HEADER_PAGES[0];

@@ -1,4 +1,5 @@
-import { AudioLines, Drum, ListOrdered, Metronome, Piano } from 'lucide-react';
+import { AudioLines, Drum, Gem, Guitar, ListOrdered, Metronome, Piano } from 'lucide-react';
+import { BassClef } from '@/ui/icons';
 import type { Page } from '@/studio/route';
 import type { SourceKind } from '@/studio/sources';
 import type { ToolId } from '@/store/windows';
@@ -14,8 +15,18 @@ export interface ToolInfo {
 }
 export const TOOLS: ToolInfo[] = [
   { id: 'keys', label: 'Virtual Keyboard', about: 'เปียโน ออร์แกน และคีย์บอร์ด 12 เสียง', page: 'keys', icon: Piano, source: 'keys' },
+  {
+    id: 'glass',
+    label: 'Glass & Crystal Keys',
+    about: 'เซเลสตา ระฆังแก้ว ไวบราโฟน และพรีเซ็ตคริสตัล',
+    page: 'glass',
+    icon: Gem,
+    source: 'glass',
+  },
   { id: 'synth', label: 'Pro Synth', about: 'สร้างเสียงเองจาก 3 Oscillator', page: 'synth', icon: AudioLines, source: 'synth' },
-  { id: 'drums', label: 'Virtual Drum', about: 'ชุดกลอง 8 ชุดและ Step Sequencer', page: 'drums', icon: Drum, source: 'drums' },
+  { id: 'drums', label: 'Virtual Drum', about: 'ชุดกลอง 8 ชุด Drum Mixer และ Step Sequencer', page: 'drums', icon: Drum, source: 'drums' },
+  { id: 'bass', label: 'Virtual Bass', about: 'เบสไฟฟ้า อะคูสติก Fretless และซินธ์ บนคอ 4 สาย', page: 'bass', icon: BassClef, source: 'bass' },
+  { id: 'guitar', label: 'Virtual Guitar', about: 'กีตาร์โปร่ง คลีน แตก ไนลอน พร้อมตีคอร์ด', page: 'guitar', icon: Guitar, source: 'guitar' },
   { id: 'metronome', label: 'Metronome', about: 'จังหวะเคาะ Tap Tempo และนับเข้าเพลง', page: 'metronome', icon: Metronome },
   { id: 'setlist', label: 'Setlist', about: 'ลำดับเพลงของวง', page: 'setlists', icon: ListOrdered },
 ];

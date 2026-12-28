@@ -79,6 +79,25 @@ export function diatonicChords(k: MusicalKey, seventh = false): Chord[] {
   });
 }
 
+/**
+ * A chord as a hand would hold it: the bass note on the lowest string that has it close to the nut, then on every thinner
+ * string the nearest note of the chord. Strings below the bass note stay silent (null).
+ */
+export function chordShape(pitches: readonly number[], strings: readonly number[], reach = 4): (number | null)[] {
+  const pcs = new Set(pitches.map((p) => p % 12));
+  const root = pitches[0] % 12;
+  const fretFor = (open: number, want: (pc: number) => boolean): number | null => {
+    for (let f = 0; f <= reach; f++) if (want((open + f) % 12)) return f;
+    return null;
+  };
+  const bass = strings.findIndex((s) => fretFor(s, (pc) => pc === root) !== null);
+  return strings.map((s, i) => {
+    if (i < bass) return null;
+    const f = fretFor(s, i === bass ? (pc) => pc === root : (pc) => pcs.has(pc));
+    return f === null ? null : s + f;
+  });
+}
+
 const QUALITY: Record<string, string> = {
   '0,7': '5',
   '0,4,7': '',

@@ -10,8 +10,8 @@ import { setUi, useUi } from '@/store/ui';
 import { setInstrument } from './actions/tracks';
 import { engineNow, getEngine, playSound } from './engine';
 
-/** The three virtual instruments, and the track of the song each one plays. */
-export type SourceKind = 'keys' | 'synth' | 'drums';
+/** The virtual instruments, and the track of the song each one plays. */
+export type SourceKind = 'keys' | 'glass' | 'synth' | 'drums' | 'bass' | 'guitar';
 
 /** One instrument with everything a panel can do to it, no matter whether it belongs to a track or is only being tried. */
 export interface Source {
@@ -116,25 +116,40 @@ export const trackSource = (t: Track): Source => {
 
 type Free = Record<SourceKind, InstrumentState>;
 const KEY = 'sonora.tools';
-const START: Record<SourceKind, string> = { keys: 'grand-piano', synth: 'pro-supersaw', drums: DRUM_SETS[0] };
+const START: Record<SourceKind, string> = {
+  keys: 'grand-piano',
+  glass: 'crystal-keys',
+  synth: 'pro-supersaw',
+  drums: DRUM_SETS[0],
+  bass: 'finger-bass',
+  guitar: 'steel-guitar',
+};
 const first = (k: SourceKind): InstrumentState => instrumentFromPreset(START[k]);
 function read(): Free {
-  const out: Free = { keys: first('keys'), synth: first('synth'), drums: first('drums') };
+  const out = Object.fromEntries((Object.keys(START) as SourceKind[]).map((k) => [k, first(k)])) as Free;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Free>;
     for (const k of Object.keys(out) as SourceKind[]) {
       const s = raw[k];
-      if (s && typeof s.presetId === 'string' && s.params && typeof s.params === 'object' && kindOf(s.presetId) === k) out[k] = s;
+      if (s && typeof s.presetId === 'string' && s.params && typeof s.params === 'object' && plays(k, s.presetId)) out[k] = s;
     }
   } catch {
     /* nothing remembered */
   }
   return out;
 }
+/** the virtual instrument a sound belongs to */
 export const kindOf = (presetId: string): SourceKind => {
   const { engine, category } = getPreset(presetId);
-  return engine === 'drum' ? 'drums' : engine === 'pro' && category === 'pro' ? 'synth' : 'keys';
+  if (engine === 'drum') return 'drums';
+  if (engine === 'pro' && category === 'pro') return 'synth';
+  return category === 'glass' || category === 'bass' || category === 'guitar' ? category : 'keys';
 };
+/** can this virtual instrument play that sound? The keyboard plays everything that has pitches and no panel of its own */
+export function plays(kind: SourceKind, presetId: string): boolean {
+  const k = kindOf(presetId);
+  return k === kind || (kind === 'keys' && k !== 'drums' && k !== 'synth');
+}
 export const useFree = create<Free>(() => (typeof window === 'undefined' ? ({} as Free) : read()));
 let timer: ReturnType<typeof setTimeout> | undefined;
 function setFree(kind: SourceKind, s: InstrumentState): void {
@@ -167,7 +182,7 @@ const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
 /* ---- which one a tool shows ---- */
 
 const own = (t: Track): boolean => !!t.instrument && (t.type !== 'midi' || !t.midiOut || t.midiOut.type === 'internal');
-export const fitsKind = (kind: SourceKind, t: Track | undefined): t is Track => !!t && own(t) && kindOf(t.instrument!.presetId) === kind;
+export const fitsKind = (kind: SourceKind, t: Track | undefined): t is Track => !!t && own(t) && plays(kind, t.instrument!.presetId);
 
 const last: Partial<Record<SourceKind, Id>> = {};
 /** the selected track if it fits, else the one that was used last, else the first obvious one */

@@ -10,7 +10,10 @@ import { SynthTool } from './SynthTool';
 export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
   switch (id) {
     case 'keys':
-      return <KeyboardTool page={page} />;
+    case 'glass':
+    case 'bass':
+    case 'guitar':
+      return <KeyboardTool key={id} kind={id} page={page} />;
     case 'synth':
       return <SynthTool page={page} />;
     case 'drums':

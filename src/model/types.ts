@@ -105,6 +105,8 @@ export interface PadState {
   decay?: number;
   mute?: boolean;
   solo?: boolean;
+  /** the sound of another kit in this place, as `kit:note` */
+  from?: string;
   /** equaliser of the piece, dB */
   low?: number;
   mid?: number;

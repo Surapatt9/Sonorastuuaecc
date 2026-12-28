@@ -3,8 +3,11 @@ import { go, pageNow, type Route } from './route';
 
 const PAGE: Record<ToolId, Route> = {
   keys: { page: 'keys' },
+  glass: { page: 'glass' },
   synth: { page: 'synth' },
   drums: { page: 'drums' },
+  bass: { page: 'bass' },
+  guitar: { page: 'guitar' },
   metronome: { page: 'metronome' },
   setlist: { page: 'setlists' },
 };

@@ -14,7 +14,7 @@ import {
 import { n, num, type NumberParam } from '@/model/params';
 import type { EffectType, InstrumentState } from '@/model/types';
 import { toggleFavorite, useFavorite } from '@/studio/presets';
-import { kindOf, useSource, type Source } from '@/studio/sources';
+import { plays, useSource, type Source, type SourceKind } from '@/studio/sources';
 import { retrySound, useSoundState } from '@/studio/useSound';
 import { useSettings } from '@/store/settings';
 import { Button } from '@/ui/Button';
@@ -26,6 +26,7 @@ import { MidiStatus } from '../studio/panels/InstrumentPanel';
 import { ParamKnob, type Auto } from '../shared/ParamControls';
 import { PresetShelf, StarButton } from '../shared/PresetShelf';
 import { ChordRow, KeyChoice, Playing, SustainButton, TouchControl, TransposeControl, useKey, useTouch, Wheels } from './play';
+import { Fretboard, Strummer, useLowOctave } from './Fretboard';
 import { SourceBar } from './SourceBar';
 
 const def = (p: InstrumentPreset, key: string): NumberParam | undefined =>
@@ -142,16 +143,72 @@ function Others({ value, onPick }: { value: string; onPick: (id: string) => void
   );
 }
 
-export function KeyboardTool({ page }: { page?: boolean }) {
+type Pitched = Exclude<SourceKind, 'synth' | 'drums'>;
+interface Face {
+  /** name of the list of sounds */
+  list: string;
+  sounds: () => string[];
+  shelf: string;
+  /** controls in the order they are shown */
+  knobs: string[];
+}
+const USUAL = ['tone', 'cutoff', 'body', 'drive', 'tremolo', 'dynamics'];
+const FACES: Record<Pitched, Face> = {
+  keys: { list: 'เสียงคีย์บอร์ด', sounds: () => [...KEYBOARD_SOUNDS], shelf: 'Piano Preset ของฉัน', knobs: USUAL },
+  glass: {
+    list: 'เสียง Glass & Crystal',
+    sounds: () => presetsIn('glass').map((p) => p.id),
+    shelf: 'Glass Preset ของฉัน',
+    knobs: [
+      'decay',
+      'sustain',
+      'release',
+      'brightness',
+      'resonance',
+      'reverb',
+      'space',
+      'chorus',
+      'width',
+      'dynamics',
+      'tremolo',
+      'lfoRate',
+      'body',
+      'transpose',
+    ],
+  },
+  bass: {
+    list: 'เสียงเบส',
+    sounds: () => presetsIn('bass').map((p) => p.id),
+    shelf: 'Bass Preset ของฉัน',
+    knobs: ['tone', 'cutoff', 'resonance', 'body', 'drive', 'vibrato', 'glide', 'dynamics'],
+  },
+  guitar: {
+    list: 'เสียงกีตาร์',
+    sounds: () => presetsIn('guitar').map((p) => p.id),
+    shelf: 'Guitar Preset ของฉัน',
+    knobs: ['tone', 'body', 'drive', 'vibrato', 'tremolo', 'lfoRate', 'dynamics'],
+  },
+};
+
+/** Every instrument that is played with pitches: a list of sounds, their controls, and a keyboard or a neck to play them. */
+export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: Pitched }) {
   const [box, { w, h }] = useSize<HTMLDivElement>();
-  const src = useSource('keys');
+  const src = useSource(kind);
+  const face = FACES[kind];
+  const fretted = kind === 'bass' || kind === 'guitar' ? kind : null;
+  useLowOctave(fretted);
   const key = useKey();
   const touch = useTouch();
   const favorites = useSettings((s) => s.favorites);
   const { preset, params, track, to } = src;
   const wide = w >= 760;
   const auto: Auto | undefined = track ? { track, prefix: 'inst' } : undefined;
-  const sounds = [...KEYBOARD_SOUNDS].sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)));
+  const offered = face.sounds();
+  const groups = kind === 'keys' ? [''] : [...new Set(offered.map((id) => getPreset(id).group))];
+  const sounds = (group: string): string[] =>
+    offered
+      .filter((id) => !group || getPreset(id).group === group)
+      .sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)));
   const knob = (k: string, label?: string) => {
     const d = def(preset, k);
     return (
@@ -170,10 +227,10 @@ export function KeyboardTool({ page }: { page?: boolean }) {
   const shelf = (
     <PresetShelf
       kind="sound"
-      title="Piano Preset ของฉัน"
+      title={face.shelf}
       name={src.name}
       current={() => src.state}
-      filter={(p) => kindOf(p.data.presetId) === 'keys'}
+      filter={(p) => plays(kind, p.data.presetId)}
       detail={(p) => getPreset(p.data.presetId).name}
       active={(p) => src.state.label === p.name && src.state.presetId === p.data.presetId}
       onLoad={(p) => src.load({ ...p.data, label: p.name })}
@@ -183,25 +240,36 @@ export function KeyboardTool({ page }: { page?: boolean }) {
   const chords = (
     <div className="flex items-center gap-2">
       <KeyChoice />
-      <ChordRow to={to} low={Math.max(48, preset.low)} />
+      {kind === 'guitar' ? <Strummer to={to} songKey={key} /> : kind !== 'bass' && <ChordRow to={to} low={Math.max(48, preset.low)} />}
     </div>
   );
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
-      <SourceBar kind="keys" src={src} page={page}>
+      <SourceBar kind={kind} src={src} page={page}>
         {!wide && (
           <Select
             label="เลือกเสียง"
-            value={KEYBOARD_SOUNDS.includes(preset.id) ? preset.id : ''}
+            value={offered.includes(preset.id) ? preset.id : ''}
             onChange={(e) => src.pick(e.target.value)}
             className="h-[30px]! w-44"
           >
-            {!KEYBOARD_SOUNDS.includes(preset.id) && <option value="">{preset.name}</option>}
-            {KEYBOARD_SOUNDS.map((id) => (
-              <option key={id} value={id}>
-                {getPreset(id).name}
-              </option>
-            ))}
+            {!offered.includes(preset.id) && <option value="">{preset.name}</option>}
+            {groups.map((g) => {
+              const list = offered
+                .filter((id) => !g || getPreset(id).group === g)
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {getPreset(id).name}
+                  </option>
+                ));
+              return g ? (
+                <optgroup key={g} label={g}>
+                  {list}
+                </optgroup>
+              ) : (
+                list
+              );
+            })}
           </Select>
         )}
         <SoundStatus id={preset.id} />
@@ -210,12 +278,17 @@ export function KeyboardTool({ page }: { page?: boolean }) {
       <div className="flex min-h-0 flex-1">
         {wide && (
           <div className="flex w-60 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-2.5">
-            <ul aria-label="เสียงคีย์บอร์ด">
-              {sounds.map((id) => (
-                <Sound key={id} id={id} active={preset.id === id} onPick={src.pick} />
-              ))}
-            </ul>
-            <Others value={preset.id} onPick={src.pick} />
+            {groups.map((g) => (
+              <section key={g}>
+                {g && <h3 className="px-2 pb-1 text-xs font-semibold text-dim">{g}</h3>}
+                <ul aria-label={g ? `${face.list} ${g}` : face.list}>
+                  {sounds(g).map((id) => (
+                    <Sound key={id} id={id} active={preset.id === id} onPick={src.pick} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
             <div className="border-t border-line pt-2.5">{shelf}</div>
           </div>
         )}
@@ -228,21 +301,20 @@ export function KeyboardTool({ page }: { page?: boolean }) {
           <div role="group" aria-label="ปรับเสียง" className="-ml-2 flex flex-wrap gap-y-3">
             {knob('level', 'Volume')}
             {knob('attack')}
-            {knob('release', 'Release')}
-            <MixKnob src={src} type="reverb" />
-            <MixKnob src={src} type="chorus" />
-            {knob('tone')}
-            {knob('cutoff')}
-            {knob('body')}
-            {knob('drive')}
-            {knob('tremolo')}
-            {knob('dynamics')}
+            {kind !== 'glass' && (
+              <>
+                {knob('release', 'Release')}
+                <MixKnob src={src} type="reverb" />
+                <MixKnob src={src} type="chorus" />
+              </>
+            )}
+            {face.knobs.map((k) => knob(k))}
           </div>
           {wide && chords}
           {h > 620 && wide && <Playing to={to} big className="min-h-24 flex-1" />}
           {!wide && (
             <div className="flex flex-col gap-3">
-              <Others value={preset.id} onPick={src.pick} />
+              {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
               {shelf}
             </div>
           )}
@@ -258,7 +330,11 @@ export function KeyboardTool({ page }: { page?: boolean }) {
       </div>
       <div className="flex shrink-0" style={{ height: Math.round(Math.min(260, Math.max(112, h * 0.31))) }}>
         <Wheels to={to} />
-        <PianoKeys preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
+        {fretted ? (
+          <Fretboard key={fretted} kind={fretted} preset={preset} songKey={key} to={to} velocity={touch} className="h-full flex-1" />
+        ) : (
+          <PianoKeys preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
+        )}
       </div>
     </div>
   );
