@@ -160,6 +160,20 @@ test('12 เสียงของ Virtual Keyboard มีเสียงจร�
   expect(c.d).toBeGreaterThan(Math.max(3, c.same * 3));
 });
 
+test('Glass & Crystal Keys 20 เสียงมีเสียงจริง จบเอง และต่างกันทุกคู่', async ({ page }) => {
+  test.setTimeout(90_000);
+  const ids = await page.evaluate(() => H.PRESETS.filter((p) => p.category === 'glass').map((p) => p.id));
+  expect(ids).toHaveLength(20);
+  const heard = await listen(page, ids, [{ at: 0.02, note: 0, len: 1.2 }], 17, 0.25);
+  for (const h of heard) {
+    expect(h.finite && h.peak > 0.03 && h.peak < 1, `${h.id} ${h.peak}`).toBe(true);
+    expect(h.tail, h.id).toBeLessThan(0.02);
+  }
+  const c = closest(heard);
+  console.log(`เสียงเดียวกันเล่นเบาลง ${c.same.toFixed(1)} dB · คู่ที่ใกล้กันที่สุด: ${c.pairs.join(', ')}`);
+  expect(c.d).toBeGreaterThan(Math.max(3, c.same * 3));
+});
+
 test('8 ชุดกลองต่างกันจริงทุกคู่', async ({ page }) => {
   const ids = await page.evaluate(() => H.DRUM_SETS);
   expect(ids).toHaveLength(8);

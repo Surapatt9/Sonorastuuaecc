@@ -1,4 +1,5 @@
 import type { InstrumentState } from '@/model/types';
+import { CrystalInstrument } from './crystal';
 import { DrumInstrument } from './drums';
 import { getPreset, presetTrim, resolveParams } from './presets';
 import { ProInstrument } from './pro';
@@ -17,7 +18,9 @@ export function createInstrument(ctx: BaseAudioContext, state: InstrumentState, 
         ? new DrumInstrument(ctx, p.source!, db)
         : p.engine === 'pro'
           ? new ProInstrument(ctx, db)
-          : new SynthInstrument(ctx, db);
+          : p.engine === 'crystal'
+            ? new CrystalInstrument(ctx, p.source!, db)
+            : new SynthInstrument(ctx, db);
   inst.setParams(resolveParams(state), state.pads);
   return inst;
 }

@@ -18,10 +18,11 @@ export const PITCH_RANGE = 12;
 const PITCH = num('pitch', 'Pitch', -PITCH_RANGE, PITCH_RANGE, 0, { unit: 'st', step: 0.01, origin: 0 });
 const MOD = num('mod', 'Mod Wheel', 0, 100, 0, { unit: '%', step: 1 });
 
-const SOUND: Record<'sampler' | 'synth' | 'drum', string[]> = {
+const SOUND: Record<'sampler' | 'synth' | 'drum' | 'crystal', string[]> = {
   sampler: ['tone', 'body', 'tremolo', 'lfoRate', 'level'],
   synth: ['cutoff', 'resonance', 'lfoRate', 'lfoFilter', 'tone', 'body', 'tremolo', 'level'],
   drum: ['tone', 'body', 'tremolo', 'level'],
+  crystal: ['brightness', 'resonance', 'reverb', 'chorus', 'width', 'body', 'tremolo', 'lfoRate', 'level'],
 };
 /** settings that shape a note when it starts, or that only make sense in whole steps */
 const FIXED = /Unison|Phase|Detune|Fade|Octave|Semi|^voices$|^bendRange$|^transpose$|^width$|^dynamics$/;

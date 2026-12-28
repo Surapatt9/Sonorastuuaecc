@@ -1,25 +1,29 @@
 import { useSyncExternalStore } from 'react';
-import { KITS } from '@/audio/instruments/kits';
+import { CRYSTAL_TONES } from '@/audio/instruments/crystalTones';
+import { filesOfKit } from '@/audio/instruments/drums';
 import { getPreset } from '@/audio/instruments/presets';
 import { loadSamples, onSampleState, sampleState, type LoadState } from '@/audio/instruments/sampleBank';
 
-/** the sample file a preset plays from, if it needs one */
-function fileOf(presetId: string | undefined): string | null {
-  if (!presetId) return null;
+const NONE: string[] = [];
+/** the sample files a preset plays from */
+function filesOf(presetId: string | undefined): string[] {
+  if (!presetId) return NONE;
   const p = getPreset(presetId);
-  if (p.engine === 'sampler') return p.source!;
-  return p.engine === 'drum' && KITS[p.source!]?.pads.some((x) => 'sprite' in x.source) ? 'drums-acoustic' : null;
+  if (p.engine === 'sampler') return [p.source!];
+  if (p.engine === 'drum') return filesOfKit(p.source!);
+  const s = p.engine === 'crystal' ? CRYSTAL_TONES.get(p.source!)?.sample : undefined;
+  return s ? [s.set] : NONE;
 }
 /** is the sound of this preset loaded? synths are always ready */
-export const useSoundState = (presetId: string | undefined): LoadState => {
-  const f = fileOf(presetId);
-  return useSyncExternalStore(
+export const useSoundState = (presetId: string | undefined): LoadState =>
+  useSyncExternalStore(
     onSampleState,
-    () => (f ? sampleState(f) : 'ready'),
+    () => {
+      const all = filesOf(presetId).map(sampleState);
+      return (['error', 'loading', 'idle'] as const).find((s) => all.includes(s)) ?? 'ready';
+    },
     () => 'idle',
   );
-};
 export const retrySound = (presetId: string): void => {
-  const f = fileOf(presetId);
-  if (f) void loadSamples(f).catch(() => {});
+  for (const f of filesOf(presetId)) void loadSamples(f).catch(() => {});
 };

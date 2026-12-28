@@ -170,6 +170,14 @@ def melodic(spec):
             if kind == 'oneshot':
                 L = spec['length'](root); n = min(len(x), int(L * SR)); x = x[:n].copy(); f = int(min(spec.get('fade', 1.2), n / SR * 0.5) * SR)
                 x[n - f:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, f)))[:, None]; loop = None
+            elif kind == 'ring':                               # bells and bars: let the loop ring out the way the SoundFont's envelope says
+                L = spec['length'](root); n = int(L * SR); T = 2 ** (z.get('decayVolEnv', -12000) / 1200)
+                if loop:
+                    a, b = loop; t = np.arange(n) / SR; src = np.where(t < b, t, a + np.mod(t - a, b - a)) * SR
+                    i = np.clip(src.astype(int), 0, len(x) - 2); f = (src - i)[:, None]; x = x[i] * (1 - f) + x[i + 1] * f
+                else: x = x[:n].copy()
+                if T > 0.05: x *= 10 ** (-5 * np.arange(len(x)) / SR / T)[:, None]
+                f = int(min(1.0, len(x) / SR * 0.4) * SR); x[-f:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, f)))[:, None]; loop = None
             elif kind == 'pluck':
                 if loop is None or loop[0] < 0.05:
                     n = len(x); f = int(min(0.25, n / SR * 0.4) * SR); x[n - f:] *= np.linspace(1, 0, f)[:, None]; loop = None
@@ -285,6 +293,13 @@ SPECS = {
  'alto-sax': dict(kind='sustain', kbps=96, preset=(0, 65), layers=[dict()]),
  'dulcimer': dict(kind='pluck', kbps=96, preset=(0, 15), layers=[dict()]),
  'marimba': dict(kind='oneshot', kbps=96, length=lambda r: 2.0, fade=0.5, preset=(0, 12), layers=[dict()]),
+ 'celesta': dict(kind='ring', kbps=112, length=P(4.0, 2.0), preset=(0, 8), layers=[dict(vel=110)]),
+ 'glockenspiel': dict(kind='ring', kbps=112, length=P(4.2, 2.4), preset=(0, 9), layers=[dict(vel=110)]),
+ 'music-box': dict(kind='ring', kbps=112, length=P(3.6, 1.8), preset=(0, 10), layers=[dict(vel=110)]),
+ 'vibraphone': dict(kind='ring', kbps=112, length=P(5.5, 3.0), preset=(0, 11), layers=[dict(vel=110)]),
+ 'tubular-bells': dict(kind='ring', kbps=112, length=lambda r: 6.5, preset=(0, 14), layers=[dict(vel=110)]),
+ 'xylophone': dict(kind='ring', kbps=96, length=lambda r: 1.6, preset=(0, 13), layers=[dict(vel=110)]),
+ 'fretless-bass': dict(kind='pluck', body=(1.6, 2.6), kbps=96, preset=(0, 35), layers=[dict(vel=110, roots={28, 31, 34, 38, 44, 48, 62})]),
  'drums-acoustic': dict(kind='drums', kbps=128, sounds=DRUMS),
  'drums-extra': dict(kind='drums', kbps=128, sounds=DRUMS_EXTRA),
 }

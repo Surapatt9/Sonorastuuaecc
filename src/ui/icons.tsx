@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 import type { InstrumentCategory } from '@/audio/instruments/presets';
-import { AudioLines, AudioWaveform, Cable, Drum, Guitar, Mic, Music4, Piano, type LucideProps } from 'lucide-react';
+import { AudioLines, AudioWaveform, Cable, Drum, Gem, Guitar, Mic, Music4, Piano, type LucideProps } from 'lucide-react';
 
 type Icon = (p: LucideProps) => React.ReactNode;
 const svg = (p: LucideProps): SVGProps<SVGSVGElement> => {
@@ -42,6 +42,7 @@ export const FHole: Icon = (p) => (
 
 export const CATEGORY_ICON: Record<InstrumentCategory, Icon> = {
   keys: Piano as Icon,
+  glass: Gem as Icon,
   drums: Drum as Icon,
   bass: BassClef,
   guitar: Guitar as Icon,

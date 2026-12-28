@@ -20,6 +20,8 @@ const EXTRA = 'drums-extra';
 const IN_EXTRA = new Set(['crash-18', 'crash-20', 'crash-half', 'crash-choke', 'kick-electronic', 'snare-electronic']);
 const spritesOf = (x: PadDef): string[] =>
   [x.source, x.layer?.source].flatMap((s) => (s && 'sprite' in s ? [IN_EXTRA.has(s.sprite) ? EXTRA : SPRITE] : []));
+/** the sample files a kit plays from */
+export const filesOfKit = (id: string): string[] => [...new Set((KITS[id]?.pads ?? []).flatMap(spritesOf))];
 const sounds = new Map<string, Promise<Map<number, PadSound>>>();
 
 const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
@@ -32,8 +34,7 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
       const kit = KITS[id];
       if (!kit) throw new Error(`unknown kit ${id}`);
       const out = new Map<number, PadSound>();
-      const files = [...new Set(kit.pads.flatMap(spritesOf))];
-      const sets = await Promise.all(files.map(loadSamples));
+      const sets = await Promise.all(filesOfKit(id).map(loadSamples));
       const zone = (name: string) => {
         for (const { zones, buffer } of sets) {
           const z = zones.find((q) => q.name === name);

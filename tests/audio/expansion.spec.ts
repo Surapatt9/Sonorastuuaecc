@@ -378,3 +378,75 @@ test.describe('drum kits', () => {
     expect(Math.abs(r.solo.l - r.plain.l)).toBeLessThan(0.3);
   });
 });
+
+test('every control of the glass keys changes the sound the way its name says, and notes are in tune', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const play = async (id: string, params: object, o: { velocity?: number; len?: number; pitch?: number } = {}) => {
+      const ctx = new OfflineAudioContext(2, 48000 * 5, 48000);
+      await H.loadWorklet(ctx, 'effects');
+      const s = H.instrumentFromPreset(id);
+      const plain = { attack: 0, decay: 1500, sustain: 100, release: 200, brightness: 50, resonance: 0, reverb: 0, chorus: 0, tremolo: 0, width: 100 };
+      const inst = H.createInstrument(ctx, { ...s, params: { ...s.params, ...plain, ...params } } as never);
+      await inst.ready;
+      inst.output.connect(ctx.destination);
+      inst.play(o.pitch ?? 72, o.velocity ?? 100, 0, o.len ?? 2);
+      const a = await ctx.startRendering();
+      const [x, y] = [a.getChannelData(0), a.getChannelData(1)];
+      const db = (a: number, b: number) => 20 * Math.log10(rms(x, a * 48000, b * 48000) + 1e-9);
+      const side = x.map((v, i) => v - y[i]);
+      const mid = x.map((v, i) => v + y[i]);
+      const hz = 440 * 2 ** (((o.pitch ?? 72) - 69) / 12);
+      return {
+        start: db(0, 0.02),
+        early: db(0.05, 0.15),
+        second: db(1, 1.2),
+        after: db(2.5, 2.8),
+        late: db(3.2, 4),
+        side: 20 * Math.log10((rms(side, 0, 48000) + 1e-9) / (rms(mid, 0, 48000) + 1e-9)),
+        high: at(x, hz * 6.06, 480, 9000) - at(x, hz, 480, 9000),
+        own: at(x, hz),
+        off: Math.max(at(x, hz * 1.03), at(x, hz * 0.97)),
+      };
+    };
+    const id = 'crystal-keys';
+    const pitches: Record<string, number> = {};
+    for (const p of H.PRESETS.filter((q) => q.category === 'glass' && q.id !== 'fairy-keys' && q.id !== 'cinematic-crystal')) {
+      const a = await play(p.id, {}, { pitch: 79 });
+      pitches[p.id] = a.own - a.off;
+    }
+    return {
+      plain: await play(id, {}),
+      attack: await play(id, { attack: 400 }),
+      decay: await play(id, { sustain: 20, decay: 300 }),
+      slow: await play(id, { sustain: 20, decay: 6000 }),
+      release: await play(id, { release: 4000 }),
+      bright: await play(id, { brightness: 90 }),
+      dull: await play(id, { brightness: 10 }),
+      resonance: await play(id, { resonance: 100 }),
+      reverb: await play(id, { reverb: 80, space: 3 }),
+      chorus: await play(id, { chorus: 100, width: 100 }),
+      narrow: await play(id, { width: 0 }),
+      wide: await play(id, { width: 150 }),
+      soft: await play(id, {}, { velocity: 40 }),
+      even: await play(id, { dynamics: 0 }, { velocity: 40 }),
+      up: await play(id, { transpose: 12 }, { pitch: 60 }),
+      pitches,
+    };
+  });
+  expect(r.attack.start - r.plain.start).toBeLessThan(-15);
+  expect(r.decay.second - r.plain.second).toBeLessThan(-10);
+  expect(r.slow.second - r.decay.second).toBeGreaterThan(5);
+  expect(r.release.after - r.plain.after).toBeGreaterThan(20);
+  expect(r.bright.high - r.plain.high).toBeGreaterThan(3);
+  expect(r.dull.high - r.plain.high).toBeLessThan(-6);
+  expect(r.resonance.late - r.plain.late).toBeGreaterThan(20);
+  expect(r.reverb.late - r.plain.late).toBeGreaterThan(20);
+  expect(Math.abs(r.chorus.side - r.plain.side)).toBeGreaterThan(0.5);
+  expect(r.narrow.side).toBeLessThan(-60);
+  expect(r.wide.side).toBeGreaterThan(r.plain.side + 2);
+  expect(r.soft.early - r.plain.early).toBeLessThan(-8);
+  expect(r.soft.high).toBeLessThan(r.plain.high - 3);
+  expect(Math.abs(r.even.early - r.plain.early)).toBeLessThan(0.5);
+  expect(Math.abs(r.up.own - r.plain.own)).toBeLessThan(4);
+  for (const [id, clear] of Object.entries(r.pitches)) expect(clear, id).toBeGreaterThan(15);
+});

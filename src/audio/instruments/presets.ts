@@ -2,12 +2,14 @@ import { num, select, toggle, defaults, type ParamDef } from '@/model/params';
 import type { EffectInstance, EffectType, InstrumentState, Params } from '@/model/types';
 import { createEffect } from '../effects/defs';
 import trims from './preset-trims.json';
+import { GLASS_KEYS, GLASS_PRESETS } from './crystalPresets';
 import { proDefs } from './proParams';
 import { PRO_INIT, PRO_KEYS, PRO_PRESETS, type ProPreset } from './proPresets';
 
-export type InstrumentCategory = 'keys' | 'drums' | 'bass' | 'guitar' | 'synth' | 'pro' | 'strings' | 'more';
+export type InstrumentCategory = 'keys' | 'glass' | 'drums' | 'bass' | 'guitar' | 'synth' | 'pro' | 'strings' | 'more';
 export const CATEGORIES: { id: InstrumentCategory; label: string }[] = [
   { id: 'keys', label: 'เปียโนและคีย์บอร์ด' },
+  { id: 'glass', label: 'Glass & Crystal Keys' },
   { id: 'drums', label: 'ชุดกลอง' },
   { id: 'bass', label: 'เบส' },
   { id: 'guitar', label: 'กีตาร์' },
@@ -22,8 +24,8 @@ export interface InstrumentPreset {
   name: string;
   category: InstrumentCategory;
   group: string;
-  engine: 'sampler' | 'synth' | 'pro' | 'drum';
-  /** sample set or kit */
+  engine: 'sampler' | 'synth' | 'pro' | 'drum' | 'crystal';
+  /** sample set, kit or glass tone */
   source?: string;
   cabinet?: boolean;
   params: Params;
@@ -117,11 +119,30 @@ const drumDefs: ParamDef[] = [
   num('decay', 'ความยาวเสียง', 5, 100, 100, { unit: '%', step: 1 }),
   num('dynamics', 'น้ำหนักมือ', 0, 150, 100, { unit: '%', step: 1, hint: 'เสียงดังเบาตามแรงกดมากแค่ไหน' }),
 ];
+const crystalDefs: ParamDef[] = [
+  num('attack', 'Attack', 0, 2000, 1, { unit: 'ms', step: 1 }),
+  num('decay', 'Decay', 50, 8000, 1500, { unit: 'ms', curve: 'log', hint: 'เวลาที่เสียงลดจากหัวโน้ตลงถึง Sustain' }),
+  num('sustain', 'Sustain', 0, 100, 60, { unit: '%', step: 1, hint: 'เสียงกังวานที่เหลือหลัง Decay' }),
+  num('release', 'Release', 20, 8000, 900, { unit: 'ms', curve: 'log' }),
+  num('brightness', 'Brightness', 0, 100, 50, { origin: 50, step: 1, hint: 'ซ้ายนวล ขวาใสประกาย' }),
+  num('resonance', 'Resonance', 0, 100, 0, { unit: '%', step: 1, hint: 'แก้วรอบตัวสั่นกังวานตามโน้ตที่เล่น' }),
+  num('reverb', 'Reverb', 0, 100, 0, { unit: '%', step: 1 }),
+  num('space', 'ความยาว Reverb', 0.4, 10, 2.6, { unit: 's', curve: 'log' }),
+  num('chorus', 'Chorus', 0, 100, 0, { unit: '%', step: 1 }),
+  num('width', 'Stereo Width', 0, 150, 100, { unit: '%', step: 1 }),
+  num('dynamics', 'Velocity', 0, 150, 100, { unit: '%', step: 1, hint: 'เสียงดังและใสตามแรงกดมากแค่ไหน' }),
+  num('tremolo', 'Tremolo', 0, 100, 0, { unit: '%', step: 1 }),
+  num('lfoRate', 'ความเร็วสั่น', 0.1, 14, 5, { unit: 'Hz', curve: 'log' }),
+  num('body', 'เนื้อเสียงต่ำ', -12, 12, 0, { unit: 'dB', step: 0.1, origin: 0 }),
+  num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
+  num('level', 'ความดัง', -24, 12, 0, { unit: 'dB', step: 0.1, origin: 0 }),
+];
 export const ENGINE_PARAMS: Record<InstrumentPreset['engine'], ParamDef[]> = {
   sampler: samplerDefs,
   synth: synthDefs,
   pro: proDefs,
   drum: drumDefs,
+  crystal: crystalDefs,
 };
 
 /** how the synth's many controls are laid out on its panel */
@@ -1084,6 +1105,25 @@ const pro = (x: ProPreset, category: InstrumentCategory, group: string = x.group
 for (const x of PRO_KEYS) pro(x, 'keys', x.id === 'digital-piano' ? 'Electric' : 'Piano');
 for (const x of PRO_PRESETS) pro(x, 'pro');
 pro(PRO_INIT, 'pro');
+
+for (const [list, group] of [
+  [GLASS_KEYS, 'เครื่องดนตรี'],
+  [GLASS_PRESETS, 'พรีเซ็ต'],
+] as const)
+  for (const { tone, ...x } of list) P.push({ ...x, category: 'glass', group, engine: 'crystal', source: tone });
+sampler(
+  'fretless-bass',
+  'Fretless Bass',
+  'bass',
+  'Electric Bass',
+  'fretless-bass',
+  { release: 130, vibrato: 8 },
+  28,
+  67,
+  28,
+  35,
+  'เบสไร้เฟรต เสียงร้องหวาน เลื่อนโน้ตนุ่ม',
+);
 
 /** the sounds of the virtual keyboard, in the order they are offered */
 export const KEYBOARD_SOUNDS = [
