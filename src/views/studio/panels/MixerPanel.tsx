@@ -1,10 +1,12 @@
 'use client';
 import { clsx } from 'clsx';
-import { Plus } from 'lucide-react';
+import { Drum, Plus } from 'lucide-react';
 import { memo, useState } from 'react';
 import { EFFECTS } from '@/audio/effects/defs';
 import type { EffectInstance, Id, Project, Track } from '@/model/types';
 import { setMasterVolume, setTrack, toggleEffect } from '@/studio/actions/tracks';
+import { kindOf } from '@/studio/sources';
+import { openTool } from '@/studio/tools';
 import { endGesture } from '@/store/project';
 import { openPanel, setUi, useUi } from '@/store/ui';
 import { Fader } from '@/ui/Fader';
@@ -15,6 +17,7 @@ import { Meter, PeakReadout } from '@/ui/Meter';
 import { trackMenu } from '../menus';
 import { TrackDb, TrackFader, TrackPan } from '../../shared/TrackLevel';
 import { ArmButton, MuteSolo, TrackIcon } from '../timeline/TrackHeader';
+import { useDrumView } from '../../tools/DrumMixer';
 import { effectItems } from './EffectsPanel';
 
 /** insert slots: click the name to edit, the dot to switch it off */
@@ -106,6 +109,20 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
         )}
       >
         <Slots owner={track.id} effects={track.effects} />
+        {track.instrument && kindOf(track.instrument.presetId) === 'drums' && (
+          <button
+            type="button"
+            data-tip="ปรับเสียงกลองแยกชิ้น"
+            onClick={() => {
+              useDrumView.setState({ view: 'mixer', lower: 'mixer' });
+              openTool('drums');
+            }}
+            className="flex h-6 w-full shrink-0 items-center justify-center gap-1 rounded-xs bg-control text-2xs font-medium hover:bg-hover"
+          >
+            <Drum size={12} />
+            Drum Mixer
+          </button>
+        )}
         <div className="flex h-[52%] min-h-[9.25rem] w-full shrink-0 justify-between">
           <div className="flex gap-1">
             <TrackFader track={track} vertical color={track.color} className="h-full w-7" />

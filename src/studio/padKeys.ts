@@ -1,33 +1,40 @@
-import { KITS, type DrumKit } from '@/audio/instruments/kits';
+import { KITS, type DrumKit, type Piece } from '@/audio/instruments/kits';
 import { setSettings, useSettings } from '@/store/settings';
 
+export type { Piece };
 /** The pieces of a drum set. A key that was chosen for the snare plays the snare of every kit. */
-export type Piece = 'kick' | 'snare' | 'hatClosed' | 'hatOpen' | 'crash' | 'ride' | 'tomHigh' | 'tomMid' | 'tomFloor';
 export const PIECES: { id: Piece; name: string }[] = [
   { id: 'kick', name: 'Kick' },
   { id: 'snare', name: 'Snare' },
-  { id: 'hatClosed', name: 'Hi-Hat Closed' },
-  { id: 'hatOpen', name: 'Hi-Hat Open' },
-  { id: 'crash', name: 'Crash' },
-  { id: 'ride', name: 'Ride' },
+  { id: 'sideStick', name: 'Side Stick' },
   { id: 'tomHigh', name: 'High Tom' },
   { id: 'tomMid', name: 'Mid Tom' },
+  { id: 'tomLow', name: 'Low Tom' },
   { id: 'tomFloor', name: 'Floor Tom' },
+  { id: 'kickE', name: 'Electronic Kick' },
+  { id: 'snareE', name: 'Electronic Snare' },
+  { id: 'hatClosed', name: 'Hi-Hat Closed' },
+  { id: 'hatHalf', name: 'Hi-Hat Half Open' },
+  { id: 'hatOpen', name: 'Hi-Hat Open' },
+  { id: 'hatPedal', name: 'Hi-Hat Pedal' },
+  { id: 'crash', name: 'Crash 16"' },
+  { id: 'crash18', name: 'Crash 18"' },
+  { id: 'crash20', name: 'Crash 20"' },
+  { id: 'ride', name: 'Ride' },
+  { id: 'rideBell', name: 'Ride Bell' },
+  { id: 'splash', name: 'Splash' },
+  { id: 'china', name: 'China' },
+  { id: 'stack', name: 'Stack' },
+  { id: 'sizzle', name: 'Sizzle' },
 ];
-const FIXED: Partial<Record<Piece, number>> = { kick: 36, snare: 38, hatClosed: 42, hatOpen: 46, crash: 49, ride: 51 };
+export const PIECE_NAME = Object.fromEntries(PIECES.map((p) => [p.id, p.name])) as Record<Piece, string>;
 const cache = new Map<string, Partial<Record<Piece, number>>>();
-/** which note plays each piece in a kit; toms are told apart by their height */
+/** which note plays each piece in a kit */
 export function piecesOf(kit: DrumKit): Partial<Record<Piece, number>> {
   let out = cache.get(kit.id);
   if (!out) {
-    const has = (n: number): boolean => kit.pads.some((p) => p.note === n);
     out = {};
-    for (const [k, n] of Object.entries(FIXED) as [Piece, number][]) if (has(n)) out[k] = n;
-    const toms = kit.pads
-      .filter((p) => /^Tom/.test(p.name))
-      .map((p) => p.note)
-      .sort((a, b) => b - a);
-    if (toms.length >= 3) Object.assign(out, { tomHigh: toms[0], tomMid: toms[1], tomFloor: toms[toms.length - 1] });
+    for (const p of kit.pads) if (p.piece) out[p.piece] = p.note;
     cache.set(kit.id, out);
   }
   return out;
@@ -45,7 +52,8 @@ export function noteOf(kit: DrumKit, id: string): number | null {
 /** keys in the order of the pads, unless somebody chose their own */
 export const PAD_KEYS = [
   ...['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyU', 'KeyO', 'KeyP'],
-  ...['Semicolon', 'Quote'],
+  ...['Semicolon', 'Quote', 'KeyQ', 'KeyR', 'KeyI', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'BracketLeft', 'BracketRight'],
+  ...['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'],
 ];
 /** keys that can be chosen: everything that writes a character, without the ones that change octave and velocity */
 export const canAssign = (code: string): boolean =>

@@ -2,7 +2,9 @@ import type { PadState, Params } from '@/model/types';
 import { n } from '@/model/params';
 import { dbToGain } from '@/model/time';
 import { lofi, renderDrum, tape } from '../dsp/drums';
+import type { EffectNode } from '../effects/nodes';
 import { KITS, type PadDef } from './kits';
+import { createRoom, needsStrip, PadStrip } from './padStrip';
 import { loadSamples } from './sampleBank';
 import { ToneStage } from './toneStage';
 import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
@@ -13,6 +15,11 @@ interface PadSound {
   duration: number;
 }
 const SPRITE = 'drums-acoustic';
+/** more cymbals and two electronic drums, fetched only for kits that use them */
+const EXTRA = 'drums-extra';
+const IN_EXTRA = new Set(['crash-18', 'crash-20', 'crash-half', 'crash-choke', 'kick-electronic', 'snare-electronic']);
+const spritesOf = (x: PadDef): string[] =>
+  [x.source, x.layer?.source].flatMap((s) => (s && 'sprite' in s ? [IN_EXTRA.has(s.sprite) ? EXTRA : SPRITE] : []));
 const sounds = new Map<string, Promise<Map<number, PadSound>>>();
 
 const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
@@ -25,18 +32,20 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
       const kit = KITS[id];
       if (!kit) throw new Error(`unknown kit ${id}`);
       const out = new Map<number, PadSound>();
-      const usesSprite = (x: PadDef) => 'sprite' in x.source || !!(x.layer && 'sprite' in x.layer.source);
-      const sprite = kit.pads.some(usesSprite) ? await loadSamples(SPRITE) : null;
+      const files = [...new Set(kit.pads.flatMap(spritesOf))];
+      const sets = await Promise.all(files.map(loadSamples));
       const zone = (name: string) => {
-        const z = sprite!.zones.find((q) => q.name === name);
-        if (!z) throw new Error(`missing sound ${name}`);
-        return z;
+        for (const { zones, buffer } of sets) {
+          const z = zones.find((q) => q.name === name);
+          if (z) return { ...z, buffer };
+        }
+        throw new Error(`missing sound ${name}`);
       };
       const cut = (name: string): Float32Array => {
-        const z = zone(name);
-        const sr = sprite!.buffer.sampleRate;
-        const a = Math.round(z.start * sr);
-        return sprite!.buffer.getChannelData(0).slice(a, a + Math.round(z.duration * sr));
+        const { buffer, start, duration } = zone(name);
+        const sr = buffer.sampleRate;
+        const a = Math.round(start * sr);
+        return buffer.getChannelData(0).slice(a, a + Math.round(duration * sr));
       };
       for (const pad of kit.pads) {
         if ('sprite' in pad.source) {
@@ -44,10 +53,10 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
           const punch = kit.punch && SKINS.test(name) ? kit.punch : 0;
           if (!pad.lofi && !pad.tape && !pad.layer && !punch) {
             const z = zone(name);
-            out.set(pad.note, { buffer: sprite!.buffer, start: z.start, duration: z.duration });
+            out.set(pad.note, { buffer: z.buffer, start: z.start, duration: z.duration });
             continue;
           }
-          const sr = sprite!.buffer.sampleRate;
+          const sr = zone(name).buffer.sampleRate;
           let data = cut(name);
           if (pad.layer) data = stack(data, layerOf(pad.layer.source, sr, cut), pad.layer.gain);
           if (pad.lofi) data = lofi(data, sr, pad.lofi);
@@ -97,7 +106,7 @@ function toBuffer(data: Float32Array, sr: number): PadSound {
   return { buffer, start: 0, duration: data.length / sr };
 }
 
-/** One-shot pads with per-pad volume, pan, tuning and decay, and hi-hats that choke each other. */
+/** One-shot pads with a mixer channel for each of them, and hi-hats that choke each other. */
 export class DrumInstrument implements Instrument {
   readonly ready: Promise<void>;
   private readonly stage: ToneStage;
@@ -107,6 +116,9 @@ export class DrumInstrument implements Instrument {
   private p: Params = {};
   private pads: Record<string, PadState> = {};
   private choke = new Map<number, Voice[]>();
+  private readonly strips = new Map<number, PadStrip>();
+  private room: EffectNode | null = null;
+  private solo = false;
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -129,15 +141,37 @@ export class DrumInstrument implements Instrument {
   }
   setParams(p: Params, pads: Record<string, PadState> = {}): void {
     this.p = p;
-    this.pads = pads;
     this.stage.set(p);
+    if (pads === this.pads) return;
+    const before = this.silenced();
+    this.pads = pads;
+    this.solo = Object.values(pads).some((s) => s.solo);
+    for (const [note, def] of this.defs) {
+      const st = pads[note];
+      let strip = this.strips.get(note);
+      if (!strip && needsStrip(st)) {
+        strip = new PadStrip(this.ctx, this.stage.input, () => (this.room ??= createRoom(this.ctx, this.stage.input)).input, def.pan);
+        this.strips.set(note, strip);
+      }
+      strip?.set(st ?? {});
+    }
+    // muting stops what is ringing, not only the next hit
+    const now = this.silenced();
+    for (const note of now) if (!before.has(note)) this.pool.stopPitch(note, this.ctx.currentTime);
+  }
+  private audible(note: number): boolean {
+    const st = this.pads[note];
+    return !st?.mute && (!this.solo || !!st?.solo);
+  }
+  private silenced(): Set<number> {
+    return new Set([...this.defs.keys()].filter((x) => !this.audible(x)));
   }
 
   play(pitch: number, velocity: number, when: number): Voice | null {
     const def = this.defs.get(pitch);
     const snd = this.map?.get(pitch);
     const st = this.pads[pitch] ?? {};
-    if (!def || !snd || st.mute) return null;
+    if (!def || !snd || !this.audible(pitch)) return null;
     const { ctx } = this;
     const at = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
@@ -145,11 +179,17 @@ export class DrumInstrument implements Instrument {
     const rate = Math.pow(2, ((def.tune ?? 0) + (st.tune ?? 0) + n(this.p, 'tune')) / 12);
     src.playbackRate.value = rate;
     const amp = ctx.createGain();
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = Math.max(-1, Math.min(1, def.pan + (st.pan ?? 0)));
-    const g = dbToGain(def.gain + (st.gain ?? 0), -90) * velocityGain(velocity, n(this.p, 'dynamics', 100) / 100);
+    // a pad with a mixer channel leaves volume and pan to it
+    const strip = this.strips.get(pitch);
+    const pan = strip ? null : ctx.createStereoPanner();
+    if (pan) pan.pan.value = Math.max(-1, Math.min(1, def.pan + (st.pan ?? 0)));
+    const g =
+      dbToGain(def.gain + (strip ? 0 : (st.gain ?? 0) <= -60 ? -200 : (st.gain ?? 0)), -90) *
+      velocityGain(velocity, n(this.p, 'dynamics', 100) / 100);
     amp.gain.setValueAtTime(g, at);
-    src.connect(amp).connect(pan).connect(this.stage.input);
+    src.connect(amp);
+    if (pan) amp.connect(pan).connect(this.stage.input);
+    else amp.connect(strip!.input);
     let len = snd.duration / rate;
     const decay = Math.min(1, (def.decay ?? 1) * (st.decay ?? 1) * (n(this.p, 'decay', 100) / 100));
     if (decay < 0.99) {
@@ -162,7 +202,7 @@ export class DrumInstrument implements Instrument {
     src.onended = () => {
       src.disconnect();
       amp.disconnect();
-      pan.disconnect();
+      pan?.disconnect();
     };
     const voice: Voice = {
       pitch,
@@ -202,6 +242,8 @@ export class DrumInstrument implements Instrument {
   }
   dispose(): void {
     this.pool.stopAll(this.ctx.currentTime);
+    for (const s of this.strips.values()) s.dispose();
+    this.room?.dispose();
     this.stage.dispose();
   }
 }

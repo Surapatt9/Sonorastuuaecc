@@ -104,6 +104,15 @@ export interface PadState {
   tune?: number;
   decay?: number;
   mute?: boolean;
+  solo?: boolean;
+  /** equaliser of the piece, dB */
+  low?: number;
+  mid?: number;
+  high?: number;
+  /** 0–100: how hard the compressor of the piece works */
+  comp?: number;
+  /** 0–100: how much of the piece is sent into the room of the kit */
+  reverb?: number;
 }
 
 export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'played';

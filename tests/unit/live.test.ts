@@ -180,7 +180,7 @@ describe('controllers in MIDI files', () => {
 });
 
 describe('drum keys', () => {
-  it('finds all nine pieces in every set but the percussion one', () => {
+  it('finds all 22 pieces in every set but the percussion one', () => {
     for (const id of DRUM_SETS) {
       const kit = KITS[getPreset(id).source!];
       if (id === 'kit-perc') continue;
@@ -189,7 +189,7 @@ describe('drum keys', () => {
         notes.every((n) => typeof n === 'number'),
         id,
       ).toBe(true);
-      expect(new Set(notes).size, id).toBe(9);
+      expect(new Set(notes).size, id).toBe(22);
     }
   });
   it('puts a chosen key on the same piece of every kit and never uses a key twice', () => {

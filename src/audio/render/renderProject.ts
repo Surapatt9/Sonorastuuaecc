@@ -6,6 +6,7 @@ import { frameSize } from '../dsp/pitch';
 import { delaySeconds } from '../effects/defs';
 import { MixGraph } from '../engine/graph';
 import { Sequencer } from '../engine/sequencer';
+import { roomTail } from '../instruments/padStrip';
 import { resolveFx, resolveParams } from '../instruments/presets';
 
 export interface RenderOptions {
@@ -59,7 +60,7 @@ export function tailSeconds(p: Project): number {
     let rel = 0;
     if (x.instrument) {
       const q = resolveParams(x.instrument);
-      rel = effectTail(resolveFx(x.instrument), p.bpm);
+      rel = effectTail(resolveFx(x.instrument), p.bpm) + roomTail(x.instrument.pads);
       rel += s(q, 'filterType') ? (n(q, 'release', 200) / 1000) * 1.4 : Math.max(2.5, (n(q, 'release', 250) / 1000) * 1.4);
     }
     t = Math.max(t, rel + effectTail(x.effects, p.bpm));

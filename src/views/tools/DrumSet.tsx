@@ -5,7 +5,7 @@ import type { Target } from '@/audio/engine/performer';
 import { KITS } from '@/audio/instruments/kits';
 import type { InstrumentPreset } from '@/audio/instruments/presets';
 import { engineNow, getEngine } from '@/studio/engine';
-import { keyLetter, padKeyMap, piecesOf, type Piece } from '@/studio/padKeys';
+import { keyLetter, padKeyMap, PIECE_NAME, piecesOf, type Piece } from '@/studio/padKeys';
 import { useSettings } from '@/store/settings';
 import { useUi } from '@/store/ui';
 import { useSize } from '@/ui/canvas';
@@ -211,7 +211,9 @@ function Cymbal({
   fs,
   uid,
   part = 'cymbal',
-  ring,
+  rivets,
+  curl,
+  low,
 }: PartProps & {
   x: number;
   y: number;
@@ -219,7 +221,9 @@ function Cymbal({
   ry: number;
   tilt: number;
   part?: string;
-  /** only the outer edge can be hit */ ring?: number;
+  /** loose rivets near the edge */ rivets?: boolean;
+  /** the upturned edge of a china */ curl?: boolean;
+  /** the name sits lower, because the bell in the middle is hit on its own */ low?: boolean;
 }) {
   const ink = look.pads ? look.ink : '#2a2013';
   return (
@@ -231,24 +235,193 @@ function Cymbal({
           {[0.86, 0.72, 0.58, 0.44].map((k) => (
             <ellipse key={k} cx={x} cy={y} rx={rx * k} ry={ry * k} fill="none" stroke="#000" strokeOpacity="0.13" strokeWidth="1.5" />
           ))}
-          {!ring && (
-            <>
-              <ellipse cx={x} cy={y - 2} rx={rx * 0.2} ry={ry * 0.32} fill={`url(#${uid}-bell)`} />
-              <circle cx={x} cy={y - ry * 0.16} r="4" fill="#1c1a18" />
-            </>
-          )}
+          {curl && <ellipse cx={x} cy={y} rx={rx * 0.93} ry={ry * 0.9} fill="none" stroke={`url(#${uid}-bell)`} strokeWidth={ry * 0.16} />}
+          {rivets &&
+            Array.from({ length: 9 }, (_, i) => {
+              const a = (i / 9) * Math.PI * 2 + 0.3;
+              return (
+                <circle
+                  key={i}
+                  cx={x + Math.cos(a) * rx * 0.86}
+                  cy={y + Math.sin(a) * ry * 0.84}
+                  r="3.4"
+                  fill="#ece7dc"
+                  stroke="#000"
+                  strokeOpacity="0.4"
+                />
+              );
+            })}
+          <ellipse cx={x} cy={y - 2} rx={rx * 0.2} ry={ry * 0.32} fill={`url(#${uid}-bell)`} />
+          <circle cx={x} cy={y - ry * 0.16} r="4" fill="#1c1a18" />
           <ellipse data-part="flash" cx={x} cy={y} rx={rx} ry={ry} className={FLASH} />
           {selected && <ellipse cx={x} cy={y} rx={rx + 2} ry={ry + 2} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
         </g>
-        <Label
-          x={x}
-          y={ring ? y - ry * ring + 2 : y + ry * 0.5 + (letter ? -fs * 0.25 : fs * 0.3)}
-          fs={fs}
-          ink={ink}
-          name={ring ? 'Open' : name}
-          letter={letter}
-          flat={!!ring}
+        <Label x={x} y={y + ry * (low ? 0.74 : 0.52) + fs * 0.3} fs={fs} ink={ink} name={name} letter={letter} flat />
+      </g>
+    </Hit>
+  );
+}
+/** the two plates of the hi-hat: hit the top edge for open, the near edge for half open, the middle for closed */
+function HiHat({
+  x,
+  y,
+  rx,
+  ry,
+  at,
+  look,
+  fs,
+  uid,
+}: {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  at: (p: Piece) => PartProps;
+  look: Look;
+  fs: number;
+  uid: string;
+}) {
+  const ink = look.pads ? look.ink : '#2a2013';
+  const zones: [Piece, string, string, number][] = [
+    ['hatOpen', 'Open', `M${x - rx} ${y}a${rx} ${ry} 0 0 1 ${2 * rx} 0z`, y - ry * 0.56],
+    ['hatHalf', 'Half', `M${x - rx} ${y}a${rx} ${ry} 0 0 0 ${2 * rx} 0z`, y + ry * 0.86],
+  ];
+  const cr = { rx: rx * 0.66, ry: ry * 0.42 };
+  const closed = at('hatClosed');
+  return (
+    <>
+      <ellipse
+        cx={x}
+        cy={y + 22}
+        rx={rx * 0.97}
+        ry={ry * 0.9}
+        fill={`url(#${uid}-metal)`}
+        stroke="#000"
+        strokeOpacity="0.35"
+        strokeWidth="2"
+      />
+      <g data-hat className="[transform-box:fill-box] [transform-origin:center]">
+        {zones.map(([id, name, d, ty]) => {
+          const p = at(id);
+          return (
+            <Hit key={id} {...p}>
+              <path d={d} fill={`url(#${uid}-metal)`} />
+              <path data-part="flash" d={d} className={FLASH} />
+              {p.selected && <path d={d} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+              <Label x={x} y={ty} fs={fs} ink={ink} name={name} letter={p.letter} flat />
+            </Hit>
+          );
+        })}
+        {[0.9, 0.78].map((k) => (
+          <ellipse
+            key={k}
+            cx={x}
+            cy={y}
+            rx={rx * k}
+            ry={ry * k}
+            fill="none"
+            stroke="#000"
+            strokeOpacity="0.13"
+            strokeWidth="1.5"
+            className="pointer-events-none"
+          />
+        ))}
+        <path d={`M${x - rx} ${y}h${rx * 0.34}M${x + rx * 0.66} ${y}h${rx * 0.34}`} stroke="#000" strokeOpacity="0.3" strokeWidth="2" />
+        <Hit {...closed}>
+          <ellipse cx={x} cy={y} {...cr} fill={`url(#${uid}-bell)`} stroke="#000" strokeOpacity="0.3" strokeWidth="1.5" />
+          <ellipse data-part="flash" cx={x} cy={y} {...cr} className={FLASH} />
+          {closed.selected && <ellipse cx={x} cy={y} {...cr} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+          <Label x={x} y={y + (closed.letter ? -fs * 0.1 : fs * 0.35)} fs={fs} ink={ink} name="Closed" letter={closed.letter} />
+        </Hit>
+      </g>
+    </>
+  );
+}
+/** the bell of the ride, lying on the cymbal */
+function Bell({ x, y, note, name, letter, selected, look, fs, uid }: PartProps & { x: number; y: number }) {
+  return (
+    <Hit note={note} name={name} selected={selected}>
+      <g data-part="small">
+        <ellipse cx={x} cy={y} rx="50" ry="21" fill={`url(#${uid}-bell)`} stroke="#000" strokeOpacity="0.35" strokeWidth="2" />
+        <ellipse data-part="flash" cx={x} cy={y} rx="50" ry="21" className={FLASH} />
+        {selected && <ellipse cx={x} cy={y} rx="51" ry="22" fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+        <Label x={x} y={y + fs * 0.35} fs={fs * 0.9} ink={look.pads ? look.ink : '#2a2013'} name="Bell" letter={letter} flat />
+      </g>
+    </Hit>
+  );
+}
+/** a stick laid across the snare: hitting it clicks on the rim */
+function SideStick({ x, y, note, name, letter, selected, fs }: PartProps & { x: number; y: number }) {
+  return (
+    <Hit note={note} name={name} selected={selected}>
+      <g data-part="small">
+        <path d={`M${x - 92} ${y + 20}L${x + 92} ${y - 20}`} stroke="transparent" strokeWidth="40" />
+        <path d={`M${x - 92} ${y + 20}L${x + 92} ${y - 20}`} stroke="#000" strokeOpacity="0.35" strokeWidth="25" strokeLinecap="round" />
+        <path
+          d={`M${x - 92} ${y + 20}L${x + 92} ${y - 20}`}
+          stroke={selected ? '#fff3d6' : '#d6b27a'}
+          strokeWidth="21"
+          strokeLinecap="round"
         />
+        <path
+          data-part="flash"
+          d={`M${x - 92} ${y + 20}L${x + 92} ${y - 20}`}
+          className="pointer-events-none stroke-accent opacity-0 group-focus-visible/d:opacity-40"
+          strokeWidth="21"
+          strokeLinecap="round"
+        />
+        <g transform={`rotate(-12.3 ${x} ${y})`}>
+          <Label x={x} y={y + fs * 0.3} fs={fs * 0.8} ink="#2a2013" name="Side Stick" letter={letter} flat />
+        </g>
+      </g>
+    </Hit>
+  );
+}
+/** rubber trigger pads and the foot of the hi-hat */
+function Box({
+  x,
+  y,
+  w,
+  h,
+  note,
+  name,
+  short,
+  letter,
+  selected,
+  fs,
+  foot,
+}: PartProps & { x: number; y: number; w: number; h: number; short: string; foot?: boolean }) {
+  const r = { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 12 };
+  return (
+    <Hit note={note} name={name} selected={selected}>
+      <g data-part="drum">
+        <rect {...r} y={r.y + 7} fill="#000" opacity="0.4" />
+        <rect {...r} fill={foot ? '#6d6962' : '#26282b'} stroke={foot ? '#96918a' : '#45494e'} strokeWidth="3" />
+        <g data-part="head">
+          {foot ? (
+            <path
+              d={`M${x - w * 0.3} ${y - h * 0.32}h${w * 0.6}M${x - w * 0.3} ${y + h * 0.36}h${w * 0.6}`}
+              stroke="#000"
+              strokeOpacity="0.35"
+              strokeWidth="4"
+            />
+          ) : (
+            <rect
+              x={r.x + 9}
+              y={r.y + 9}
+              width={w - 18}
+              height={h - 18}
+              rx="8"
+              fill="#17191b"
+              stroke="var(--color-accent)"
+              strokeOpacity="0.7"
+              strokeWidth="2"
+            />
+          )}
+          <rect data-part="flash" {...r} className={FLASH} />
+          {selected && <rect {...r} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+          <Label x={x} y={y + (letter ? -fs * 0.1 : fs * 0.35)} fs={fs} ink={foot ? '#171513' : '#e6e1d6'} name={short} letter={letter} />
+        </g>
       </g>
     </Hit>
   );
@@ -372,7 +545,7 @@ const SMALL: Record<
     shape: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.metal} strokeWidth="3" />,
   },
   37: {
-    name: 'Rimshot',
+    name: 'Side Stick',
     x: 110,
     y: 294,
     shape: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.hoop} strokeWidth="3" />,
@@ -449,8 +622,8 @@ function animate(el: HTMLElement, velocity: number): void {
     { duration: 950, easing: 'ease-in-out' },
   );
 }
-/** the two plates of the hi-hat part when it is hit open and close when it is hit shut */
-function moveHat(box: HTMLElement, open: boolean): void {
+/** the two plates of the hi-hat part when it is hit open, by as much as it is open, and close when it is hit shut */
+function moveHat(box: HTMLElement, open: number): void {
   if (calm()) return;
   box
     .querySelector('[data-hat]')
@@ -458,12 +631,12 @@ function moveHat(box: HTMLElement, open: boolean): void {
       open
         ? [
             { transform: 'none' },
-            { transform: 'translateY(-15px) rotate(-3deg)', offset: 0.12 },
-            { transform: 'translateY(-9px) rotate(2deg)', offset: 0.5 },
+            { transform: `translateY(${-15 * open}px) rotate(${-3 * open}deg)`, offset: 0.12 },
+            { transform: `translateY(${-9 * open}px) rotate(${2 * open}deg)`, offset: 0.5 },
             { transform: 'none' },
           ]
         : [{ transform: 'none' }, { transform: 'translateY(4px)', offset: 0.2 }, { transform: 'none' }],
-      { duration: open ? 700 : 130, easing: 'ease-out' },
+      { duration: open ? 250 + 450 * open : 130, easing: 'ease-out' },
     );
 }
 
@@ -474,7 +647,10 @@ export function DrumSet({
   selected,
   onSelect,
   className,
+  full = true,
 }: {
+  /** every piece; without it only the nine that a small screen has room for */
+  full?: boolean;
   preset: InstrumentPreset;
   to: Target;
   selected: number | null;
@@ -492,7 +668,8 @@ export function DrumSet({
   const look = lookOf(preset.id);
   useDown(box, preset.id, to, (pitch, velocity, el) => {
     animate(el, velocity);
-    if (box.current && (pitch === pieces.hatOpen || pitch === pieces.hatClosed)) moveHat(box.current, pitch === pieces.hatOpen);
+    const hat = [pieces.hatClosed, pieces.hatPedal, pieces.hatHalf, pieces.hatOpen].indexOf(pitch);
+    if (box.current && hat >= 0) moveHat(box.current, hat < 2 ? 0 : hat === 2 ? 0.4 : 1);
   });
   const find = (x: number, y: number): { pitch: number; velocity: number } | null => {
     const el = box.current?.ownerDocument.elementFromPoint(x, y)?.closest<HTMLElement>('[data-key]');
@@ -507,10 +684,11 @@ export function DrumSet({
     return { pitch, velocity: Math.round(122 - 48 * Math.min(1, r)) };
   };
   const pointers = usePointers(find, to);
-  const W = 1000;
-  const H = 620;
+  const all = full && !perc;
+  const W = all ? 1240 : 1000;
+  const H = all ? 690 : 620;
   const scale = Math.min(w / W, h / H) || 1;
-  const fs = Math.min(26, Math.max(15, 11.5 / scale));
+  const fs = Math.min(all ? 23 : 26, Math.max(15, 11.5 / scale));
   const part = (note: number, name = ''): PartProps => ({
     note,
     name: name || (kit.pads.find((p) => p.note === note)?.name ?? ''),
@@ -520,7 +698,7 @@ export function DrumSet({
     fs,
     uid,
   });
-  const at = (p: Piece, name: string): PartProps => part(pieces[p] ?? -1, name);
+  const at = (p: Piece): PartProps => part(pieces[p] ?? -1, PIECE_NAME[p]);
   return (
     <div ref={box} className={clsx('relative min-h-0 min-w-0 touch-none overflow-hidden select-none', className)} {...pointers}>
       <div className="absolute inset-0">
@@ -552,53 +730,60 @@ export function DrumSet({
               <stop offset="1" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 80%, #000)` }} />
             </radialGradient>
           </defs>
-          <ellipse cx="500" cy="560" rx="470" ry="54" fill="var(--color-well)" />
+          <ellipse cx={W / 2} cy={H - 60} rx={W * 0.47} ry="54" fill="var(--color-well)" />
           {perc ? (
             <Percussion part={part} />
+          ) : all ? (
+            <>
+              {(
+                [
+                  [140, 90, 40],
+                  [320, 170, 44],
+                  [470, 80, 30],
+                  [790, 90, 40],
+                  [975, 205, 46],
+                  [1108, 80, 46],
+                  [1128, 318, 34],
+                  [150, 340, 38],
+                ] as const
+              ).map(([x, from, spread]) => (
+                <Stand key={x} x={x} from={from} to={626} spread={spread} />
+              ))}
+              <Kick {...at('kick')} x={600} y={500} r={look.kick * 0.98} />
+              <Cymbal {...at('crash20')} x={142} y={84} rx={134} ry={44} tilt={-7} />
+              <Cymbal {...at('crash18')} x={800} y={82} rx={120} ry={38} tilt={5} />
+              <Cymbal {...at('splash')} x={476} y={76} rx={74} ry={27} tilt={-4} />
+              <Cymbal {...at('crash')} x={322} y={172} rx={108} ry={36} tilt={-8} />
+              <Cymbal {...at('stack')} x={634} y={132} rx={72} ry={27} tilt={3} curl />
+              <Cymbal {...at('china')} x={1108} y={78} rx={112} ry={38} tilt={9} curl />
+              <Drum {...at('tomHigh')} x={450} y={286} rx={78} ry={34} depth={60} />
+              <Drum {...at('tomMid')} x={618} y={272} rx={82} ry={35} depth={66} />
+              <Drum {...at('tomLow')} x={792} y={300} rx={88} ry={38} depth={76} />
+              <Drum {...at('tomFloor')} x={924} y={452} rx={112} ry={46} depth={126} legs />
+              <Cymbal {...at('ride')} x={978} y={212} rx={144} ry={50} tilt={7} low />
+              <Bell {...at('rideBell')} x={978} y={204} />
+              <Cymbal {...at('sizzle')} x={1130} y={326} rx={102} ry={36} tilt={6} rivets />
+              <Drum {...at('snare')} x={340} y={462} rx={106} ry={48} depth={52} />
+              <SideStick {...at('sideStick')} x={340} y={522} />
+              <HiHat x={150} y={336} rx={122} ry={70} at={at} look={look} fs={fs} uid={uid} />
+              <Box {...at('hatPedal')} x={150} y={600} w={132} h={74} short="Pedal" foot />
+              <Box {...at('snareE')} x={1138} y={476} w={150} h={88} short="E-Snare" />
+              <Box {...at('kickE')} x={1138} y={590} w={150} h={88} short="E-Kick" />
+            </>
           ) : (
             <>
               <Stand x={262} from={130} to={560} />
               <Stand x={772} from={150} to={560} />
               <Stand x={118} from={270} to={560} spread={38} />
-              <Kick {...at('kick', 'Kick')} x={500} y={440} r={look.kick} />
-              <Drum {...at('tomHigh', 'High Tom')} x={404} y={218} rx={84} ry={36} depth={66} />
-              <Drum {...at('tomMid', 'Mid Tom')} x={596} y={218} rx={90} ry={38} depth={74} />
-              <Drum {...at('tomFloor', 'Floor Tom')} x={776} y={378} rx={114} ry={46} depth={128} legs />
+              <Kick {...at('kick')} x={500} y={440} r={look.kick} />
+              <Drum {...at('tomHigh')} x={404} y={218} rx={84} ry={36} depth={66} />
+              <Drum {...at('tomMid')} x={596} y={218} rx={90} ry={38} depth={74} />
+              <Drum {...at('tomFloor')} x={776} y={378} rx={114} ry={46} depth={128} legs />
               <Stand x={266} from={420} to={566} spread={40} />
-              <Drum {...at('snare', 'Snare')} x={266} y={402} rx={104} ry={42} depth={50} />
-              <Cymbal {...at('crash', 'Crash')} x={262} y={122} rx={132} ry={38} tilt={-9} />
-              <Cymbal {...at('ride', 'Ride')} x={772} y={138} rx={148} ry={44} tilt={8} />
-              <ellipse cx={118} cy={296} rx={104} ry={30} fill={`url(#${uid}-metal)`} stroke="#000" strokeOpacity="0.35" strokeWidth="2" />
-              <g data-hat className="[transform-box:fill-box] [transform-origin:center]">
-                <Cymbal {...at('hatOpen', 'Hi-Hat Open')} x={118} y={272} rx={108} ry={54} tilt={-2} part="hat" ring={0.62} />
-                <Hit {...at('hatClosed', 'Hi-Hat Closed')}>
-                  <ellipse
-                    cx={118}
-                    cy={284}
-                    rx={68}
-                    ry={30}
-                    fill={`url(#${uid}-bell)`}
-                    stroke="#000"
-                    strokeOpacity="0.3"
-                    strokeWidth="1.5"
-                  />
-                  <ellipse data-part="flash" cx={118} cy={284} rx={68} ry={30} className={FLASH} />
-                  {selected === pieces.hatClosed && (
-                    <ellipse cx={118} cy={284} rx={68} ry={30} fill="none" stroke="var(--color-ink)" strokeWidth="3" />
-                  )}
-                  <Label
-                    x={118}
-                    y={284 + (typing ? -fs * 0.1 : fs * 0.35)}
-                    fs={fs}
-                    ink={look.pads ? look.ink : '#2a2013'}
-                    name="Closed"
-                    letter={at('hatClosed', '').letter}
-                  />
-                </Hit>
-              </g>
-              <text x={118} y={206} textAnchor="middle" fontSize={fs} fill="var(--color-dim)" className="pointer-events-none">
-                Hi-Hat
-              </text>
+              <Drum {...at('snare')} x={266} y={402} rx={104} ry={42} depth={50} />
+              <Cymbal {...at('crash')} x={262} y={122} rx={132} ry={38} tilt={-9} />
+              <Cymbal {...at('ride')} x={772} y={138} rx={148} ry={44} tilt={8} />
+              <HiHat x={118} y={284} rx={110} ry={66} at={at} look={look} fs={fs} uid={uid} />
             </>
           )}
         </svg>
@@ -606,6 +791,11 @@ export function DrumSet({
     </div>
   );
 }
+const SMALL_SET: Piece[] = ['kick', 'snare', 'hatClosed', 'hatHalf', 'hatOpen', 'crash', 'ride', 'tomHigh', 'tomMid', 'tomFloor'];
 /** notes that have a place in the drawing; the rest of the kit is shown as small pads */
-export const drawnNotes = (preset: InstrumentPreset): Set<number> =>
-  new Set(preset.id === 'kit-perc' ? KITS['kit-perc'].pads.map((p) => p.note) : Object.values(piecesOf(KITS[preset.source!])));
+export const drawnNotes = (preset: InstrumentPreset, full: boolean): Set<number> => {
+  const kit = KITS[preset.source!];
+  if (preset.id === 'kit-perc') return new Set(Object.keys(SMALL).map(Number).concat(64, 63, 61, 60, 36));
+  const pieces = piecesOf(kit);
+  return new Set(full ? Object.values(pieces) : SMALL_SET.map((p) => pieces[p]!));
+};

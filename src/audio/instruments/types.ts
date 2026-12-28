@@ -64,6 +64,9 @@ export class VoicePool {
     for (const v of this.voices) v.kill(t);
     this.voices = [];
   }
+  stopPitch(pitch: number, t: number): void {
+    for (const v of this.voices) if (v.pitch === pitch) v.kill(t);
+  }
   cancelFrom(t: number): void {
     this.voices = this.voices.filter((v) => {
       if (v.startAt >= t) {

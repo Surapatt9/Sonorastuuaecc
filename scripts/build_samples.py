@@ -211,11 +211,16 @@ DRUMS = {  # name -> (preset, key, max seconds)
  'tambourine': ((128, 0), 54, 0.6), 'cowbell': ((128, 0), 56, 0.5), 'cabasa': ((128, 0), 69, 0.3), 'maracas': ((128, 0), 70, 0.2), 'clave': ((128, 0), 75, 0.2), 'woodblock': ((128, 0), 76, 0.4), 'triangle': ((128, 0), 81, 1.6),
  'conga-high': ((128, 0), 63, 0.8), 'conga-low': ((128, 0), 64, 0.8), 'bongo-high': ((128, 0), 60, 0.6), 'bongo-low': ((128, 0), 61, 0.6),
 }
+DRUMS_EXTRA = {  # the second drum sprite: more cymbals and two electronic drums -> (preset, key, max seconds, velocity, low cut)
+ 'crash-18': ((128, 48), 57, 3.4, 118), 'crash-20': ((128, 58), 72, 5.2, 90, 560), 'crash-half': ((128, 58), 74, 3.2, 118), 'crash-choke': ((128, 58), 79, 0.9, 118),
+ 'kick-electronic': ((128, 24), 36, 0.8, 118), 'snare-electronic': ((128, 24), 38, 0.8, 118),
+}
 def drums(spec):
     zones = []
-    for name, ((b, p), key, mx) in DRUMS.items():
-        zs = [(z, sm) for z, sm in preset_zones(b, p, vel=118) if z['keyRange'][0] <= key <= z['keyRange'][1]]
+    for name, ((b, p), key, mx, *v) in spec['sounds'].items():
+        zs = [(z, sm) for z, sm in preset_zones(b, p, vel=v[0] if v else 118) if z['keyRange'][0] <= key <= z['keyRange'][1]]
         z, sm = zs[0]; x, _ = load(z, sm, False); x, _ = trim_onset(x, None, db=-40, pre=0.0006)
+        if len(v) > 1: x = lfilter(*butter(2, v[1], 'highpass', fs=SR), x, axis=0)
         n = min(len(x), int(mx * SR)); x = x[:n].copy(); f = int(min(n * 0.35, 0.8 * SR)); x[n - f:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, f)))[:, None]
         zones.append(dict(name=name, x=x, loop=None, ld=0, root=60, lo=0, hi=127, vlo=0, vhi=127, tune=0.0, want=0.0, level=0.0, drum=True, src=sm['name']))
     return zones
@@ -280,7 +285,8 @@ SPECS = {
  'alto-sax': dict(kind='sustain', kbps=96, preset=(0, 65), layers=[dict()]),
  'dulcimer': dict(kind='pluck', kbps=96, preset=(0, 15), layers=[dict()]),
  'marimba': dict(kind='oneshot', kbps=96, length=lambda r: 2.0, fade=0.5, preset=(0, 12), layers=[dict()]),
- 'drums-acoustic': dict(kind='drums', kbps=128),
+ 'drums-acoustic': dict(kind='drums', kbps=128, sounds=DRUMS),
+ 'drums-extra': dict(kind='drums', kbps=128, sounds=DRUMS_EXTRA),
 }
 TARGET = -20.0     # K-weighted level every melodic instrument is balanced to at velocity 127
 

@@ -178,7 +178,7 @@ const synth = (
   about: string,
 ) => P.push({ id, name, category, group, engine: 'synth', params, low: 21, high: 108, home, program, about });
 const kit = (id: string, name: string, group: string, program: number, about: string, params: Params = {}) =>
-  P.push({ id, name, category: 'drums', group, engine: 'drum', source: id, params, low: 35, high: 81, home: 36, program, about });
+  P.push({ id, name, category: 'drums', group, engine: 'drum', source: id, params, low: 24, high: 81, home: 36, program, about });
 
 sampler('grand-piano', 'Grand Piano', 'keys', 'Piano', 'grand-piano', { release: 260 }, 21, 108, 48, 0, 'แกรนด์เปียโนจริง สองระดับน้ำหนักมือ');
 sampler(

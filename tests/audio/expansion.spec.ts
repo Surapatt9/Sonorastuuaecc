@@ -265,3 +265,116 @@ test('a track with a pitch effect stays in time with the others, live settings a
   expect(Math.abs(r.l - r.r)).toBeLessThan(0.002);
   expect(Math.abs(r.alone - r.both)).toBeLessThan(0.0005);
 });
+
+test.describe('drum kits', () => {
+  test('all 22 pieces of every kit sound, and no two of a kit sound the same', async ({ page }) => {
+    test.setTimeout(90_000);
+    const r = await page.evaluate(async () => {
+      const out: { id: string; quiet: string[]; hot: string[]; same: string[]; dull: string[] }[] = [];
+      for (const id of H.DRUM_SETS) {
+        const pads = H.KITS[H.getPreset(id).source!].pads;
+        const gap = 1.2;
+        const ctx = new OfflineAudioContext(2, 48000 * gap * pads.length, 48000);
+        await H.loadWorklet(ctx, 'effects');
+        const inst = H.createInstrument(ctx, H.instrumentFromPreset(id), false);
+        await inst.ready;
+        inst.output.connect(ctx.destination);
+        pads.forEach((p, i) => inst.play(p.note, 110, i * gap, 0.1));
+        const l = (await ctx.startRendering()).getChannelData(0);
+        // level of 27 bands, a third of an octave each, in 4 stretches of time
+        const fft = new H.Fft(4096);
+        const print = (from: number) =>
+          [0, 2400, 7000, 24000].flatMap((a) => {
+            const re = new Float64Array(4096);
+            const im = new Float64Array(4096);
+            for (let i = 0; i < 4096; i++) re[i] = l[from + a + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / 4096));
+            fft.forward(re as never, im as never);
+            const band = new Array<number>(27).fill(1e-7);
+            for (let k = 3; k < 2048; k++) {
+              const b = Math.floor(3 * Math.log2((k * 48000) / 4096 / 34));
+              if (b >= 0 && b < 27) band[b] += re[k] ** 2 + im[k] ** 2;
+            }
+            return band.map((x) => 10 * Math.log10(x));
+          });
+        const prints = pads.map((_, i) => print(Math.round(i * gap * 48000)));
+        const peaks = pads.map((_, i) => {
+          let m = 0;
+          for (let k = Math.round(i * gap * 48000); k < (i + 1) * gap * 48000 - 100; k++) m = Math.max(m, Math.abs(l[k]));
+          return m;
+        });
+        const same: string[] = [];
+        pads.forEach((a, i) =>
+          pads.slice(i + 1).forEach((b, j) => {
+            const heard = prints[i].map((v, k) => [v, prints[i + 1 + j][k]]).filter(([v, w]) => Math.max(v, w) > -35);
+            const d = heard.reduce((s, [v, w]) => s + Math.abs(v - w), 0) / heard.length;
+            if (d < 2) same.push(`${a.name}/${b.name} ${d.toFixed(1)}`);
+          }),
+        );
+        // a cymbal is brighter than a drum
+        const sum = (v: number[], a: number, b: number) => 10 * Math.log10(v.slice(a, b).reduce((s, x) => s + 10 ** (x / 10), 0));
+        const dull = pads
+          .map((p, i) => ({ p, b: sum(prints[i], 18, 27) - sum(prints[i], 0, 9) }))
+          .filter(({ p, b }) => /^(crash|splash|china|stack|sizzle|ride)/.test(p.piece ?? '') && b < 0)
+          .map((x) => `${x.p.name} ${x.b.toFixed(0)}`);
+        out.push({
+          id,
+          quiet: pads.filter((_, i) => peaks[i] < 0.03).map((p) => p.name),
+          hot: pads.filter((_, i) => peaks[i] > 1.2).map((p) => p.name),
+          same,
+          dull,
+        });
+      }
+      return out;
+    });
+    expect(r).toHaveLength(8);
+    for (const k of r) expect(k).toEqual({ id: k.id, quiet: [], hot: [], same: [], dull: [] });
+  });
+
+  test('the channel of a drum really equalises, pans, compresses, sends to the room, mutes and solos', async ({ page }) => {
+    const r = await page.evaluate(async () => {
+      const hit = async (pads: Record<number, object>, velocities = [110], notes = [38]) => {
+        const ctx = new OfflineAudioContext(2, 48000 * 3, 48000);
+        await H.loadWorklet(ctx, 'effects');
+        const inst = H.createInstrument(ctx, { ...H.instrumentFromPreset('kit-studio'), pads } as never, false);
+        await inst.ready;
+        inst.output.connect(ctx.destination);
+        velocities.forEach((v, i) => notes.forEach((n) => inst.play(n, v, 0.1 + i * 0.6, 0.1)));
+        const a = await ctx.startRendering();
+        const [x, y] = [a.getChannelData(0), a.getChannelData(1)];
+        return {
+          l: 20 * Math.log10(rms(x, 4800, 24000) + 1e-9),
+          r: 20 * Math.log10(rms(y, 4800, 24000) + 1e-9),
+          second: 20 * Math.log10(rms(x, 33600, 52000) + 1e-9),
+          low: at(x, 190, 4800, 9000),
+          high: at(x, 9000, 4800, 9000),
+          tail: 20 * Math.log10(rms(x, 52800, 72000) + 1e-9),
+        };
+      };
+      return {
+        plain: await hit({}),
+        neutral: await hit({ 38: { high: 0.0001 } }),
+        high: await hit({ 38: { high: 12 } }),
+        low: await hit({ 38: { low: -12 } }),
+        left: await hit({ 38: { pan: -1, high: 0.0001 } }),
+        softer: await hit({ 38: { gain: -12, high: 0.0001 } }),
+        room: await hit({ 38: { reverb: 100 } }),
+        dyn: await hit({}, [127, 45]),
+        comp: await hit({ 38: { comp: 100 } }, [127, 45]),
+        mute: await hit({ 38: { mute: true } }),
+        other: await hit({ 36: { solo: true } }),
+        solo: await hit({ 38: { solo: true } }, [110], [38, 49]),
+      };
+    });
+    expect(Math.abs(r.neutral.l - r.plain.l)).toBeLessThan(0.2);
+    expect(r.high.high - r.plain.high).toBeGreaterThan(8);
+    expect(Math.abs(r.high.low - r.plain.low)).toBeLessThan(1.5);
+    expect(r.low.low - r.plain.low).toBeLessThan(-3);
+    expect(r.left.l - r.left.r).toBeGreaterThan(30);
+    expect(r.softer.l - r.plain.l).toBeCloseTo(-12, 0);
+    expect(r.room.tail - r.plain.tail).toBeGreaterThan(15);
+    expect(r.dyn.l - r.dyn.second - (r.comp.l - r.comp.second)).toBeGreaterThan(4);
+    expect(r.mute.l).toBeLessThan(-100);
+    expect(r.other.l).toBeLessThan(-100);
+    expect(Math.abs(r.solo.l - r.plain.l)).toBeLessThan(0.3);
+  });
+});

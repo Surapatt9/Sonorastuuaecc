@@ -30,6 +30,7 @@ import { StepBar } from '../studio/editor/EditorPanel';
 import { StepSequencer } from '../studio/editor/StepSequencer';
 import { useSteps, type StepGrid } from '../studio/editor/steps';
 import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
+import { DrumMixer, useDrumView } from './DrumMixer';
 import { DrumSet, drawnNotes, lookOf } from './DrumSet';
 import { ResetSound, SoundStatus } from './KeyboardTool';
 import { SourceBar } from './SourceBar';
@@ -264,7 +265,8 @@ export function DrumTool({ page }: { page?: boolean }) {
   const { preset, state, to } = src;
   const kit = KITS[preset.source!];
   const [picked, pick] = useState(38);
-  const [view, setView] = useState<'kit' | 'steps'>('kit');
+  const { view, lower } = useDrumView();
+  const setView = (v: typeof view): void => useDrumView.setState(v === 'kit' ? { view: v } : { view: v, lower: v });
   const [learning, learn] = useState(false);
   const even = useSettings((s) => s.evenTouch);
   const own = useSettings((s) => Object.keys(s.padKeys).length + Object.keys(s.padNotes).length > 0);
@@ -272,7 +274,8 @@ export function DrumTool({ page }: { page?: boolean }) {
   const hint = useLearning(box, preset.source!, note, learning);
   const both = h >= 690 && w >= 620;
   const wide = w >= 900;
-  const drawn = drawnNotes(preset);
+  const full = w - (wide ? 336 : 0) >= 660;
+  const drawn = drawnNotes(preset, full);
   const extra = kit.pads.filter((p) => !drawn.has(p.note)).map((p) => p.note);
   const drag = useRef<{ y: number; h: number } | null>(null);
   const [split, setSplit] = useState(0.44);
@@ -299,7 +302,8 @@ export function DrumTool({ page }: { page?: boolean }) {
     </>
   );
   const showKit = both || view === 'kit';
-  const showSteps = both || view === 'steps';
+  const showSteps = both || view !== 'kit';
+  const part = both ? lower : view;
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
       <SourceBar kind="drums" src={src} page={page}>
@@ -322,6 +326,7 @@ export function DrumTool({ page }: { page?: boolean }) {
             options={[
               { value: 'kit', label: 'ชุดกลอง' },
               { value: 'steps', label: 'Pattern' },
+              { value: 'mixer', label: 'Drum Mixer' },
             ]}
           />
         )}
@@ -346,7 +351,7 @@ export function DrumTool({ page }: { page?: boolean }) {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {showKit && (
             <div className="flex min-h-0 flex-1 flex-col">
-              <DrumSet key={preset.id} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
+              <DrumSet key={preset.id} full={full} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
               {extra.length > 0 && (
                 <DrumPads
                   preset={preset}
@@ -435,7 +440,21 @@ export function DrumTool({ page }: { page?: boolean }) {
                   <i className="absolute inset-x-0 top-[3px] h-0.5 bg-accent opacity-0 transition-opacity group-hover:opacity-100" />
                 </div>
               )}
-              <Pattern src={src} compact={w < 720} />
+              {both && (
+                <div className="flex shrink-0 items-center border-b border-line bg-panel px-3 py-1">
+                  <Segmented
+                    size="sm"
+                    label="ส่วนล่าง"
+                    value={lower}
+                    onChange={(v) => useDrumView.setState({ lower: v })}
+                    options={[
+                      { value: 'steps', label: 'Pattern' },
+                      { value: 'mixer', label: 'Drum Mixer' },
+                    ]}
+                  />
+                </div>
+              )}
+              {part === 'mixer' ? <DrumMixer src={src} selected={note} onSelect={pick} /> : <Pattern src={src} compact={w < 720} />}
             </div>
           )}
         </div>

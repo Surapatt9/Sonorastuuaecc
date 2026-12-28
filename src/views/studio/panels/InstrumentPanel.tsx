@@ -13,7 +13,7 @@ import {
   SYNTH_GROUPS,
   type InstrumentPreset,
 } from '@/audio/instruments/presets';
-import { num } from '@/model/params';
+import { num, type NumberParam } from '@/model/params';
 import type { InstrumentState, PadState, ParamValue, Project, Track } from '@/model/types';
 import type { UserPreset } from '@/model/userPresets';
 import { setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
@@ -35,16 +35,18 @@ import { Pop } from '@/ui/Overlay';
 import { DrumPads, PianoKeys, PlayControls } from '../../shared/Keyboard';
 import { ParamControl, type Auto } from '../../shared/ParamControls';
 import { PresetShelf } from '../../shared/PresetShelf';
+import { PadMuteSolo, STRIP_KNOBS } from '../../tools/DrumMixer';
 import { touched } from '../../tools/KeyboardTool';
 import { Wheels } from '../../tools/play';
 import { SynthView } from '../../tools/SynthTool';
 import { InputPanel } from './InputPanel';
 
-const PAD_KNOBS = [
-  num('gain', 'ความดัง', -24, 12, 0, { unit: 'dB', step: 0.5, origin: 0 }),
+const PAD_KNOBS: NumberParam[] = [
+  num('gain', 'ความดัง', -60, 12, 0, { unit: 'dB', step: 0.5, origin: 0 }),
   num('pan', 'Pan', -1, 1, 0, { step: 0.02, origin: 0 }),
   num('tune', 'จูน', -12, 12, 0, { unit: 'st', step: 0.5, origin: 0 }),
   num('decay', 'ความยาว', 5, 100, 100, { unit: '%', step: 1 }),
+  ...STRIP_KNOBS,
 ];
 
 /** knobs of any instrument; the same panel serves tracks and the library page */
@@ -101,10 +103,13 @@ export function PadKnobs({
   const name = KITS[getPreset(state.presetId).source!]?.pads.find((x) => x.note === note)?.name;
   return (
     <section aria-label={`ปรับเสียง ${name}`}>
-      <h3 className="mb-1 pl-2 text-xs font-semibold">{name}</h3>
+      <div className="mb-1 flex items-center gap-1 pl-2">
+        <h3 className="min-w-0 flex-1 truncate text-xs font-semibold">{name}</h3>
+        <PadMuteSolo name={name ?? ''} pad={pad} onChange={onChange} onEnd={onEnd} />
+      </div>
       <div className="flex flex-wrap gap-y-2">
         {PAD_KNOBS.map((d) => {
-          const k = d.key as 'gain' | 'pan' | 'tune' | 'decay';
+          const k = d.key as Exclude<keyof PadState, 'mute' | 'solo'>;
           const v = k === 'decay' ? (pad?.decay ?? 1) * 100 : (pad?.[k] ?? d.default);
           return (
             <Knob

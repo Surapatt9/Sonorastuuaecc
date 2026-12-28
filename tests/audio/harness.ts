@@ -11,6 +11,7 @@ import { openDeviceStorage } from '@/storage/idb';
 import { createSetlist, createSong } from '@/model/songs';
 import { createEffectNode } from '@/audio/effects/nodes';
 import { loadWorklet } from '@/audio/worklets/load';
+import { Fft } from '@/audio/dsp/fft';
 import { measureLoudness } from '@/audio/dsp/loudness';
 import { renderProject } from '@/audio/render/renderProject';
 import { encode } from '@/audio/render/encodeClient';
@@ -43,6 +44,7 @@ const api = {
   createEffectNode,
   loadWorklet,
   measureLoudness,
+  Fft,
   renderProject,
   encode,
   encodeAudio,

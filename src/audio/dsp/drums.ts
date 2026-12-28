@@ -15,7 +15,9 @@ export type DrumVoice =
   | { type: 'rim'; hz?: number }
   | { type: 'shaker'; decay?: number; hz?: number }
   | { type: 'conga'; f0?: number; decay?: number; slap?: number }
-  | { type: 'clave'; hz?: number };
+  | { type: 'clave'; hz?: number }
+  /** loose rivets dancing on a cymbal; meant as a second layer */
+  | { type: 'rivets'; decay?: number; hz?: number };
 
 class Rng {
   constructor(private x: number) {}
@@ -260,6 +262,28 @@ export function renderDrum(v: DrumVoice, sr: number): Float32Array {
         ),
         sr,
       );
+    }
+    case 'rivets': {
+      const { decay = 1.1, hz = 7400 } = v;
+      const r = new Rng(61);
+      const out = new Float32Array(Math.ceil(decay * 3 * sr));
+      // each rivet bounces at its own pace, ever faster and softer, as it does on a vibrating plate
+      for (let k = 0; k < 7; k++) {
+        let t = 0.012 + 0.02 * Math.abs(r.next());
+        let gap = 0.05 + 0.018 * r.next();
+        const f = hz * (1 + 0.32 * r.next());
+        while (t < decay * 2.6 && gap > 0.012) {
+          const g = Math.exp((-t / decay) * 1.9) * (0.6 + 0.4 * Math.abs(r.next()));
+          const from = Math.round(t * sr);
+          for (let i = 0; i < sr * 0.012 && from + i < out.length; i++) {
+            const u = i / sr;
+            out[from + i] += g * (Math.sin(TAU * f * u) + 0.6 * Math.sin(TAU * f * 1.47 * u)) * Math.exp(-u / 0.0022);
+          }
+          t += gap * (1 + 0.25 * r.next());
+          gap *= 0.985;
+        }
+      }
+      return finish(biquad(out, 'highpass', 3500, 0.7, sr), sr, 0.8);
     }
     case 'clave': {
       const { hz = 2480 } = v;
