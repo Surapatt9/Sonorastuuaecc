@@ -373,8 +373,11 @@ test('Pro Synth: 34 presets, its controls, presets of our own in another song, a
     const names = c.notes.map((n) => n.pitch % 12).slice(3);
     const next: Record<number, number> = { 0: 4, 4: 7, 7: 0 };
     for (const [i, n] of names.slice(1).entries()) expect(n, names.join()).toBe(next[names[i]]);
-    const steps = c.notes.slice(1).map((n, i) => n.start - c.notes[i].start);
-    for (const s of steps) expect(Math.abs(s - steps[0])).toBeLessThan(0.04);
+    // a chord that comes just after a step sounds at once, everything after it is on the grid of the song
+    const [first, ...steps] = c.notes.slice(1).map((n, i) => n.start - c.notes[i].start);
+    expect(first).toBeGreaterThan(0.14);
+    expect(first).toBeLessThan(0.26);
+    for (const s of steps) expect(s).toBeCloseTo(0.25, 3);
   });
 });
 
@@ -490,6 +493,8 @@ test('tools float, dock, change size, stay where they were and open in a window 
   await page.getByRole('menuitem', { name: /^Virtual Keyboard/ }).click();
   const w = page.getByRole('region', { name: 'หน้าต่าง Virtual Keyboard' });
   await expect(w).toBeVisible();
+  // it grows a little while it opens
+  await w.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
   const a = (await w.boundingBox())!;
   const bar = w
     .getByRole('button', { name: /^ย้ายหน้าต่าง/ })

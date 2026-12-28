@@ -88,7 +88,7 @@ export function midiFile(): Buffer {
   return Buffer.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, track.length, ...track]);
 }
 
-/** a MIDI keyboard with wheels and pads, played from the test; call before the page is opened */
+/** a MIDI keyboard with wheels and pads, played from the test, and a synth that keeps what it is sent; call before the page is opened */
 export async function plugController(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const input = {
@@ -98,7 +98,10 @@ export async function plugController(page: Page): Promise<void> {
       type: 'input',
       onmidimessage: null as null | ((e: unknown) => void),
     };
-    const access = { inputs: new Map([['k', input]]), outputs: new Map(), onstatechange: null, sysexEnabled: false };
+    const sent: number[][] = [];
+    const output = { id: 'o', name: 'Test Synth', state: 'connected', type: 'output', send: (d: Iterable<number>) => sent.push([...d]) };
+    (window as unknown as { sent: number[][] }).sent = sent;
+    const access = { inputs: new Map([['k', input]]), outputs: new Map([['o', output]]), onstatechange: null, sysexEnabled: false };
     Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => access });
     (window as unknown as { midi: (...d: number[]) => void }).midi = (...d) =>
       input.onmidimessage?.({ data: new Uint8Array(d), timeStamp: performance.now() });
@@ -106,6 +109,9 @@ export async function plugController(page: Page): Promise<void> {
 }
 export const midi = (page: Page, ...d: number[]): Promise<void> =>
   page.evaluate((x) => (window as unknown as { midi: (...d: number[]) => void }).midi(...x), d);
+
+/** every message that went out to the synth */
+export const sentMidi = (page: Page): Promise<number[][]> => page.evaluate(() => (window as unknown as { sent: number[][] }).sent);
 
 type Lists = Record<string, unknown[]>;
 /** the lists of songs, setlists, presets and projects, to put them back later */

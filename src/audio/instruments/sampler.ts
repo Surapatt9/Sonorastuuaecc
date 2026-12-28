@@ -24,6 +24,8 @@ export class SamplerInstrument implements Instrument {
   private set: SampleSet | null = null;
   private p: Params = {};
   private disposed = false;
+  /** the note played last, for sliding on from it */
+  private last: { pitch: number; at: number; until: number } | null = null;
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -92,7 +94,18 @@ export class SamplerInstrument implements Instrument {
       last = lp;
     }
     last.connect(amp).connect(this.stage.input);
-    const env = new Envelope(amp.gain, at, Math.max(0.0008, attack), 1, peak, peak);
+    // below 100% the string is damped: it falls sooner and to a lower level than the recording does by itself
+    const hold = n(p, 'sustain', 100) / 100;
+    const env = new Envelope(amp.gain, at, Math.max(0.0008, attack), 0.26 + 1.6 * hold, peak * Math.pow(hold, 1.5), peak);
+    const glide = n(p, 'glide') / 1000;
+    const from = this.last;
+    // notes of a chord start together and do not slide into each other
+    if (glide > 0.001 && from && from.pitch !== pitch && at - from.at > 0.03 && at - from.until < 0.06) {
+      src.playbackRate.setValueAtTime(rate * Math.pow(2, (from.pitch - pitch) / 12), at);
+      src.playbackRate.exponentialRampToValueAtTime(rate, at + glide);
+    }
+    const mine = { pitch, at, until: duration === null ? Infinity : at + duration };
+    this.last = mine;
 
     let natural = at + z.duration / rate;
     if (z.loop) {
@@ -156,6 +169,7 @@ export class SamplerInstrument implements Instrument {
     let stopped = false;
     const finish = (t: number, seconds: number) => {
       env.release(t, seconds);
+      mine.until = Math.min(mine.until, Math.max(t, at));
       voice.endAt = Math.max(t, at) + seconds * 1.4;
       src.stop(voice.endAt);
       stopped = true;

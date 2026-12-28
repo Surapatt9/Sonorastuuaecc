@@ -32,6 +32,8 @@ export interface ArpNote {
   voice: Voice;
   /** the note was called off before it sounded */
   undo?: () => void;
+  /** it is stopped while it rings */
+  cut?: (at: number) => void;
 }
 
 /** Turns held keys into a stream of notes placed on the audio clock. */

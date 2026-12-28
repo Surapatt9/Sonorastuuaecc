@@ -5,6 +5,13 @@ import type { ClickAccent } from '@/model/click';
 import type { SnapId } from '@/model/time';
 import type { MusicalKey } from '@/model/types';
 
+/** how a virtual instrument is shown and played */
+export interface Faces {
+  drums: 'kit' | 'pads';
+  bass: 'neck' | 'keys';
+  guitar: 'neck' | 'keys';
+}
+
 /** Small personal preferences, kept in Local Storage. */
 export interface Settings {
   metronome: boolean;
@@ -34,6 +41,24 @@ export interface Settings {
   padKeys: Record<string, string>;
   /** pads of a MIDI device: incoming note → drum */
   padNotes: Record<string, string>;
+  /** computer keys chosen for notes: semitones above the C of the octave → key code */
+  noteKeys: Record<string, string>;
+  faces: Faces;
+  /** what a touch on the neck of the guitar does */
+  guitarMode: 'single' | 'chord' | 'strum';
+  /** note names on the neck: those of the key, all, or none */
+  neckNames: 'key' | 'all' | 'off';
+  /** frets that are in view; 0 is as many as fit */
+  neckFrets: number;
+  /** a finger that moves along a string slides instead of plucking again */
+  slide: boolean;
+  /** ms from the first to the last string of a strum */
+  strumSpread: number;
+  /** beats that every played note lasts; 0 is as long as the key is down */
+  noteLength: number;
+  /** MIDI device that gets what is played by hand; empty is none */
+  midiThru: string;
+  midiThruChannel: number;
   /** ms, added to the measured latency when recordings are placed */
   latencyOffset: number;
   latencyMode: LatencyMode;
@@ -77,6 +102,16 @@ const DEFAULTS: Settings = {
   favorites: [],
   padKeys: {},
   padNotes: {},
+  noteKeys: {},
+  faces: { drums: 'kit', bass: 'neck', guitar: 'neck' },
+  guitarMode: 'single',
+  neckNames: 'key',
+  neckFrets: 0,
+  slide: true,
+  strumSpread: 60,
+  noteLength: 0,
+  midiThru: '',
+  midiThruChannel: 1,
   latencyOffset: 0,
   latencyMode: 'interactive',
   bufferSize: 0,

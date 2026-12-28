@@ -1,6 +1,6 @@
 'use client';
 import { clsx } from 'clsx';
-import { AudioWaveform, Mic, Piano, SlidersHorizontal, SlidersVertical, Spline, X } from 'lucide-react';
+import { AudioWaveform, Maximize2, Mic, Minimize2, Piano, SlidersHorizontal, SlidersVertical, Spline, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Project, Track } from '@/model/types';
 import { setSettings, useSettings } from '@/store/settings';
@@ -11,6 +11,7 @@ import { AutomationPanel, WriteButton } from './panels/AutomationPanel';
 import { EffectsPanel } from './panels/EffectsPanel';
 import { InstrumentPanel } from './panels/InstrumentPanel';
 import { MixerPanel } from './panels/MixerPanel';
+import { InstrumentNav } from '../play/InstrumentNav';
 import { TrackIcon } from './timeline/TrackHeader';
 
 export const PANELS: { id: Panel; label: string; key: string; icon: React.ReactNode }[] = [
@@ -39,9 +40,17 @@ export function PanelBody({
       return <EditorPanel project={project} track={track} compact={compact} />;
     case 'instrument':
       return track ? (
-        <InstrumentPanel key={track.id} project={project} track={track} compact={compact} />
+        <>
+          <div className={clsx('flex shrink-0 justify-center border-b border-line bg-panel py-1', !compact && 'lg:hidden')}>
+            <InstrumentNav project={project} />
+          </div>
+          <InstrumentPanel key={track.id} project={project} track={track} compact={compact} />
+        </>
       ) : (
-        <p className="flex flex-1 items-center justify-center bg-base p-4 text-sm text-dim">เลือกแทร็กเพื่อเล่นและปรับเสียงของแทร็กนั้น</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto bg-base p-4">
+          <p className="text-center text-sm text-dim">เลือกเครื่องดนตรีที่จะเล่น หรือเลือกแทร็กที่มีอยู่แล้ว</p>
+          <InstrumentNav project={project} large />
+        </div>
       );
     case 'effects':
       return <EffectsPanel project={project} />;
@@ -61,6 +70,7 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
   const saved = useSettings((s) => s.panelHeight);
   const [live, setLive] = useState<number | null>(null);
   const height = limit(live ?? (saved || auto()));
+  const full = limit(9999);
   const from = useRef({ y: 0, h: 0 });
   const end = (): void => {
     if (live !== null) {
@@ -120,7 +130,7 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
               data-tip={panel === p.id ? 'ปิดแผงนี้' : `เปิด ${panelLabel(p.id, track)}`}
               onClick={() => openPanel(panel === p.id ? null : p.id)}
               className={clsx(
-                'flex h-7 items-center gap-1.5 rounded-sm px-3 text-xs transition-colors',
+                'flex h-7 items-center gap-1.5 rounded-sm px-3 text-xs whitespace-nowrap transition-colors max-lg:px-2',
                 panel === p.id ? 'bg-control font-semibold text-ink' : 'font-medium text-dim hover:bg-control/60 hover:text-ink',
               )}
             >
@@ -130,7 +140,7 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
           ))}
         </div>
         {track && panel !== 'mixer' && !(panel === 'effects' && project.tracks.every((t) => t.id !== track.id)) && (
-          <span className="ml-2 flex min-w-0 items-center gap-1.5 text-xs text-dim">
+          <span className="ml-2 flex min-w-0 items-center gap-1.5 text-xs text-dim max-lg:hidden">
             <span className="flex size-5 shrink-0 items-center justify-center rounded-xs text-well" style={{ background: track.color }}>
               <TrackIcon track={track} size={12} />
             </span>
@@ -138,6 +148,21 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
           </span>
         )}
         <span className="flex-1" />
+        {panel === 'instrument' && track && (
+          <span className="max-lg:hidden">
+            <InstrumentNav project={project} />
+          </span>
+        )}
+        {panel === 'instrument' && (
+          <IconButton
+            label={height >= full - 8 ? 'ย่อพื้นที่เล่น' : 'ขยายพื้นที่เล่น'}
+            size={28}
+            active={height >= full - 8}
+            onClick={() => setSettings({ panelHeight: height >= full - 8 ? 0 : full })}
+          >
+            {height >= full - 8 ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </IconButton>
+        )}
         {panel && panel !== 'automation' && panel !== 'editor' && <WriteButton />}
         {panel && (
           <IconButton label="ปิดแผง" size={26} onClick={() => setUi({ panel: null })}>

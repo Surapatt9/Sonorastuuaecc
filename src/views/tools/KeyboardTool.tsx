@@ -19,14 +19,18 @@ import { retrySound, useSoundState } from '@/studio/useSound';
 import { useSettings } from '@/store/settings';
 import { Button } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
+import { useState } from 'react';
 import { Select } from '@/ui/Fields';
 import { Knob } from '@/ui/Knob';
-import { PianoKeys, PlayControls } from '../shared/Keyboard';
+import { ChordBar } from '../play/ChordBar';
+import { KeyLearning, MidiOut, More, NoteLength, VolumeControl } from '../play/PlayBar';
+import { NeckBar, Surface, useNeckMode } from '../play/Stage';
+import { PlayControls } from '../shared/Keyboard';
 import { MidiStatus } from '../studio/panels/InstrumentPanel';
 import { ParamKnob, type Auto } from '../shared/ParamControls';
 import { PresetShelf, StarButton } from '../shared/PresetShelf';
 import { ChordRow, KeyChoice, Playing, SustainButton, TouchControl, TransposeControl, useKey, useTouch, Wheels } from './play';
-import { Fretboard, Strummer, useLowOctave } from './Fretboard';
+import { useLowOctave } from './Fretboard';
 import { SourceBar } from './SourceBar';
 
 const def = (p: InstrumentPreset, key: string): NumberParam | undefined =>
@@ -186,7 +190,7 @@ const FACES: Record<Pitched, Face> = {
     list: 'เสียงกีตาร์',
     sounds: () => presetsIn('guitar').map((p) => p.id),
     shelf: 'Guitar Preset ของฉัน',
-    knobs: ['tone', 'body', 'drive', 'vibrato', 'tremolo', 'lfoRate', 'dynamics'],
+    knobs: ['tone', 'body', 'vibrato', 'tremolo', 'lfoRate', 'glide', 'dynamics'],
   },
 };
 
@@ -197,11 +201,14 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
   const face = FACES[kind];
   const fretted = kind === 'bass' || kind === 'guitar' ? kind : null;
   useLowOctave(fretted);
+  const mode = useNeckMode(fretted);
+  const [learning, learn] = useState(false);
   const key = useKey();
   const touch = useTouch();
   const favorites = useSettings((s) => s.favorites);
   const { preset, params, track, to } = src;
   const wide = w >= 760;
+  const narrow = w < 640;
   const auto: Auto | undefined = track ? { track, prefix: 'inst' } : undefined;
   const offered = face.sounds();
   const groups = kind === 'keys' ? [''] : [...new Set(offered.map((id) => getPreset(id).group))];
@@ -237,11 +244,29 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
       empty="ปรับเสียงจนถูกใจแล้วกดบันทึก เรียกใช้ได้ในทุกเพลง"
     />
   );
-  const chords = (
+  const chords = !fretted && (
     <div className="flex items-center gap-2">
       <KeyChoice />
-      {kind === 'guitar' ? <Strummer to={to} songKey={key} /> : kind !== 'bass' && <ChordRow to={to} low={Math.max(48, preset.low)} />}
+      <ChordRow to={to} low={Math.max(48, preset.low)} />
     </div>
+  );
+  // the instrument itself comes first: half of the window, and more where there is little of it
+  const share = fretted ? (narrow ? 0.36 : h < 560 || mode !== 'single' ? 0.44 : 0.5) : h > 620 ? 0.36 : 0.31;
+  const tall = Math.round(Math.min(fretted ? 420 : 300, Math.max(fretted ? 150 : 112, h * share)));
+  const controls = (
+    <More narrow={narrow}>
+      <TransposeControl />
+      <SustainButton />
+      <NoteLength bare={!narrow && !fretted} />
+      <TouchControl />
+      <VolumeControl src={src} />
+      {narrow && (
+        <>
+          <MidiStatus />
+          <MidiOut />
+        </>
+      )}
+    </More>
   );
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
@@ -274,6 +299,12 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
         )}
         <SoundStatus id={preset.id} />
         <ResetSound src={src} />
+        {!narrow && (
+          <>
+            <MidiOut />
+            <MidiStatus />
+          </>
+        )}
       </SourceBar>
       <div className="flex min-h-0 flex-1">
         {wide && (
@@ -303,15 +334,18 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
             {knob('attack')}
             {kind !== 'glass' && (
               <>
+                {fretted && knob('sustain')}
                 {knob('release', 'Release')}
+                {kind === 'guitar' && knob('drive', 'Gain')}
                 <MixKnob src={src} type="reverb" />
                 <MixKnob src={src} type="chorus" />
+                {fretted && <MixKnob src={src} type="delay" />}
               </>
             )}
             {face.knobs.map((k) => knob(k))}
           </div>
           {wide && chords}
-          {h > 620 && wide && <Playing to={to} big className="min-h-24 flex-1" />}
+          {h > 620 && wide && !fretted && <Playing to={to} big className="min-h-24 flex-1" />}
           {!wide && (
             <div className="flex flex-col gap-3">
               {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
@@ -320,21 +354,24 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
           )}
         </div>
       </div>
+      {fretted && (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
+          <NeckBar kind={fretted} />
+          <KeyChoice size="sm" />
+          {narrow && controls}
+          <Playing to={to} className="min-w-24 flex-1 justify-end" />
+          {mode !== 'single' && <ChordBar to={to} songKey={key} mode={mode} narrow={narrow} className="basis-full" />}
+        </div>
+      )}
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
         <PlayControls drum={false} plain />
-        <TransposeControl />
-        <SustainButton />
-        <TouchControl />
-        <MidiStatus />
-        {!(h > 620 && wide) && <Playing to={to} className="min-w-40 flex-1 justify-end" />}
+        <KeyLearning box={box} to={to} learning={learning} onChange={learn} />
+        {!(fretted && narrow) && controls}
+        {!fretted && !(h > 620 && wide) && <Playing to={to} className="min-w-40 flex-1 justify-end" />}
       </div>
-      <div className="flex shrink-0" style={{ height: Math.round(Math.min(260, Math.max(112, h * 0.31))) }}>
-        <Wheels to={to} />
-        {fretted ? (
-          <Fretboard key={fretted} kind={fretted} preset={preset} songKey={key} to={to} velocity={touch} className="h-full flex-1" />
-        ) : (
-          <PianoKeys preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
-        )}
+      <div className="flex shrink-0" style={{ height: tall }}>
+        {!(fretted && narrow) && <Wheels to={to} />}
+        <Surface kind={fretted} preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
       </div>
     </div>
   );

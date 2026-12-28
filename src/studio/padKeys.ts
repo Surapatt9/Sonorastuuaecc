@@ -49,16 +49,19 @@ export function noteOf(kit: DrumKit, id: string): number | null {
   return piecesOf(kit)[id as Piece] ?? null;
 }
 
-/** keys in the order of the pads, unless somebody chose their own */
+/** keys in the order of the pads, unless somebody chose their own; R is left out because it records */
 export const PAD_KEYS = [
   ...['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyU', 'KeyO', 'KeyP'],
-  ...['Semicolon', 'Quote', 'KeyQ', 'KeyR', 'KeyI', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'BracketLeft', 'BracketRight'],
+  ...['Semicolon', 'Quote', 'Backslash', 'KeyQ', 'KeyI', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'BracketLeft', 'BracketRight'],
   ...['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'],
 ];
-/** keys that can be chosen: everything that writes a character, without the ones that change octave and velocity */
+/** keys that can be chosen: everything that writes a character, without the ones that change octave and velocity, or record */
 export const canAssign = (code: string): boolean =>
   /^(Key[A-Z]|Digit\d|Numpad\d|Semicolon|Quote|Comma|Period|Slash|BracketLeft|BracketRight|Backslash|Minus|Equal|Backquote)$/.test(code) &&
-  !['KeyZ', 'KeyX', 'KeyC', 'KeyV'].includes(code);
+  !RESERVED[code];
+/** what a key that cannot be chosen does already */
+const RESERVED: Record<string, string> = { KeyZ: 'ลด Octave', KeyX: 'เพิ่ม Octave', KeyC: 'ลด Velocity', KeyV: 'เพิ่ม Velocity', KeyR: 'บันทึก' };
+export const whyNot = (code: string): string => (RESERVED[code] ? `ปุ่ม ${keyLetter(code)} ใช้${RESERVED[code]}อยู่ เลือกปุ่มอื่น` : '');
 const SYMBOL: Record<string, string> = {
   Semicolon: ';',
   Quote: '’',

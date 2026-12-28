@@ -274,6 +274,7 @@ SPECS = {
  'clavinet': dict(kind='pluck', kbps=96, preset=(0, 7), layers=[dict(vel=115)]),
  'nylon-guitar': dict(kind='pluck', kbps=96, preset=(0, 24), layers=[dict()]),
  'steel-guitar': dict(kind='pluck', kbps=96, preset=(0, 25), layers=[dict()]),
+ 'jazz-guitar': dict(kind='pluck', kbps=96, preset=(0, 26), layers=[dict()]),
  'clean-guitar': dict(kind='pluck', kbps=96, preset=(0, 27), layers=[dict(vel=125)]),
  'muted-guitar': dict(kind='pluck', kbps=96, preset=(0, 28), layers=[dict(vel=125)]),
  'overdrive-guitar': dict(kind='pluck', body=(2.6, 4.2), kbps=96, preset=(0, 29), layers=[dict()]),

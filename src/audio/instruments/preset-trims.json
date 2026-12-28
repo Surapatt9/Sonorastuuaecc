@@ -128,5 +128,9 @@
  "mallet-keys": -5.2,
  "magic-glass": -15.6,
  "fairy-keys": -7.8,
- "soft-music-box": -0.3
+ "soft-music-box": -0.3,
+ "jazz-guitar": 2.6,
+ "ambient-guitar": -2.1,
+ "electric-bass": -3.9,
+ "muted-bass": 8.5
 }

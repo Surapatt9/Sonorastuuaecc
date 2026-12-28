@@ -89,6 +89,8 @@ function connect(e: AudioEngine): void {
     e.transport.metronomeOn = s.metronome;
     e.transport.autoStop = s.autoStop;
     e.performer.transpose = s.transpose;
+    e.performer.length = s.noteLength;
+    e.thru = s.midiThru ? { deviceId: s.midiThru, channel: s.midiThruChannel } : null;
     e.metronome.sound = s.clickSound;
     e.metronome.accentSound = s.clickAccent;
     e.metronome.pattern = { subdivision: s.clickDivision, swing: s.clickSwing, accents: s.clickAccents };

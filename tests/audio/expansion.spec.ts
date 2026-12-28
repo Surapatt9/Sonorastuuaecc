@@ -484,3 +484,61 @@ test('every control of the glass keys changes the sound the way its name says, a
   expect(Math.abs(r.up.own - r.plain.own)).toBeLessThan(4);
   for (const [id, clear] of Object.entries(r.pitches)) expect(clear, id).toBeGreaterThan(15);
 });
+
+test('strings: sustain damps them, glide slides from the note before, chords stay in tune, and a slide of the finger bends', async ({
+  page,
+}) => {
+  const r = await page.evaluate(async () => {
+    const play = async (id: string, params: object, list: [pitch: number, at: number, len: number][], bend?: [st: number, at: number]) => {
+      const ctx = new OfflineAudioContext(1, 48000 * 3, 48000);
+      await H.loadWorklet(ctx, 'effects');
+      const s = H.instrumentFromPreset(id);
+      const inst = H.createInstrument(ctx, { ...s, params: { ...s.params, vibrato: 0, ...params } } as never);
+      await inst.ready;
+      inst.output.connect(ctx.destination);
+      for (const [pitch, start, len] of list) inst.play(pitch, 100, start, len);
+      if (bend) inst.bend?.(bend[0], bend[1]);
+      return (await ctx.startRendering()).getChannelData(0);
+    };
+    const hz = (p: number) => 440 * 2 ** ((p - 69) / 12);
+    const db = (d: Float32Array, a: number, b: number) => 20 * Math.log10(rms(d, a * 48000, b * 48000) + 1e-9);
+    const out: Record<string, { natural: number; damped: number; start: number }> = {};
+    for (const id of ['finger-bass', 'steel-guitar', 'jazz-guitar']) {
+      const a = await play(id, { sustain: 100 }, [[48, 0, 2.5]]);
+      const b = await play(id, { sustain: 15 }, [[48, 0, 2.5]]);
+      out[id] = { start: db(b, 0, 0.06) - db(a, 0, 0.06), natural: db(a, 1.2, 1.5), damped: db(b, 1.2, 1.5) };
+    }
+    const two: [number, number, number][] = [
+      [48, 0, 0.6],
+      [55, 0.59, 2],
+    ];
+    const plain = await play('fretless-bass', { glide: 0 }, two);
+    const slid = await play('fretless-bass', { glide: 400 }, two);
+    const near = (d: Float32Array, p: number, t: number) => at(d, hz(p), t * 48000, 7200);
+    const chord = await play('steel-guitar', { glide: 400 }, [
+      [48, 0, 2],
+      [55, 0.01, 2],
+      [64, 0.02, 2],
+    ]);
+    const bent = await play('finger-bass', {}, [[48, 0, 2.5]], [4, 1]);
+    return {
+      out,
+      // a third of the way into the slide it has not arrived yet, afterwards it has
+      plainEarly: near(plain, 55, 0.62),
+      slidEarly: near(slid, 55, 0.62),
+      slidLate: near(slid, 55, 1.2) - near(slid, 48, 1.2),
+      chord: Math.min(near(chord, 55, 0.1), near(chord, 64, 0.1)) - near(chord, 48, 0.1),
+      before: near(bent, 48, 0.5) - near(bent, 52, 0.5),
+      after: near(bent, 52, 1.5) - near(bent, 48, 1.5),
+    };
+  });
+  for (const [id, x] of Object.entries(r.out)) {
+    expect(Math.abs(x.start), `${id}: the pluck stays`).toBeLessThan(2.5);
+    expect(x.natural - x.damped, `${id}: damped`).toBeGreaterThan(8);
+  }
+  expect(r.plainEarly - r.slidEarly, 'still on the way').toBeGreaterThan(6);
+  expect(r.slidLate, 'arrived').toBeGreaterThan(15);
+  expect(r.chord, 'every note of a chord is there from the start').toBeGreaterThan(-20);
+  expect(r.before).toBeGreaterThan(15);
+  expect(r.after).toBeGreaterThan(15);
+});

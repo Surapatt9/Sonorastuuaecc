@@ -50,11 +50,13 @@ const common: ParamDef[] = [
 const samplerDefs: ParamDef[] = [
   ...common,
   num('attack', 'Attack', 0, 2000, 0, { unit: 'ms', step: 1 }),
+  num('sustain', 'Sustain', 0, 100, 100, { unit: '%', step: 1, hint: 'ลดลงเสียงจะสั้นลงเหมือนเอามือแตะสาย' }),
   num('release', 'ความยาวหาง', 20, 4000, 250, { unit: 'ms', curve: 'log', hint: 'เสียงค้างนานเท่าไรหลังปล่อยโน้ต' }),
   num('dynamics', 'น้ำหนักมือ', 0, 150, 100, { unit: '%', step: 1, hint: 'เสียงดังเบาตามแรงกดมากแค่ไหน' }),
   num('vibrato', 'Vibrato', 0, 100, 0, { unit: '%', step: 1 }),
   num('tremolo', 'Tremolo', 0, 100, 0, { unit: '%', step: 1 }),
   num('lfoRate', 'ความเร็วสั่น', 0.1, 14, 5, { unit: 'Hz', curve: 'log' }),
+  num('glide', 'Glide', 0, 600, 0, { unit: 'ms', step: 1, hint: 'โน้ตที่เล่นต่อเนื่องกันจะไหลเข้าหากัน (Portamento)' }),
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
 ];
 const WAVES: [string, string][] = [
@@ -308,7 +310,7 @@ sampler(
   'เบสแตกผ่านแอมป์ สำหรับร็อก',
   true,
 );
-sampler('upright-bass', 'Upright Bass', 'bass', 'Electric Bass', 'upright-bass', { release: 120 }, 28, 67, 28, 32, 'ดับเบิลเบสดีด สำหรับแจ๊ส');
+sampler('upright-bass', 'Acoustic Bass', 'bass', 'Electric Bass', 'upright-bass', { release: 120 }, 28, 67, 28, 32, 'ดับเบิลเบสดีด สำหรับแจ๊ส');
 synth(
   'sub-bass',
   'Sub Bass',
@@ -464,7 +466,7 @@ synth(
 
 sampler(
   'nylon-guitar',
-  'Nylon Guitar',
+  'Acoustic Nylon',
   'guitar',
   'Acoustic Guitar',
   'nylon-guitar',
@@ -477,7 +479,7 @@ sampler(
 );
 sampler(
   'steel-guitar',
-  'Steel Guitar',
+  'Acoustic Steel String',
   'guitar',
   'Acoustic Guitar',
   'steel-guitar',
@@ -1124,6 +1126,64 @@ sampler(
   35,
   'เบสไร้เฟรต เสียงร้องหวาน เลื่อนโน้ตนุ่ม',
 );
+sampler(
+  'electric-bass',
+  'Electric Bass',
+  'bass',
+  'Electric Bass',
+  'finger-bass',
+  { release: 100, drive: 12, body: 1.5, tone: 46 },
+  28,
+  67,
+  28,
+  33,
+  'เบสไฟฟ้าผ่านแอมป์หลอดและตู้ลำโพง อุ่นและเข้ากับทุกแนว',
+  true,
+);
+sampler(
+  'muted-bass',
+  'Muted Bass',
+  'bass',
+  'Electric Bass',
+  'finger-bass',
+  { release: 60, sustain: 6, tone: 34, body: 2 },
+  28,
+  67,
+  28,
+  33,
+  'เบสอุดสายด้วยสันมือ สั้น ทุ้ม แน่น',
+);
+sampler(
+  'jazz-guitar',
+  'Jazz Guitar',
+  'guitar',
+  'Electric Guitar',
+  'jazz-guitar',
+  { release: 190 },
+  40,
+  88,
+  40,
+  26,
+  'กีตาร์ฮอลโลว์บอดี้ เสียงกลมอุ่น สำหรับแจ๊ส',
+);
+sampler(
+  'ambient-guitar',
+  'Ambient Guitar',
+  'guitar',
+  'Electric Guitar',
+  'clean-guitar',
+  { release: 900, attack: 45, tone: 54 },
+  40,
+  88,
+  40,
+  27,
+  'กีตาร์คลีนลอยในห้องกว้าง มีเสียงสะท้อนยาว',
+);
+withFx('ambient-guitar', [
+  ['chorus', { rate: 0.4, depth: 40, delay: 14, width: 100, mix: 34 }],
+  ['delay', { mix: 30 }],
+  ['reverb', { space: 'cathedral', decay: 6, predelay: 30, mix: 42 }],
+]);
 
 /** the sounds of the virtual keyboard, in the order they are offered */
 export const KEYBOARD_SOUNDS = [

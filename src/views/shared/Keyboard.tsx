@@ -8,7 +8,8 @@ import { KITS } from '@/audio/instruments/kits';
 import { isBlackKey, noteName, pitchClassName, scalePitchClasses, usesFlats } from '@/model/theory';
 import type { MusicalKey } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
-import { keyLetter, PIANO_KEYS, shiftOctave, shiftVelocity } from '@/studio/keys';
+import { keyLetter, shiftOctave, shiftVelocity } from '@/studio/keys';
+import { noteKeyMap } from '@/studio/noteKeys';
 import { padKeyMap } from '@/studio/padKeys';
 import { useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
@@ -33,6 +34,14 @@ const play = (pitch: number, velocity: number, source: string, time: number, to?
 };
 const stop = (pitch: number, source: string, time: number): void => engineNow()?.performer.noteOff(pitch, source, time);
 
+/** how hard a pen or finger presses, where the screen can tell; null where it cannot, or when every hit is to be equal */
+export function pressed(e: React.PointerEvent): number | null {
+  if (useSettings.getState().evenTouch || e.pointerType === 'mouse') return null;
+  // screens without a sensor report a constant
+  if (!(e.pressure > 0) || e.pressure === 0.5 || e.pressure === 1) return null;
+  return Math.round(24 + 103 * Math.min(1, Math.pow(e.pressure, 0.7)));
+}
+
 /** fingers, mouse and pen: each pointer holds one key and may slide on to others */
 export function usePointers(find: (x: number, y: number) => { pitch: number; velocity: number } | null, to?: Target) {
   const held = useRef(new Map<number, number>());
@@ -45,7 +54,7 @@ export function usePointers(find: (x: number, y: number) => { pitch: number; vel
     if (old !== undefined) stop(old, src, time(e));
     if (k) {
       held.current.set(e.pointerId, k.pitch);
-      play(k.pitch, k.velocity, src, time(e), to);
+      play(k.pitch, pressed(e) ?? k.velocity, src, time(e), to);
     } else held.current.delete(e.pointerId);
   };
   const leave = (e: React.PointerEvent): void => {
@@ -160,6 +169,7 @@ export function PianoKeys({
   const inner = useRef<HTMLDivElement>(null);
   const octave = useUi((s) => s.octave);
   const typing = useUi((s) => s.typing);
+  const chosen = useSettings((s) => s.noteKeys);
   const flats = usesFlats(songKey);
   const pcs = useMemo(() => scalePitchClasses(songKey), [songKey]);
   const keys = useMemo(() => {
@@ -170,7 +180,8 @@ export function PianoKeys({
   const white = keys.filter((p) => !isBlackKey(p));
   const kw = Math.max(w < 640 ? 34 : 26, Math.min(44, w / white.length));
   const base = (octave + 1) * 12;
-  const letter = (p: number): string => (typing && p >= base && p < base + PIANO_KEYS.length ? keyLetter(PIANO_KEYS[p - base]) : '');
+  const letters = noteKeyMap(chosen);
+  const letter = (p: number): string => (typing && letters.has(p - base) ? keyLetter(letters.get(p - base)!) : '');
   useLayoutEffect(() => {
     const b = box.current;
     if (b && w) b.scrollLeft = white.filter((p) => p < base).length * kw - Math.max(0, (w - kw * 11) / 2);

@@ -18,7 +18,11 @@ export class Envelope {
     p.setValueAtTime(base, t0);
     if (a > 0.0005) p.linearRampToValueAtTime(peak, t0 + a);
     else p.setValueAtTime(peak, t0);
-    if (sus !== peak) p.setTargetAtTime(sus, t0 + a, this.decayTau);
+    if (sus === peak) return;
+    // a very short attack may be over before the browser gets to it, and Chromium then begins the decay at the base value:
+    // a note that decays to nothing would never be heard
+    p.setValueAtTime(peak, t0 + a);
+    p.setTargetAtTime(sus, t0 + a, this.decayTau);
   }
 
   valueAt(t: number): number {

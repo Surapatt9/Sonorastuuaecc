@@ -362,6 +362,7 @@ test('Virtual Bass and Guitar: the neck sounds the note that is written on it, c
   await tool(page, 'guitar');
   await page.waitForTimeout(1200);
   await ready(page);
+  await page.getByRole('radio', { name: 'Strum' }).click();
   await silent(page, 'quiet before the chord');
   await page.getByRole('button', { name: 'ตีคอร์ด C', exact: true }).hover();
   await page.mouse.down();

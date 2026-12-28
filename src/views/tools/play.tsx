@@ -222,7 +222,7 @@ export function useKey(): MusicalKey {
   const free = useSettings((s) => s.freeKey);
   return song ?? free;
 }
-export function KeyChoice() {
+export function KeyChoice({ size }: { size?: 'sm' }) {
   const project = useProject((s) => s.project);
   const free = useSettings((s) => s.freeKey);
   if (project) return <KeyButton project={project} />;
@@ -230,7 +230,7 @@ export function KeyChoice() {
     <Pop
       className="w-[19rem]"
       trigger={
-        <Button size="sm" className="h-9!" aria-label={`คีย์ ${keyShort(free)}`} data-tip="คีย์ของปุ่มคอร์ด">
+        <Button size="sm" className={size ? undefined : 'h-9!'} aria-label={`คีย์ ${keyShort(free)}`} data-tip="คีย์ของปุ่มคอร์ด">
           {keyShort(free)}
         </Button>
       }

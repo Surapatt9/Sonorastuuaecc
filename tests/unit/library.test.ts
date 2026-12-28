@@ -36,7 +36,7 @@ describe('sounds', () => {
       'piano',
       'finger bass',
       'analog bass',
-      'steel guitar',
+      'acoustic steel string',
       'electric',
       'pad',
       'lead',

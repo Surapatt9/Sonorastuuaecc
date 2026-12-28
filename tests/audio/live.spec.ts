@@ -208,3 +208,37 @@ test('a database written by the first version opens with everything in it and ta
   expect(r.presets[0]).toMatchObject({ name: 'ของฉัน', favorite: true, data: { params: { cutoff: 1234 } } });
   expect(r.left).toBe(0);
 });
+
+test('a short attack that is played live is never lost, even when the note decays to nothing', async ({ page }) => {
+  const [lost, all] = await page.evaluate(async () => {
+    const ctx = new AudioContext();
+    await ctx.resume();
+    let lost = 0;
+    let all = 0;
+    for (let round = 0; round < 60; round++) {
+      const list: [ConstantSourceNode, GainNode][] = [];
+      for (let i = 0; i < 25; i++) {
+        const s = new ConstantSourceNode(ctx);
+        const g = new GainNode(ctx, { gain: 0 });
+        s.connect(g).connect(ctx.destination);
+        new H.Envelope(g.gain, ctx.currentTime, 0.0015, 0.7, 0, 1e-3);
+        s.start();
+        list.push([s, g]);
+        // notes fall anywhere between two blocks of sound
+        const until = performance.now() + Math.random() * 1.5;
+        while (performance.now() < until);
+      }
+      await new Promise((r) => setTimeout(r, 25));
+      for (const [s, g] of list) {
+        all++;
+        if (g.gain.value < 0.6e-3) lost++;
+        s.stop();
+        g.disconnect();
+      }
+    }
+    await ctx.close();
+    return [lost, all];
+  });
+  expect(all).toBe(1500);
+  expect(lost).toBe(0);
+});

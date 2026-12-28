@@ -1,4 +1,5 @@
 // Exposes the audio engine to headless-browser checks. Bundled by the test scripts, never shipped with the app.
+import { Envelope } from '@/audio/instruments/envelope';
 import { createInstrument } from '@/audio/instruments/create';
 import { DRUM_SETS, KEYBOARD_SOUNDS, PRESETS, instrumentFromPreset, getPreset, presetTrim, resolveFx } from '@/audio/instruments/presets';
 import { KITS } from '@/audio/instruments/kits';
@@ -29,6 +30,7 @@ const api = {
   createSetlist,
   createSong,
   createInstrument,
+  Envelope,
   PRESETS,
   instrumentFromPreset,
   getPreset,

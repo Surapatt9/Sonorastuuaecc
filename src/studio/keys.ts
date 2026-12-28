@@ -11,6 +11,7 @@ import { addMarker, toggleSongLoop } from './actions/project';
 import { setTrack } from './actions/tracks';
 import { engineNow, getEngine } from './engine';
 import { liveKit } from './liveKit';
+import { typedNote } from './noteKeys';
 import { typedPad } from './padKeys';
 import { toggleClick } from './metronome';
 import { go, isToolPage, pageNow } from './route';
@@ -45,38 +46,40 @@ export function useKeyArea(name: string, handler: Handler): { 'data-area': strin
   };
 }
 
-/* ---- the computer keyboard as a piano; key positions, not letters, so the Thai layout works too ---- */
+/* ---- the computer keyboard as an instrument ---- */
 
-export const PIANO_KEYS = [
-  'KeyA',
-  'KeyW',
-  'KeyS',
-  'KeyE',
-  'KeyD',
-  'KeyF',
-  'KeyT',
-  'KeyG',
-  'KeyY',
-  'KeyH',
-  'KeyU',
-  'KeyJ',
-  'KeyK',
-  'KeyO',
-  'KeyL',
-  'KeyP',
-  'Semicolon',
-  'Quote',
-];
 export { keyLetter } from './padKeys';
 
 const held = new Map<string, number>();
 export function typedPitch(code: string): number | null {
   const kit = liveKit();
   if (kit) return typedPad(kit, code);
-  const i = PIANO_KEYS.indexOf(code);
-  return i < 0 ? null : (useUi.getState().octave + 1) * 12 + i;
+  const i = typedNote(code);
+  const pitch = i === null ? -1 : (useUi.getState().octave + 1) * 12 + i;
+  return pitch < 0 || pitch > 127 ? null : pitch;
+}
+/** keys an instrument on screen has for itself, e.g. the chords of the guitar; asked before the notes */
+type OwnKeys = (code: string, down: boolean, at: number) => boolean;
+const ownKeys = new Set<OwnKeys>();
+const ownHeld = new Map<string, OwnKeys>();
+export function addOwnKeys(f: OwnKeys): () => void {
+  ownKeys.add(f);
+  return () => {
+    ownKeys.delete(f);
+    for (const [c, x] of [...ownHeld])
+      if (x === f) {
+        ownHeld.delete(c);
+        f(c, false, performance.now());
+      }
+  };
 }
 const press = (code: string, at: number): boolean => {
+  if (ownHeld.has(code)) return true;
+  for (const f of ownKeys)
+    if (f(code, true, at)) {
+      ownHeld.set(code, f);
+      return true;
+    }
   const pitch = typedPitch(code);
   if (pitch === null) return false;
   if (held.has(code)) return true;
@@ -88,6 +91,12 @@ const press = (code: string, at: number): boolean => {
   return true;
 };
 const lift = (code: string, at: number): void => {
+  const own = ownHeld.get(code);
+  if (own) {
+    ownHeld.delete(code);
+    own(code, false, at);
+    return;
+  }
   const p = held.get(code);
   if (p === undefined) return;
   held.delete(code);
@@ -174,6 +183,8 @@ export const SHORTCUTS: { title: string; keys: [string, string][] }[] = [
       ['A W S E D F …', 'เล่นโน้ตหรือแผ่นกลอง'],
       ['Z X', 'ลดเพิ่มคู่แปด'],
       ['C V', 'ลดเพิ่มน้ำหนักเสียง'],
+      ['1 – 7', 'คอร์ดของกีตาร์ (โหมด Chord และ Strum)'],
+      ['↓ ↑', 'ตีคอร์ดลงและขึ้น (โหมด Strum)'],
       ['Shift + ตัวอักษร', 'ใช้คีย์ลัดเดิมระหว่างเปิดโหมดนี้'],
     ],
   },
@@ -445,7 +456,7 @@ export function startKeys(win: Window = window): void {
     if (win === window && (route === 'projects' || route === 'export')) return;
     if (u.dialog || t.closest?.('[role="dialog"], [role="menu"]')) return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-    if (u.typing && plain) {
+    if (u.typing && plain && !(e.code.startsWith('Arrow') && t.closest?.('input, [role="slider"], [role="radio"]'))) {
       if (e.code === 'KeyZ' || e.code === 'KeyX') {
         shiftOctave(e.code === 'KeyZ' ? -1 : 1);
         e.preventDefault();
@@ -476,7 +487,7 @@ export function startKeys(win: Window = window): void {
   });
   win.addEventListener('keyup', (e) => lift(e.code, mainTime(e.timeStamp, win)));
   win.addEventListener('blur', () => {
-    for (const c of [...held.keys()]) lift(c, performance.now());
+    for (const c of [...held.keys(), ...ownHeld.keys()]) lift(c, performance.now());
   });
 }
 export const openExport = (): void => {

@@ -101,6 +101,16 @@ export class MidiDevices {
     out.send([0x80 | c, pitch, 0], end);
     this.ringing.set(`${deviceId}|${c}|${pitch}`, { id: deviceId, channel: c, pitch, until: end });
   }
+  /** a key that is played right now; velocity 0 lets go of it */
+  live(deviceId: string, channel: number, pitch: number, velocity: number): void {
+    const out = this.access?.outputs.get(deviceId);
+    if (!out) return;
+    const c = Math.max(0, Math.min(15, channel - 1));
+    out.send(velocity > 0 ? [0x90 | c, pitch, velocity] : [0x80 | c, pitch, 0]);
+    const key = `${deviceId}|${c}|${pitch}`;
+    if (velocity > 0) this.ringing.set(key, { id: deviceId, channel: c, pitch, until: Infinity });
+    else this.ringing.delete(key);
+  }
   silence(): void {
     const now = performance.now();
     for (const n of this.ringing.values())

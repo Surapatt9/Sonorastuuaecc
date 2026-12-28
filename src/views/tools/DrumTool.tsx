@@ -7,8 +7,7 @@ import { DRUM_SETS, getPreset } from '@/audio/instruments/presets';
 import { GROOVES, grooveClip } from '@/library/grooves';
 import type { MidiClip, Project, Track } from '@/model/types';
 import { duplicateClips } from '@/studio/actions/clips';
-import { engineNow, getEngine } from '@/studio/engine';
-import { assignKey, assignMidi, canAssign, keyLetter, padId, resetPadKeys } from '@/studio/padKeys';
+import { resetPadKeys } from '@/studio/padKeys';
 import { applyPattern, exportPattern, patternOf } from '@/studio/patterns';
 import { loadPresets, useUserPresets } from '@/studio/presets';
 import { useSource, type Source } from '@/studio/sources';
@@ -21,9 +20,11 @@ import { setUi, useUi } from '@/store/ui';
 import { Button, IconButton, Segmented } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
-import { useLatest } from '@/ui/frame';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import { Pop } from '@/ui/Overlay';
+import { useDrumLearning } from '../play/learn';
+import { MidiOut, More, VolumeControl } from '../play/PlayBar';
+import { DrumFace, useFace } from '../play/Stage';
 import { DrumPads, PlayControls } from '../shared/Keyboard';
 import { PresetShelf, SavePreset } from '../shared/PresetShelf';
 import { StepBar } from '../studio/editor/EditorPanel';
@@ -60,49 +61,6 @@ function KitButton({ id, active, onPick }: { id: string; active: boolean; onPick
       <span className="sr-only">{p.name}</span>
     </button>
   );
-}
-
-/** choose a drum, then press the key or hit the pad that should play it */
-function useLearning(box: React.RefObject<HTMLElement | null>, kitId: string, note: number, on: boolean): string {
-  const [said, say] = useState('');
-  const kit = KITS[kitId];
-  const live = useLatest({ note, kit });
-  useEffect(() => {
-    if (!on) return;
-    say('');
-    const name = (): string => live.current.kit.pads.find((p) => p.note === live.current.note)?.name ?? '';
-    const key = (e: KeyboardEvent): void => {
-      if (e.key === 'Tab' || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!canAssign(e.code)) {
-        if (/^Key[ZXCV]$/.test(e.code)) say(`ปุ่ม ${keyLetter(e.code)} ใช้ปรับ Octave และ Velocity อยู่ เลือกปุ่มอื่น`);
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      assignKey(padId(live.current.kit, live.current.note), e.code);
-      say(`${name()} เล่นด้วยปุ่ม ${keyLetter(e.code)}`);
-    };
-    const win = box.current?.ownerDocument.defaultView ?? window;
-    win.addEventListener('keydown', key, true);
-    let gone = false;
-    const midi = (pitch: number): boolean => {
-      assignMidi(padId(live.current.kit, live.current.note), pitch);
-      say(`${name()} เล่นด้วยแพด MIDI หมายเลข ${pitch}`);
-      return true;
-    };
-    void getEngine()
-      .then((e) => {
-        if (!gone) e.midi.onNote = midi;
-      })
-      .catch(() => {});
-    return () => {
-      gone = true;
-      win.removeEventListener('keydown', key, true);
-      const m = engineNow()?.midi;
-      if (m?.onNote === midi) m.onNote = null;
-    };
-  }, [on, box, live]);
-  return on ? said || 'กดกลองที่ต้องการ แล้วกดปุ่มคีย์บอร์ดหรือตีแพด MIDI ที่จะใช้เล่น' : '';
 }
 
 /* ---- the beat ---- */
@@ -272,7 +230,8 @@ export function DrumTool({ page }: { page?: boolean }) {
   const even = useSettings((s) => s.evenTouch);
   const own = useSettings((s) => Object.keys(s.padKeys).length + Object.keys(s.padNotes).length > 0);
   const note = kit.pads.some((p) => p.note === picked) ? picked : kit.pads[0].note;
-  const hint = useLearning(box, preset.source!, note, learning);
+  const face = useFace('drums');
+  const hint = useDrumLearning(box, preset.source!, note, learning);
   const both = h >= 690 && w >= 620;
   const wide = w >= 900;
   const full = w - (wide ? 336 : 0) >= 660;
@@ -318,6 +277,7 @@ export function DrumTool({ page }: { page?: boolean }) {
             ))}
           </Select>
         )}
+        {showKit && <DrumFace />}
         {!both && (
           <Segmented
             size="sm"
@@ -353,8 +313,18 @@ export function DrumTool({ page }: { page?: boolean }) {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {showKit && (
             <div className="flex min-h-0 flex-1 flex-col">
-              <DrumSet key={preset.id} full={full} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
-              {extra.length > 0 && (
+              {face === 'pads' ? (
+                <DrumPads
+                  preset={preset}
+                  to={to}
+                  selected={note}
+                  onSelect={pick}
+                  className="min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]! overflow-y-auto p-3"
+                />
+              ) : (
+                <DrumSet key={preset.id} full={full} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
+              )}
+              {face === 'kit' && extra.length > 0 && (
                 <DrumPads
                   preset={preset}
                   to={to}
@@ -366,19 +336,6 @@ export function DrumTool({ page }: { page?: boolean }) {
               )}
               <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
                 <PlayControls drum />
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={even}
-                  data-tip={even ? 'ทุกครั้งที่ตีดังเท่ากัน' : 'ตีกลางหนังดังกว่าตีขอบ'}
-                  onClick={() => setSettings({ evenTouch: !even })}
-                  className={clsx(
-                    'h-7 rounded-sm px-2 text-xs font-medium transition-colors',
-                    even ? 'bg-accent-low text-accent-high' : 'bg-control text-dim hover:bg-hover hover:text-ink',
-                  )}
-                >
-                  ดังเท่ากันทุกครั้ง
-                </button>
                 <Button
                   size="sm"
                   aria-pressed={learning}
@@ -403,7 +360,24 @@ export function DrumTool({ page }: { page?: boolean }) {
                     คืนปุ่มเดิมทั้งหมด
                   </Button>
                 )}
-                <MidiStatus pads />
+                <More narrow={w < 640}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={even}
+                    data-tip={even ? 'ทุกครั้งที่ตีดังเท่ากัน' : 'ตีกลางหนังดังกว่าตีขอบ'}
+                    onClick={() => setSettings({ evenTouch: !even })}
+                    className={clsx(
+                      'h-7 rounded-sm px-2 text-xs font-medium transition-colors',
+                      even ? 'bg-accent-low text-accent-high' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+                    )}
+                  >
+                    ดังเท่ากันทุกครั้ง
+                  </button>
+                  <VolumeControl src={src} />
+                  <MidiStatus pads />
+                  <MidiOut />
+                </More>
                 <p role="status" className="min-w-0 flex-1 basis-52 text-xs text-accent-high">
                   {hint}
                 </p>

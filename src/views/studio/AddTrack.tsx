@@ -3,9 +3,13 @@ import { CATEGORIES, presetsIn, type InstrumentCategory } from '@/audio/instrume
 import { addTrack } from '@/studio/actions/tracks';
 import { pickFiles } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
+import { focusSource, type SourceKind } from '@/studio/sources';
+import { addToolTrack } from '@/studio/toolRecord';
 import { openPanel, setUi } from '@/store/ui';
 import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
 import type { MenuEntry } from '@/ui/Menu';
+import { setFace } from '../play/Stage';
+import { toolInfo } from '../tools/registry';
 
 const sounds = (c: InstrumentCategory): MenuEntry[] =>
   presetsIn(c).map((x) => ({
@@ -23,6 +27,21 @@ function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEn
 const group = (c: InstrumentCategory): MenuEntry => {
   const Icon = CATEGORY_ICON[c];
   return { label: CATEGORIES.find((x) => x.id === c)!.label, icon: <Icon size={15} />, items: sounds(c) };
+};
+
+/** an instrument on the screen, ready to be played and recorded */
+const virtual = (kind: SourceKind, face?: () => void): MenuEntry => {
+  const { icon: Icon, label } = toolInfo(kind);
+  return {
+    label,
+    icon: <Icon size={15} />,
+    run: () => {
+      face?.();
+      addToolTrack(kind);
+      focusSource(kind);
+      openPanel('instrument');
+    },
+  };
 };
 
 /** the types of track, with their sounds one level down */
@@ -47,7 +66,14 @@ export function addTrackItems(): MenuEntry[] {
       label: 'Instrument Track',
       note: 'ทุกหมวด รวมเครื่องสายและเครื่องเป่า',
       icon: <All size={16} />,
-      items: CATEGORIES.filter((c) => c.id !== 'drums').map((c) => group(c.id)),
+      items: [
+        virtual('drums', () => setFace('drums', 'kit')),
+        virtual('bass', () => setFace('bass', 'neck')),
+        virtual('guitar', () => setFace('guitar', 'neck')),
+        virtual('keys'),
+        'sep',
+        ...CATEGORIES.filter((c) => c.id !== 'drums').map((c) => group(c.id)),
+      ],
     },
     {
       label: 'MIDI Track',

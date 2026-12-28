@@ -35,6 +35,8 @@ export class AudioEngine {
   freeBpm: number | null = null;
   /** pads of a MIDI device that were assigned to other drums */
   mapMidi: ((pitch: number) => number) | null = null;
+  /** a MIDI device that gets everything that is played by hand */
+  thru: { deviceId: string; channel: number } | null = null;
 
   private constructor(
     readonly ctx: AudioContext,
@@ -70,6 +72,16 @@ export class AudioEngine {
         bpm: () => this.bpm,
         rolling: () => this.transport.rolling,
         beatAt: (t) => this.transport.beatAt(t),
+      },
+      out: (t, pitch, velocity, at, seconds) => {
+        const own = 'track' in t ? this.project.tracks.find((x) => x.id === t.track)?.midiOut : undefined;
+        const port = own?.type === 'device' ? own : this.thru;
+        if (!port) return;
+        if (seconds === null) this.midi.live(port.deviceId, port.channel, pitch, velocity);
+        else {
+          const from = performance.now() + Math.max(0, at - ctx.currentTime) * 1000;
+          this.midi.note(port.deviceId, port.channel, pitch, velocity, from, from + seconds * 1000);
+        }
       },
     });
     this.preview = new Preview(ctx, ctx.destination);
