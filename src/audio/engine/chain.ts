@@ -18,6 +18,7 @@ export class EffectChain {
   private slots = new Map<string, Slot>();
   private wired: string[] | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private dry = false;
   private want: { effects: EffectInstance[]; bpm: number } = { effects: [], bpm: 120 };
 
   constructor(
@@ -36,9 +37,19 @@ export class EffectChain {
     return this.slots.get(effectId)?.node;
   }
 
+  /** let the sound pass untouched, to compare; the effects keep their settings and come back with `false` */
+  compare(dry: boolean): void {
+    if (this.dry === dry) return;
+    this.dry = dry;
+    this.sync(this.want.effects, this.want.bpm);
+  }
+  private get active(): EffectInstance[] {
+    return this.dry ? [] : this.want.effects.filter((e) => e.enabled);
+  }
+
   sync(effects: EffectInstance[], bpm: number): void {
     this.want = { effects, bpm };
-    const on = effects.filter((e) => e.enabled);
+    const on = this.active;
     const order = on.map((e) => e.id);
     let moved = false;
     for (const e of on) {
@@ -70,8 +81,8 @@ export class EffectChain {
   }
 
   private rewire(): void {
-    const { effects, bpm } = this.want;
-    const on = effects.filter((e) => e.enabled);
+    const { bpm } = this.want;
+    const on = this.active;
     this.input.disconnect();
     for (const s of this.slots.values()) s.node.output.disconnect();
     const keep = new Set(on.map((e) => e.id));

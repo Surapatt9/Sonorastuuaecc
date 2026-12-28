@@ -165,10 +165,13 @@ type Owner = Id | 'master';
 const chain = (d: { tracks: unknown[]; master: { effects: unknown[] } }, o: Owner): EffectInstance[] | undefined =>
   (o === 'master' ? d.master.effects : at(d.tracks as Track[], o)?.effects) as EffectInstance[] | undefined;
 
+/** harmonies are only right in the key of the song */
+const songKey = (type: EffectType): Params => {
+  const key = type === 'harmony' ? getProject()?.key : undefined;
+  return key ? { key: String(key.tonic), scale: key.mode } : {};
+};
 export function addEffect(o: Owner, type: EffectType, params?: Params): EffectInstance {
-  // harmonies are only right in the key of the song
-  const key = type === 'harmony' && !params?.key ? getProject()?.key : undefined;
-  const e = createEffect(type, { ...(key ? { key: String(key.tonic), scale: key.mode } : {}), ...params });
+  const e = createEffect(type, { ...songKey(type), ...params });
   edit(`เพิ่ม ${EFFECTS[type].name}`, (d) => {
     chain(d, o)?.push(e);
   });
@@ -182,6 +185,17 @@ export function removeEffect(o: Owner, id: Id): void {
     if (c && i >= 0) c.splice(i, 1);
     const t = o === 'master' ? undefined : at(d.tracks as Track[], o);
     if (t?.automation) t.automation = t.automation.filter((l) => !l.target.startsWith(`fx:${id}:`));
+  });
+}
+/** put a whole rack in place of the present one */
+export function setChain(o: Owner, name: string, effects: { type: EffectType; enabled: boolean; params: Params }[]): void {
+  const next = effects.map((e) => ({ ...createEffect(e.type, { ...e.params, ...songKey(e.type) }), enabled: e.enabled }));
+  edit(`ใช้ Effect Chain ${name}`, (d) => {
+    const c = chain(d, o);
+    if (!c) return;
+    c.splice(0, c.length, ...next);
+    const t = o === 'master' ? undefined : at(d.tracks as Track[], o);
+    if (t?.automation) t.automation = t.automation.filter((l) => !l.target.startsWith('fx:'));
   });
 }
 export function toggleEffect(o: Owner, id: Id): void {

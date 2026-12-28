@@ -109,7 +109,7 @@ export function PadKnobs({
       </div>
       <div className="flex flex-wrap gap-y-2">
         {PAD_KNOBS.map((d) => {
-          const k = d.key as Exclude<keyof PadState, 'mute' | 'solo'>;
+          const k = d.key as Exclude<keyof PadState, 'mute' | 'solo' | 'from'>;
           const v = k === 'decay' ? (pad?.decay ?? 1) * 100 : (pad?.[k] ?? d.default);
           return (
             <Knob

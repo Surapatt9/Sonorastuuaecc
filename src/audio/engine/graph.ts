@@ -273,6 +273,10 @@ export class MixGraph {
     return this.trackLatency + this.masterChain.latency;
   }
 
+  /** the insert effects of a track or of the master */
+  rack(owner: Id | 'master'): EffectChain | undefined {
+    return owner === 'master' ? this.masterChain : this.channels.get(owner)?.chain;
+  }
   channel(id: Id): TrackChannel | undefined {
     return this.channels.get(id);
   }

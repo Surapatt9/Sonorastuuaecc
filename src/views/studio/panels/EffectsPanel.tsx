@@ -32,7 +32,9 @@ import { Select } from '@/ui/Fields';
 import { useFrame } from '@/ui/frame';
 import type { Icon } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
+import { EffectPresets } from '../../shared/EffectPresets';
 import { ParamControl } from '../../shared/ParamControls';
+import { ChainMenu, CompareSwitch, SignalFlow } from './ChainBar';
 import { EqGraph } from './EqGraph';
 
 type Owner = Id | 'master';
@@ -70,8 +72,7 @@ function Reduction({ owner, id }: { owner: Owner; id: Id }) {
   const shown = useRef(0);
   useFrame(() => {
     const g = engineNow()?.graph;
-    const chain = owner === 'master' ? g?.masterChain : g?.channel(owner)?.chain;
-    const v = Math.min(0, chain?.node(id)?.reduction?.() ?? 0);
+    const v = Math.min(0, g?.rack(owner)?.node(id)?.reduction?.() ?? 0);
     shown.current = v < shown.current ? v : shown.current + (v - shown.current) * 0.12;
     const s = Math.max(-24, shown.current);
     if (bar.current) bar.current.style.transform = `scaleX(${-s / 24})`;
@@ -109,7 +110,6 @@ const EQ_ORDER = [
   'mid1Q',
   'mid2Q',
 ];
-const same = (a: Params, b: Params): boolean => Object.entries(b).every(([k, v]) => a[k] === v);
 const Device = memo(function Device({
   effect,
   owner,
@@ -136,7 +136,6 @@ const Device = memo(function Device({
       setUi({ openEffect: null });
     }
   }, [open]);
-  const preset = def.presets.findIndex((p) => same(params, { ...defaults(def.params), ...p.params }));
   const dynamic = effect.type === 'compressor' || effect.type === 'gate' || effect.type === 'limiter';
   const eq = effect.type === 'eq';
   const limits = Object.fromEntries(
@@ -162,22 +161,12 @@ const Device = memo(function Device({
         </IconButton>
         <I size={15} className="text-dim" />
         <h3 className={clsx('min-w-0 flex-1 truncate text-xs font-semibold', !effect.enabled && 'text-faint')}>{def.name}</h3>
-        <Select
-          label={`ค่าสำเร็จรูปของ ${def.name}`}
-          value={preset}
-          onChange={(e) => {
-            const p = def.presets[Number(e.target.value)];
-            if (p) setEffectParams(owner, effect.id, { ...defaults(def.params), ...p.params }, false);
-          }}
-          className="h-7! w-32 text-2xs!"
-        >
-          {preset < 0 && <option value={-1}>ปรับเอง</option>}
-          {def.presets.map((p, i) => (
-            <option key={p.name} value={i}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
+        <EffectPresets
+          type={effect.type}
+          params={params}
+          enabled={effect.enabled}
+          onPick={(p) => setEffectParams(owner, effect.id, p, false)}
+        />
         <IconButton label="เลื่อนไปก่อนหน้า" size={24} disabled={index === 0} onClick={() => moveEffect(owner, effect.id, index - 1)}>
           <ChevronLeft size={14} />
         </IconButton>
@@ -263,13 +252,17 @@ export function EffectsPanel({ project }: { project: Project }) {
             เพิ่มเอฟเฟกต์
           </Button>
         </Menu>
-        <p className="text-2xs text-faint max-md:hidden">เสียงไหลจากซ้ายไปขวา ใส่ซ้ำได้หลายตัว</p>
+        <ChainMenu owner={owner} effects={effects} name={t?.name ?? 'Master'} />
+        <CompareSwitch key={owner} owner={owner} disabled={!effects.some((e) => e.enabled)} />
       </div>
       {effects.length ? (
-        <div className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto p-2 max-md:flex-col max-md:overflow-y-auto">
-          {effects.map((e, i) => (
-            <Device key={e.id} effect={e} owner={owner} index={i} count={effects.length} track={t} />
-          ))}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <SignalFlow owner={owner} effects={effects} />
+          <div className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto p-2 max-md:flex-col max-md:overflow-y-auto">
+            {effects.map((e, i) => (
+              <Device key={e.id} effect={e} owner={owner} index={i} count={effects.length} track={t} />
+            ))}
+          </div>
         </div>
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-4">

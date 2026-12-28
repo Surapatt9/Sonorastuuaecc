@@ -10,15 +10,16 @@ import type { Source } from '@/studio/sources';
 import { IconButton, Segmented } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
 import { Knob } from '@/ui/Knob';
+import { EffectPresets } from '../shared/EffectPresets';
 import { ParamControl } from '../shared/ParamControls';
 import { EFFECT_ICON } from '../studio/panels/EffectsPanel';
 import { EqGraph } from '../studio/panels/EqGraph';
 
 /** in the order in which the sound runs through them */
-const CHAIN: EffectType[] = ['distortion', 'eq', 'compressor', 'phaser', 'flanger', 'chorus', 'delay', 'reverb'];
+const CHAIN: EffectType[] = ['pitch', 'harmony', 'distortion', 'eq', 'compressor', 'phaser', 'flanger', 'chorus', 'delay', 'reverb'];
 const rank = (t: EffectType): number => CHAIN.indexOf(t);
 
-/** The eight effects inside the sound. They are saved with it, unlike those of the track. */
+/** The effects inside the sound. They are saved with it, unlike those of the track. */
 export function FxPanel({ src }: { src: Source }) {
   const [open, setOpen] = useState<EffectType>(() => src.fx.find((e) => e.enabled)?.type ?? 'reverb');
   const find = (t: EffectType) => src.fx.find((e) => e.type === t);
@@ -79,27 +80,15 @@ export function FxPanel({ src }: { src: Source }) {
         <div className="flex h-7 items-center justify-between gap-2">
           <p className="truncate text-2xs text-dim">{def.about}</p>
           {e && (
-            <Select
-              label={`ค่าสำเร็จรูปของ ${def.name}`}
-              value={def.presets.findIndex((p) =>
-                Object.entries({ ...defaults(def.params), ...p.params }).every(([k, v]) => params[k] === v),
-              )}
-              onChange={(x) => {
-                const p = def.presets[Number(x.target.value)];
-                if (p) set({ ...defaults(def.params), ...p.params });
+            <EffectPresets
+              type={open}
+              params={params}
+              enabled={e.enabled}
+              onPick={(p) => {
+                set(p);
                 src.end();
               }}
-              className="h-7! w-32 text-2xs!"
-            >
-              <option value={-1} disabled>
-                ปรับเอง
-              </option>
-              {def.presets.map((p, i) => (
-                <option key={p.name} value={i}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
+            />
           )}
         </div>
         {e ? (

@@ -1,5 +1,5 @@
 import type { MetronomeSetup, SetlistTemplate, SongTemplate } from './songs';
-import type { ArpState, Id, InstrumentState, Note, TimeSignature } from './types';
+import type { ArpState, EffectType, Id, InstrumentState, Note, Params, TimeSignature } from './types';
 
 /** A drum or note pattern without a place in a song. */
 export interface PatternData {
@@ -10,6 +10,12 @@ export interface PatternData {
   grid?: string;
   notes: Omit<Note, 'id'>[];
 }
+/** one effect without its place in a rack */
+export interface EffectSetup {
+  type: EffectType;
+  enabled: boolean;
+  params: Params;
+}
 export interface PresetData {
   /** keyboards, samplers and the pro synth: the full instrument */
   sound: InstrumentState;
@@ -17,6 +23,10 @@ export interface PresetData {
   drumkit: InstrumentState;
   metronome: MetronomeSetup & { bpm?: number; ts?: TimeSignature };
   pattern: PatternData;
+  /** one effect with its settings */
+  effect: EffectSetup;
+  /** a whole rack, in order */
+  chain: { effects: EffectSetup[] };
   song: SongTemplate;
   setlist: SetlistTemplate;
 }
@@ -40,6 +50,8 @@ export const PRESET_KIND_NAMES: Record<PresetKind, string> = {
   drumkit: 'ชุดกลอง',
   metronome: 'Metronome',
   pattern: 'Drum Pattern',
+  effect: 'Effect Preset',
+  chain: 'Effect Chain',
   song: 'Song Template',
   setlist: 'Setlist Template',
 };
