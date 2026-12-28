@@ -189,7 +189,7 @@ test('drum kit: each pad has its own level, pan, tuning and length', async ({ pa
     await page.keyboard.press(key);
   }
   const pads = (await saved(page)).tracks[0].instrument!.pads!;
-  expect(Object.values(pads)).toEqual([{ gain: -24, pan: 1, tune: 12, decay: 0.05 }]);
+  expect(Object.values(pads)).toEqual([{ gain: -60, pan: 1, tune: 12, decay: 0.05 }]);
   await turnAll(
     page,
     box.locator('section').filter({ hasText: 'ทั้งชุด' }),

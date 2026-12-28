@@ -118,7 +118,15 @@ test('dashboard with songs', async ({ page }) => {
     await home(page);
   });
 });
-for (const [n, category] of ['เปียโนและคีย์บอร์ด', 'Glass & Crystal Keys', 'ชุดกลอง', 'ซินธิไซเซอร์', 'จังหวะและคอร์ด', 'เสียงตัวอย่าง', 'ไฟล์'].entries())
+for (const [n, category] of [
+  'เปียโนและคีย์บอร์ด',
+  'Glass & Crystal Keys',
+  'ชุดกลอง',
+  'ซินธิไซเซอร์',
+  'จังหวะและคอร์ด',
+  'เสียงตัวอย่าง',
+  'ไฟล์',
+].entries())
   test(`library, ${category}`, async ({ page }) => {
     test.setTimeout(150_000);
     await audit(page, n ? 'main' : 'body', async () => {
@@ -165,8 +173,8 @@ studio('automation panel', '[role="tabpanel"]', async (page) => {
   await track(page, 'เปียโน');
   await page.getByRole('tab', { name: 'Automation', exact: true }).click();
 });
-/** its middle lies under the closed hi-hat, as on a real one; its edge is played in tools.spec.ts */
-const UNDER = /Hi-Hat Open/;
+/** The neck has the same button a hundred times: the first frets of every string stand for the others. The open hi-hat: its middle lies under the closed hi-hat, as on a real one; its edge is played in tools.spec.ts */
+const LEAVE = /Hi-Hat Open|เฟรต ([3-9]|1\d) /;
 for (const [name, tool] of [
   ['Virtual Keyboard', /^Virtual Keyboard/],
   ['Pro Synth', /^Pro Synth/],
@@ -185,7 +193,7 @@ for (const [name, tool] of [
       await page.getByRole('menuitem', { name: tool }).click();
       await expect(page.getByRole('region', { name: `หน้าต่าง ${name}` })).toBeVisible();
     },
-    UNDER,
+    LEAVE,
   );
 for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
   test(`page #${hash} without a song`, async ({ page }) => {
@@ -205,7 +213,7 @@ for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metron
       await page.goto(`./#${hash}`);
       await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
     };
-    await audit(page, 'body', reset, UNDER);
+    await audit(page, 'body', reset, LEAVE);
   });
 test('pages of the band, empty', async ({ page }) => {
   test.setTimeout(90_000);

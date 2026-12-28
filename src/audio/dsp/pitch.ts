@@ -80,6 +80,8 @@ export class SpectralShifter {
   private readonly envelope = new Float64Array(COARSE + 1);
   private readonly cr = new Float64Array(COARSE * 2);
   private readonly ci = new Float64Array(COARSE * 2);
+  /** what the outline does to every bin of the voice at hand */
+  private readonly gains: Float64Array;
   private readonly logs = new Float64Array(COARSE + 1);
   private readonly table = sincTable();
   private readonly gaps = new Float64Array(24);
@@ -112,6 +114,7 @@ export class SpectralShifter {
     this.peaks = new Int32Array(half);
     this.edges = new Int32Array(half + 1);
     this.strong = new Int32Array(half);
+    this.gains = new Float64Array(half);
     this.quiet = size * 2;
   }
 
@@ -310,6 +313,21 @@ export class SpectralShifter {
     yr.fill(0);
     yi.fill(0);
     if (!count) turn.fill(0);
+    // The outline of a sound with few partials says nothing about the places between them, and a whistle would vanish or
+    // blare when it is moved there. Whatever the outline does to the colour, the frame stays as loud as it was.
+    const { gains } = this;
+    let hold = 1;
+    if (shaped) {
+      let was = 1e-20;
+      let is = 1e-20;
+      for (let k = 0; k <= limit; k++) {
+        const g = Math.exp(Math.min(2.3, Math.max(-5, this.outline(k * read) - this.outline(k))));
+        gains[k] = g;
+        was += energy[k];
+        is += energy[k] * g * g;
+      }
+      hold = Math.sqrt(was / is);
+    }
     for (let i = 0; i < count; i++) {
       const p = peaks[i];
       const from = edges[i];
@@ -332,8 +350,7 @@ export class SpectralShifter {
       const sn = Math.sin(angle);
       for (let k = from; k < to; k++) {
         if (k > limit) break;
-        let g = 1;
-        if (shaped) g = Math.exp(Math.min(2.3, Math.max(-5, this.outline(k * read) - this.outline(k))));
+        const g = shaped ? gains[k] * hold : 1;
         const la = (lr[k] * cs - li[k] * sn) * g;
         const lb = (lr[k] * sn + li[k] * cs) * g;
         const ra = (rr[k] * cs - ri[k] * sn) * g;

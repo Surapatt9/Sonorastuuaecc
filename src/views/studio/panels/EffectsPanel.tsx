@@ -19,7 +19,7 @@ import {
   Waves,
   DoorClosed,
 } from 'lucide-react';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { EFFECTS, EFFECT_ORDER } from '@/audio/effects/defs';
 import { defaults, type NumberParam } from '@/model/params';
 import type { EffectInstance, EffectType, Id, Params, Project, Track } from '@/model/types';
@@ -130,9 +130,18 @@ const Device = memo(function Device({
   const set = (patch: Params): void => setEffectParams(owner, effect.id, patch);
   const ref = useRef<HTMLElement>(null);
   const open = useUi((s) => s.openEffect === effect.id);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(false), 900);
+    return () => clearTimeout(t);
+  }, [shown]);
   useEffect(() => {
     if (open) {
       ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      // it may be in view already: a ring shows which one is meant
+      setShown(true);
+      ref.current?.focus({ preventScroll: true });
       setUi({ openEffect: null });
     }
   }, [open]);
@@ -144,9 +153,11 @@ const Device = memo(function Device({
   return (
     <section
       ref={ref}
+      tabIndex={-1}
       aria-label={def.name}
       className={clsx(
-        'flex shrink-0 flex-col rounded-md border border-line bg-panel max-md:w-full',
+        'flex shrink-0 outline-none flex-col rounded-md border bg-panel transition-colors duration-300 max-md:w-full',
+        shown ? 'border-accent' : 'border-line',
         eq ? 'w-[43rem]' : def.params.length > 6 ? 'w-[26rem]' : def.params.length > 4 ? 'w-[21rem]' : 'w-[16.5rem]',
       )}
     >
@@ -227,8 +238,8 @@ export function EffectsPanel({ project }: { project: Project }) {
   const effects = owner === 'master' ? project.master.effects : (t?.effects ?? []);
   return (
     <div className="flex min-h-0 flex-1 bg-base max-md:flex-col">
-      <div className="flex w-44 shrink-0 flex-col gap-2 border-r border-line bg-panel p-3 max-md:w-full max-md:flex-row max-md:items-center max-md:border-r-0 max-md:border-b">
-        <label className="min-w-0 text-xs text-dim max-md:flex-1">
+      <div className="flex w-44 shrink-0 flex-col gap-2 border-r border-line bg-panel p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:items-center max-md:border-r-0 max-md:border-b">
+        <label className="min-w-0 text-xs text-dim max-md:basis-full">
           เอฟเฟกต์ของ
           <Select
             label="เอฟเฟกต์ของ"
@@ -248,7 +259,7 @@ export function EffectsPanel({ project }: { project: Project }) {
           </Select>
         </label>
         <Menu items={() => effectItems(owner)}>
-          <Button look={effects.length ? 'normal' : 'primary'} icon={<Plus size={16} />} className="max-md:mt-5">
+          <Button look={effects.length ? 'normal' : 'primary'} icon={<Plus size={16} />}>
             เพิ่มเอฟเฟกต์
           </Button>
         </Menu>

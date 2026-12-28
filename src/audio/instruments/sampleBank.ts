@@ -52,7 +52,8 @@ const RATE = 44100;
 const cache = new Map<string, Promise<SampleSet>>();
 const states = new Map<string, LoadState>();
 const listeners = new Set<() => void>();
-const setState = (id: string, s: LoadState): void => {
+/** also for sounds that are made from samples, under a name of their own */
+export const setState = (id: string, s: LoadState): void => {
   states.set(id, s);
   listeners.forEach((l) => l());
 };

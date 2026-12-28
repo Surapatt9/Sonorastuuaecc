@@ -56,6 +56,8 @@ export function playSound(sound: InstrumentState | null): void {
   }
   e.performer.releaseAll();
   e.target = sound ? { sound } : track ? { track } : null;
+  // it is built and loads its samples now, or the first key would stay silent
+  if (sound) e.preview.instrument(sound);
 }
 
 /** keep the engine in step with the document, the settings and the selection */

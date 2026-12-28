@@ -340,6 +340,36 @@ test('Effects Rack: chains, presets of our own, dragging, before and after', asy
   });
 });
 
+test('Virtual Bass and Guitar: the neck sounds the note that is written on it, chords are strummed', async ({ page }) => {
+  await tapOutput(page);
+  await newSong(page, { key: 'C' });
+  const playing = page.locator('[data-playing]').first();
+  await tool(page, 'bass');
+  await page.waitForTimeout(1200); // the samples begin to load once the page is there
+  await ready(page);
+  for (const [name, note] of [
+    ['สาย 4 เฟรต 0 E1', 'E1'],
+    ['สาย 3 เฟรต 3 C2', 'C2'],
+    ['สาย 1 เฟรต 5 C3', 'C3'],
+  ]) {
+    await silent(page, `${name}: quiet before`);
+    await page.getByRole('button', { name, exact: true }).hover();
+    await page.mouse.down();
+    await heard(page, name);
+    await expect(playing).toContainText(note);
+    await page.mouse.up();
+  }
+  await tool(page, 'guitar');
+  await page.waitForTimeout(1200);
+  await ready(page);
+  await silent(page, 'quiet before the chord');
+  await page.getByRole('button', { name: 'ตีคอร์ด C', exact: true }).hover();
+  await page.mouse.down();
+  await heard(page, 'the chord');
+  await expect(playing).toContainText(/C3.*E3.*G3.*C4.*E4/s);
+  await page.mouse.up();
+});
+
 test('Cymbal Library: every kind can be heard, and another crash takes its place in the kit', async ({ page }) => {
   await tapOutput(page);
   await newSong(page);

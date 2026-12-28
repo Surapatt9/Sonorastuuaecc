@@ -4,10 +4,12 @@
 
 ## มีอะไรบ้าง
 
-- **แทร็ก** Audio, Instrument, Drum และ MIDI (ส่งโน้ตไปแทร็กอื่นหรืออุปกรณ์ MIDI ภายนอก)
-- **เครื่องดนตรี 108 เสียง** เล่นได้ด้วยเมาส์ จอสัมผัส คีย์บอร์ดคอมพิวเตอร์ และคีย์บอร์ดหรือแพด MIDI
+- **แทร็ก** Audio, Drum, Keyboard, Bass, Guitar, Synth, Instrument และ MIDI (ส่งโน้ตไปแทร็กอื่นหรืออุปกรณ์ MIDI ภายนอก)
+- **เครื่องดนตรี 130 เสียง** เล่นได้ด้วยเมาส์ จอสัมผัส คีย์บอร์ดคอมพิวเตอร์ และคีย์บอร์ดหรือแพด MIDI
 - **Virtual Keyboard** 12 เสียง (Grand, Upright, Electric, Rhodes, Wurlitzer, Organ, Hammond, Clavinet, Synth, Soft, Digital, Stage) แถวคอร์ดตามคีย์ของเพลง ชื่อโน้ตและคอร์ดที่กำลังเล่น Pitch Bend, Mod Wheel, Sustain, Transpose และปุ่มปรับเสียง
-- **Virtual Drum** ชุดกลองวาดเหมือนชุดจริง 8 ชุดเสียง กำหนดปุ่มคีย์บอร์ดและแพด MIDI เองได้ Step Sequencer 1–8 ห้อง ละเอียด 1/4–1/32 พร้อม Velocity และ Swing
+- **Glass & Crystal Keys** Celesta, Glass Marimba, Glass Bell, Crystal Keys, Glockenspiel, Vibraphone, Music Box, Mallet Keys, Tubular Bells, Soft Bell Piano และพรีเซ็ตอีก 10 แบบ ปรับ Attack, Decay, Sustain, Release, Brightness, Resonance, Reverb, Chorus, Width ได้
+- **Virtual Bass และ Virtual Guitar** เล่นบนคอเบสและคอกีตาร์ ดีดทีละสายหรือตีคอร์ดตามคีย์ของเพลง มีเบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส กีตาร์โปร่ง คลีน แตก และไนลอน
+- **Virtual Drum** ชุดกลองวาดเหมือนชุดจริง 22 ชิ้น 8 ชุดเสียง (Studio, Rock, Pop, Jazz, Electronic, Hip-Hop, Vintage, Percussion) Cymbal Library สำหรับสลับฉาบข้ามชุด Drum Mixer แยกชิ้น (Volume, Pan, EQ, Compression, Reverb, Mute, Solo) กำหนดปุ่มคีย์บอร์ดและแพด MIDI เองได้ Step Sequencer 1–8 ห้อง ละเอียด 1/4–1/32 พร้อม Velocity และ Swing
 - **Pro Synth** 3 Oscillator (Sine, Triangle, Sawtooth, Square, Noise) Unison สูงสุด 7 เสียง Filter แบบ LP/BP/HP, Envelope สองชุด, LFO ที่ตาม BPM ได้, Mono/Portamento, Arpeggiator, เอฟเฟกต์ และพรีเซ็ต 34 เสียง
 - **Automation** วาดเส้นให้ Filter Cutoff, Resonance, Volume, LFO Rate, Reverb, Delay, Pitch และปุ่มอื่นทุกปุ่มของแทร็ก หรือกด "เขียน" แล้วหมุนปุ่มระหว่างเพลงเล่น
 - **Metronome** ตัวเลขใหญ่ วงจังหวะ Tap Tempo, 2/4 ถึง 12/8, Accent รายจังหวะ Subdivision, Swing และนับเข้าเพลง 1, 2 หรือ 4 ห้อง
@@ -16,7 +18,10 @@
 - **หน้าต่างเครื่องมือ** ทุกเครื่องมือเปิดเป็นหน้าเต็ม หน้าต่างลอย ตรึงข้างสตูดิโอ แผงด้านล่าง หรือหน้าต่างแยกของเบราว์เซอร์ก็ได้ ปรับขนาดได้และจำตำแหน่งไว้
 - **คลัง** จังหวะกลอง 28 แบบ (มีสามช่า รำวง ลูกทุ่ง) ทางคอร์ด 12 แบบใน 7 วิธีเล่น เสียงตัวอย่าง 30 เสียง ลูปสร้างตาม BPM และคีย์ของเพลง
 - **อัดเสียง** เลือกอุปกรณ์และช่องสัญญาณ มิเตอร์ก่อนอัด ฟังเสียงตัวเองระหว่างอัด นับถอยหลัง อัดหลายแทร็กพร้อมกัน อัดซ้ำเก็บทุกเทค ชดเชยความหน่วง และกู้คืนได้เมื่อหน้าเว็บปิดกลางคัน
-- **เอฟเฟกต์** EQ, Compressor, Reverb, Delay, Chorus, Phaser, Flanger, Distortion, Noise Gate, Limiter ซ้อนกันกี่ตัวก็ได้ สลับลำดับได้ พร้อม Preset
+- **อัดเครื่องดนตรีเสมือน** เลือกเก็บเป็น MIDI (แก้โน้ตใน Piano Roll เปลี่ยนเสียงทีหลังได้) หรือ Audio (เสียงจริงหลังเอฟเฟกต์ อัดทับเป็นแทร็กใหม่) พร้อม Count-in, Quantize, Monitoring และ Buffer Size
+- **Pitch Shifter และ Harmonizer** เลื่อนเสียงทีละครึ่งเสียง ละเอียด หรือ Octave คง Formant ได้ เสียงประสานสูงสุด 3 เสียงที่เดินตาม Key และ Scale ของเพลง
+- **Effects Rack** ลากเรียงลำดับ บันทึก Effect Chain และพรีเซ็ตของตัวเอง เทียบเสียงก่อนและหลัง
+- **เอฟเฟกต์** Pitch Shifter, Harmonizer, EQ, Compressor, Reverb, Delay, Chorus, Phaser, Flanger, Distortion, Noise Gate, Limiter ซ้อนกันกี่ตัวก็ได้ สลับลำดับได้ พร้อม Preset
 - **ไฟล์** นำเข้า WAV, MP3, OGG, FLAC, M4A (ตามที่เบราว์เซอร์เปิดได้) และ MIDI ส่งออก WAV 16/24/32 bit ที่ 44.1/48/96 kHz, MP3 128–320 kbps, MIDI และแยกแทร็ก
 - **โปรเจกต์** บันทึกอัตโนมัติ ทำสำเนา Undo/Redo ไฟล์ `.sonora` ที่รวมเสียงไว้ครบสำหรับสำรองหรือย้ายเครื่อง
 
@@ -30,6 +35,9 @@
 - **การเปลี่ยนคีย์** ย้ายโน้ต MIDI ให้ได้ แต่ไม่เปลี่ยนระดับเสียงของคลิปที่อัด และการเปลี่ยน BPM ไม่ยืดคลิปเสียงโดยอัตโนมัติ ปรับความเร็วของคลิปเองได้ใน Editor (ระดับเสียงเปลี่ยนตามความเร็วแบบเทป)
 - **Pro Synth** ไม่ใช่ wavetable แบบนำเข้าคลื่นเอง ใช้รูปคลื่นพื้นฐาน 5 แบบ เสียงซ้อนพร้อมกันได้สูงสุด 16 เสียงต่อแทร็ก กดเกินนั้นเสียงที่เบาหรือเก่าที่สุดจะถูกแทนที่
 - **Automation** อยู่กับ Timeline ไม่ย้ายตามเมื่อลากคลิป ไฟล์ MIDI เก็บได้เฉพาะเส้น Pitch, Mod Wheel, Volume, Pan, Cutoff และ Resonance ส่วนไฟล์เสียงมีครบทุกเส้น
+- **Harmonizer** เหมาะกับเสียงที่ร้องหรือเล่นทีละโน้ต ถ้าป้อนคอร์ดเข้าไป ทุกโน้ตจะขยับด้วยระยะเดียวกัน
+- **ฉาบบางชิ้น** (Crash 20", Stack, Sizzle, Half Open) อยู่นอกตารางกลองมาตรฐาน General MIDI ไฟล์ MIDI ที่ส่งออกจะเล่นเป็นเสียงอื่นในโปรแกรมอื่น
+- **Buffer Size** เป็นค่าที่ขอจากเบราว์เซอร์ แอปแสดงค่าที่ได้จริงไว้ข้างกัน
 - ใช้ปลั๊กอิน VST/AU ไม่ได้ เพราะเบราว์เซอร์ไม่อนุญาต
 
 ต้องใช้ Chrome/Edge 111, Firefox 128 หรือ Safari 16.4 ขึ้นไป

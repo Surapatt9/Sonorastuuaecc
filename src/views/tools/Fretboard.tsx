@@ -144,6 +144,15 @@ export function Fretboard({
   );
 }
 
+/** at the touch, not when the finger is lifted again; Enter and Space arrive as a click without a pointer */
+const onPress = (f: () => void) => ({
+  onPointerDown: (e: React.PointerEvent) => {
+    if (!e.button) f();
+  },
+  onClick: (e: React.MouseEvent) => {
+    if (!e.detail) f();
+  },
+});
 const STRUM = 'strum';
 /** Chords of the key, strummed across the strings one after the other. They ring until the next one or until the hand is laid on. */
 export function Strummer({ to, songKey }: { to: Target; songKey: MusicalKey }) {
@@ -190,10 +199,10 @@ export function Strummer({ to, songKey }: { to: Target; songKey: MusicalKey }) {
             type="button"
             aria-label={`ตีคอร์ด ${c.name}`}
             aria-pressed={picked === i}
-            onClick={() => {
+            {...onPress(() => {
               pick(i);
               strum(c, false);
-            }}
+            })}
             className={clsx(
               'flex h-11 min-w-0 flex-col items-center justify-center rounded-sm leading-tight transition-colors select-none active:bg-accent active:text-on-accent',
               picked === i ? 'bg-accent-low text-accent-high' : 'bg-control hover:bg-hover',
@@ -222,7 +231,7 @@ export function Strummer({ to, songKey }: { to: Target; songKey: MusicalKey }) {
             key={String(up)}
             type="button"
             aria-label={up ? `ตีขึ้น ${now.name}` : `ตีลง ${now.name}`}
-            onClick={() => strum(now, up)}
+            {...onPress(() => strum(now, up))}
             className="h-11 rounded-sm bg-control px-3 text-sm font-semibold transition-colors hover:bg-hover active:bg-accent active:text-on-accent"
           >
             {up ? 'ขึ้น' : 'ลง'}

@@ -109,7 +109,7 @@ export function CompareSwitch({ owner, disabled }: { owner: Owner; disabled: boo
     return () => engineNow()?.graph.rack(owner)?.compare(false);
   }, [before, owner, project]);
   return (
-    <div className={clsx('flex flex-col gap-1 max-md:mt-5', disabled && 'pointer-events-none opacity-45')} inert={disabled}>
+    <div className={clsx('flex flex-col gap-1', disabled && 'pointer-events-none opacity-45')} inert={disabled}>
       <Segmented
         label="เทียบเสียงก่อนและหลังใส่เอฟเฟกต์"
         value={before ? 'before' : 'after'}
@@ -138,11 +138,7 @@ export function ChainMenu({ owner, effects, name }: { owner: Owner; effects: Eff
       side="right"
       align="end"
       className="max-h-[min(34rem,80dvh)] w-80 overflow-y-auto"
-      trigger={
-        <Button icon={<Layers size={16} />} className="max-md:mt-5">
-          Effect Chain
-        </Button>
-      }
+      trigger={<Button icon={<Layers size={16} />}>Effect Chain</Button>}
     >
       <PresetShelf
         kind="chain"

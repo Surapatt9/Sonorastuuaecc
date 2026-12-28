@@ -6,7 +6,7 @@ import type { EffectNode } from '../effects/nodes';
 import { KITS, type PadDef } from './kits';
 import { presetTrim } from './presets';
 import { createRoom, needsStrip, PadStrip } from './padStrip';
-import { loadSamples } from './sampleBank';
+import { loadSamples, setState } from './sampleBank';
 import { ToneStage } from './toneStage';
 import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
 
@@ -27,10 +27,13 @@ const sounds = new Map<string, Promise<Map<number, PadSound>>>();
 
 const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
 
+/** under this name the bank says whether a kit can be played */
+export const kitKey = (id: string): string => `kit:${id}`;
 /** pad sounds are prepared once per kit and shared by every track and render */
 export function loadKit(id: string): Promise<Map<number, PadSound>> {
   let p = sounds.get(id);
   if (!p) {
+    setState(kitKey(id), 'loading');
     p = (async () => {
       const kit = KITS[id];
       if (!kit) throw new Error(`unknown kit ${id}`);
@@ -73,7 +76,13 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
       }
       return out;
     })();
-    p.catch(() => sounds.delete(id));
+    p.then(
+      () => setState(kitKey(id), 'ready'),
+      () => {
+        sounds.delete(id);
+        setState(kitKey(id), 'error');
+      },
+    );
     sounds.set(id, p);
   }
   return p;

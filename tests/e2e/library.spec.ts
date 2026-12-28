@@ -13,6 +13,8 @@ const open = async (page: Page, category: string): Promise<void> => {
 
 for (const category of ['เปียโนและคีย์บอร์ด', 'Glass & Crystal Keys', 'ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'])
   test(`every sound of “${category}” plays: its example, the mouse and the computer keyboard`, async ({ page }) => {
+    // twenty sounds, and bells take their time to fade
+    if (category.startsWith('Glass')) test.setTimeout(240_000);
     await open(page, category);
     const list = page.getByRole('list', { name: 'เสียงในหมวดนี้' });
     const names = await list.getByRole('button', { pressed: undefined }).filter({ hasNotText: /^$/ }).allInnerTexts();
