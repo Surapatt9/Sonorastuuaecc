@@ -14,9 +14,10 @@ import { mappedMidi } from './padKeys';
 interface EngineState {
   engine: AudioEngine | null;
   failed: boolean;
-  /** latency setting it was started with; another one needs a reload */ mode: LatencyMode | null;
+  /** settings it was started with; others need a reload */
+  started: { mode: LatencyMode; size: number } | null;
 }
-export const useEngine = create<EngineState>(() => ({ engine: null, failed: false, mode: null }));
+export const useEngine = create<EngineState>(() => ({ engine: null, failed: false, started: null }));
 export const engineNow = (): AudioEngine | null => useEngine.getState().engine;
 
 let starting: Promise<AudioEngine> | null = null;
@@ -24,11 +25,11 @@ let starting: Promise<AudioEngine> | null = null;
 /** the audio engine; created the first time something needs it */
 export function getEngine(): Promise<AudioEngine> {
   if (starting) return starting;
-  const mode = useSettings.getState().latencyMode;
-  starting = AudioEngine.create(mode, assetManager).then(
+  const { latencyMode: mode, bufferSize: size } = useSettings.getState();
+  starting = AudioEngine.create(mode, assetManager, size).then(
     (e) => {
       connect(e);
-      useEngine.setState({ engine: e, failed: false, mode });
+      useEngine.setState({ engine: e, failed: false, started: { mode, size } });
       return e;
     },
     (err: unknown) => {

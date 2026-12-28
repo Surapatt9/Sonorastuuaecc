@@ -2,12 +2,15 @@ import { create } from 'zustand';
 import type { AudioEngine } from '@/audio/engine/engine';
 import { targetOf } from '@/audio/automation/targets';
 import type { PerformedNote, Wheel } from '@/audio/engine/performer';
+import type { Booth } from '@/audio/engine/booth';
 import { Capture, joinBlocks } from '@/audio/recording/capture';
 import { framed, INPUT_MESSAGES, InputError, InputStrip } from '@/audio/recording/inputs';
 import { encodeWav } from '@/audio/dsp/wav';
 import { addMove } from '@/model/automation';
 import { uid } from '@/model/id';
 import { addRecording, type RecordedPass } from '@/model/recording';
+import { clipEnd } from '@/model/clips';
+import { createTrack } from '@/model/project';
 import { barLength, dbToGain, secondsToBeats, snapBeats } from '@/model/time';
 import type { AutoPoint, Clip, Id, Project, Track } from '@/model/types';
 import { isQuotaError, storage } from '@/storage';
@@ -184,8 +187,10 @@ export interface LiveAudio {
   loopStart: number | null;
 }
 interface AudioJob {
+  /** the audio track it ends up on */
   track: Track;
-  strip: InputStrip;
+  /** an instrument that is recorded by its sound */
+  played?: { from: Id; booth: Booth; made: boolean };
   capture: Capture;
   latency: number;
   journal: string;
@@ -221,6 +226,36 @@ export function recordTargets(): Track[] {
   return sel ? [sel] : [];
 }
 
+/** the track sounds by itself, so its sound can be recorded */
+const sounds = (t: Track): boolean =>
+  t.type !== 'audio' && !!t.instrument && (t.type !== 'midi' || !t.midiOut || t.midiOut.type === 'internal');
+
+/** seconds between a moment of the song and the performance to it in the recording */
+function playedLatency(e: AudioEngine, t: Track, booth: Booth): number {
+  // an arpeggio stands on the grid and waits for slower tracks like everything else there
+  if (t.instrument?.arp?.enabled) return e.graph.trackLatency;
+  return booth.latency + e.transport.outputLatency + e.graph.latency;
+}
+/**
+ * The audio track for what is played on an instrument from `beat` on: the one of the last take while it is free there,
+ * else another one, so that playing over a part adds a layer.
+ */
+function trackForPlaying(from: Track, beat: number): { track: Track; made: boolean } {
+  const p = getProject()!;
+  const old = p.tracks.filter((t) => t.playedOn === from.id && t.clips.every((c) => clipEnd(c, p.bpm) <= beat + 1e-3)).at(-1);
+  if (old) return { track: old, made: false };
+  const track: Track = {
+    ...createTrack(p.tracks, { type: 'audio', name: `${from.name} Audio`, color: from.color }),
+    volume: from.volume,
+    pan: from.pan,
+    solo: from.solo,
+    playedOn: from.id,
+  };
+  const last = p.tracks.reduce((n, t, i) => (t.id === from.id || t.playedOn === from.id ? i : n), 0);
+  edit('บันทึกเสียง', (d) => void d.tracks.splice(last + 1, 0, track), { merge: midiKey, sticky: true });
+  return { track, made: true };
+}
+
 export async function startRecording(): Promise<void> {
   if (useRecording.getState().status !== 'idle' || !getProject()) return;
   watch();
@@ -248,7 +283,9 @@ export async function startRecording(): Promise<void> {
   }
   if (e.transport.rolling) e.transport.stop();
   const audio = targets.filter((t) => t.type === 'audio');
-  if (audio.length && !e.canRecord) {
+  const { instrumentRecord, monitorInstruments } = useSettings.getState();
+  const played = instrumentRecord === 'audio' ? targets.filter(sounds) : [];
+  if ((audio.length || played.length) && !e.canRecord) {
     toast('error', INPUT_MESSAGES.unsupported);
     fail();
     return;
@@ -263,6 +300,13 @@ export async function startRecording(): Promise<void> {
     fail();
     return;
   }
+  // what is played has to go to an instrument that is being recorded
+  if (played.length && !targets.some((t) => t.id === useUi.getState().track)) setUi({ track: played[0].id, effectsOf: played[0].id });
+  const booths = played.map((t) => {
+    const booth = e.graph.channel(t.id)!.openBooth()!;
+    booth.setMonitor(monitorInstruments);
+    return booth;
+  });
   await e.graph.ready().catch(() => {});
   const p = getProject();
   if (!p) {
@@ -275,10 +319,25 @@ export async function startRecording(): Promise<void> {
   jobs = audio.map((track, i) => {
     const strip = opened[i];
     const capture = new Capture(e.ctx, strip);
-    return { track, strip, capture, latency: inputLatency(e, strip), journal: uid(), seq: 0, queue: [], queued: 0, begun: false };
+    return { track, capture, latency: inputLatency(e, strip), journal: uid(), seq: 0, queue: [], queued: 0, begun: false };
+  });
+  played.forEach((track, i) => {
+    const booth = booths[i];
+    const capture = new Capture(e.ctx, booth);
+    jobs.push({
+      track,
+      played: { from: track.id, booth, made: false },
+      capture,
+      latency: playedLatency(e, track, booth),
+      journal: uid(),
+      seq: 0,
+      queue: [],
+      queued: 0,
+      begun: false,
+    });
   });
   for (const j of jobs) j.capture.start();
-  midiTracks = targets.filter((t) => t.type !== 'audio').map((t) => t.id);
+  midiTracks = targets.filter((t) => t.type !== 'audio' && !played.includes(t)).map((t) => t.id);
   liveNotes.clear();
   liveWheels.clear();
   for (const id of midiTracks) liveNotes.set(id, []);
@@ -299,6 +358,11 @@ export async function startRecording(): Promise<void> {
   livePasses.push({ time: t.startTime, beat: t.startBeat });
   const loop = p.loop.enabled && t.startBeat < p.loop.end ? p.loop.start : null;
   for (const j of jobs) {
+    if (j.played) {
+      const to = trackForPlaying(j.track, t.startBeat);
+      j.track = to.track;
+      j.played.made = to.made;
+    }
     const origin = Math.round((t.startTime + j.latency) * sr);
     j.capture.keepFrom = origin - Math.round(sr * 1.5);
     liveAudio.set(j.track.id, { capture: j.capture, startBeat: t.startBeat, originFrame: origin, bpm: p.bpm, loopStart: loop });
@@ -308,6 +372,7 @@ export async function startRecording(): Promise<void> {
   // a track that is played on its own keyboard while others are recorded joins the take
   const join = (id?: Id): Id[] => {
     if (!id) return midiTracks;
+    if (played.some((x) => x.id === id)) return [];
     if (!midiTracks.includes(id)) {
       midiTracks.push(id);
       liveNotes.set(id, []);
@@ -343,11 +408,11 @@ export async function startRecording(): Promise<void> {
       }
     },
   };
-  useRecording.setState({ status: 'recording', tracks: targets.map((x) => x.id) });
-  if (jobs.length)
+  useRecording.setState({ status: 'recording', tracks: [...new Set([...targets.map((x) => x.id), ...jobs.map((j) => j.track.id)])] });
+  if (audio.length)
     setTimeout(() => {
       for (const j of jobs)
-        if (j.capture.frames > sr && j.capture.live.every((v) => v === 0))
+        if (!j.played && j.capture.frames > sr && j.capture.live.every((v) => v === 0))
           toast('warning', `แทร็ก “${j.track.name}” ไม่มีสัญญาณเข้า ตรวจว่าไมค์ไม่ได้ปิดเสียงอยู่`);
     }, 3500);
 }
@@ -450,6 +515,17 @@ export function stopRecording(): Promise<void> {
   return stopping;
 }
 
+/** a file holds nothing above full scale, instruments may go beyond: make it fit and say by how many dB it has to be raised again */
+function fitIn(b: AudioBuffer): number {
+  const sides = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+  let peak = 0;
+  for (const x of sides) for (const v of x) peak = Math.max(peak, Math.abs(v));
+  if (peak < 0.99) return 0;
+  const k = 0.99 / peak;
+  for (const x of sides) for (let i = 0; i < x.length; i++) x[i] *= k;
+  return -20 * Math.log10(k);
+}
+
 async function finish(): Promise<void> {
   const e = await getEngine();
   const t = e.transport;
@@ -476,10 +552,12 @@ async function finish(): Promise<void> {
   let clipped = 0;
   for (const j of list) {
     await j.capture.stop(heard + j.latency + 0.02);
+    if (j.played) e.graph.channel(j.played.from)?.closeBooth();
     const live = liveAudio.get(j.track.id)!;
     const buffer = before ? null : j.capture.toBuffer();
     const p = getProject();
     if (buffer && p) {
+      const over = j.played ? fitIn(buffer) : 0;
       const cuts: RecordedPass[] = passes.map((x, i) => {
         const end = passes[i + 1]?.time ?? heard;
         const offset = Math.max(0, (Math.round((x.time + j.latency) * sr) - j.capture.firstFrame) / sr);
@@ -496,13 +574,14 @@ async function finish(): Promise<void> {
           if (!x) return;
           const r = addRecording(x.clips as Clip[], cuts, assetId, name, d.bpm, barLength(d.timeSignature));
           if (r) {
+            r.clip.gain = over;
             x.clips = r.clips;
             made = r.clip;
           }
         },
         { merge: midiKey, sticky: true },
       );
-      clipped += j.capture.clipped;
+      if (!j.played) clipped += j.capture.clipped;
       try {
         await stored;
         void storage().then((s) => s.journal.remove(j.journal));
@@ -522,7 +601,15 @@ async function finish(): Promise<void> {
             : 'เก็บไฟล์เสียงลงเครื่องไม่สำเร็จ กดดาวน์โหลดเก็บไว้ก่อน',
         );
       }
-    } else void storage().then((s) => s.journal.remove(j.journal));
+    } else {
+      void storage().then((s) => s.journal.remove(j.journal));
+      // nothing was played yet: the track that was made for it goes again
+      if (j.played?.made)
+        edit('บันทึกเสียง', (d) => void d.tracks.splice(0, d.tracks.length, ...d.tracks.filter((x) => x.id !== j.track.id)), {
+          merge: midiKey,
+          sticky: true,
+        });
+    }
     if (liveAudio.get(j.track.id) === live) liveAudio.delete(j.track.id);
   }
   for (const id of midi) liveNotes.delete(id);

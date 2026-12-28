@@ -118,7 +118,7 @@ test('dashboard with songs', async ({ page }) => {
     await home(page);
   });
 });
-for (const [n, category] of ['เปียโนและคีย์บอร์ด', 'ชุดกลอง', 'ซินธิไซเซอร์', 'จังหวะและคอร์ด', 'เสียงตัวอย่าง', 'ไฟล์'].entries())
+for (const [n, category] of ['เปียโนและคีย์บอร์ด', 'Glass & Crystal Keys', 'ชุดกลอง', 'ซินธิไซเซอร์', 'จังหวะและคอร์ด', 'เสียงตัวอย่าง', 'ไฟล์'].entries())
   test(`library, ${category}`, async ({ page }) => {
     test.setTimeout(150_000);
     await audit(page, n ? 'main' : 'body', async () => {
@@ -171,6 +171,9 @@ for (const [name, tool] of [
   ['Virtual Keyboard', /^Virtual Keyboard/],
   ['Pro Synth', /^Pro Synth/],
   ['Virtual Drum', /^Virtual Drum/],
+  ['Glass & Crystal Keys', /^Glass/],
+  ['Virtual Bass', /^Virtual Bass/],
+  ['Virtual Guitar', /^Virtual Guitar/],
   ['Metronome', /^Metronome/],
   ['Setlist', /^Setlist/],
 ] as const)
@@ -184,7 +187,7 @@ for (const [name, tool] of [
     },
     UNDER,
   );
-for (const hash of ['keys', 'synth', 'drums', 'metronome'])
+for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
   test(`page #${hash} without a song`, async ({ page }) => {
     test.setTimeout(150_000);
     await home(page);

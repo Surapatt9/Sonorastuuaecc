@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { assetUrl } from '@/audio/assets/url';
+import { BufferSize } from '../shared/BufferSize';
+import { RecordMode } from '../shared/RecordOptions';
 import type { LatencyMode } from '@/audio/engine/engine';
 import { SNAPS, type SnapId } from '@/model/time';
 import type { Project } from '@/model/types';
@@ -8,7 +10,7 @@ import { storage } from '@/storage';
 import { getEngine, useEngine } from '@/studio/engine';
 import { SHORTCUTS } from '@/studio/keys';
 import { formatBytes, removeUnused, unusedFiles } from '@/studio/library';
-import { flushSave, useProjects } from '@/studio/session';
+import { useProjects } from '@/studio/session';
 import { useMidi } from '@/studio/useInputs';
 import { setSettings, useSettings } from '@/store/settings';
 import { toast } from '@/store/toasts';
@@ -122,7 +124,7 @@ function Licences() {
 
 function SettingsBody() {
   const s = useSettings();
-  const { engine, mode } = useEngine();
+  const engine = useEngine((x) => x.engine);
   const midi = useMidi();
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -148,19 +150,14 @@ function SettingsBody() {
           />
         </Line>
         <p className="text-xs text-dim tabular-nums">
-          {engine ? `ตอนนี้หน่วงราว ${now} ms ที่ ${engine.ctx.sampleRate / 1000} kHz` : 'ระบบเสียงจะเปิดเมื่อเริ่มเล่น'}{' '}
-          {engine && mode !== s.latencyMode && (
-            <button
-              type="button"
-              className="rounded-xs text-accent-high underline underline-offset-4"
-              onClick={() => void flushSave().then(() => window.location.reload())}
-            >
-              โหลดหน้าใหม่เพื่อใช้ค่านี้
-            </button>
-          )}
+          {engine ? `ตอนนี้หน่วงราว ${now} ms ที่ ${engine.ctx.sampleRate / 1000} kHz` : 'ระบบเสียงจะเปิดเมื่อเริ่มเล่น'}
         </p>
+        <BufferSize />
       </Part>
       <Part title="บันทึกเสียง">
+        <Line label="บันทึกเครื่องดนตรีเป็น" hint="MIDI แก้โน้ตได้ทีหลัง Audio เก็บเสียงจริงหลังเอฟเฟกต์">
+          <RecordMode />
+        </Line>
         <Switch
           label="ลดเสียงก้องและเสียงรบกวน"
           hint="ให้เบราว์เซอร์ช่วยกรองเสียงพูด ปิดไว้เมื่ออัดเพลงเพื่อให้ได้เสียงธรรมชาติ"

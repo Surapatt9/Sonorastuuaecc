@@ -1,5 +1,5 @@
 import { AudioLines, FileAudio } from 'lucide-react';
-import { CATEGORIES, presetsIn } from '@/audio/instruments/presets';
+import { CATEGORIES, presetsIn, type InstrumentCategory } from '@/audio/instruments/presets';
 import { addTrack } from '@/studio/actions/tracks';
 import { pickFiles } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
@@ -7,10 +7,27 @@ import { openPanel, setUi } from '@/store/ui';
 import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
 import type { MenuEntry } from '@/ui/Menu';
 
-/** the four track types, with the sounds of instrument and drum tracks one level down */
+const sounds = (c: InstrumentCategory): MenuEntry[] =>
+  presetsIn(c).map((x) => ({
+    label: x.name,
+    run: () => {
+      addTrack({ type: c === 'drums' ? 'drum' : 'instrument', presetId: x.id });
+      openPanel('instrument');
+    },
+  }));
+/** one kind of instrument; more than one group of sounds goes another level down */
+function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEntry {
+  const Icon = CATEGORY_ICON[groups[0]];
+  return { label, note, icon: <Icon size={16} />, items: groups.length > 1 ? groups.map(group) : sounds(groups[0]) };
+}
+const group = (c: InstrumentCategory): MenuEntry => {
+  const Icon = CATEGORY_ICON[c];
+  return { label: CATEGORIES.find((x) => x.id === c)!.label, icon: <Icon size={15} />, items: sounds(c) };
+};
+
+/** the types of track, with their sounds one level down */
 export function addTrackItems(): MenuEntry[] {
-  const Drums = CATEGORY_ICON.drums;
-  const Keys = CATEGORY_ICON.keys;
+  const All = CATEGORY_ICON.more;
   return [
     {
       label: 'Audio Track',
@@ -21,36 +38,16 @@ export function addTrackItems(): MenuEntry[] {
         openPanel('instrument');
       },
     },
+    kind('Drum Track', 'ชุดกลอง ฉาบ และ Step Sequencer', ['drums']),
+    kind('Keyboard Track', 'เปียโน ออร์แกน Glass & Crystal Keys', ['keys', 'glass']),
+    kind('Bass Track', 'เบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส', ['bass']),
+    kind('Guitar Track', 'กีตาร์โปร่ง ไฟฟ้า คลีน แตก ไนลอน', ['guitar']),
+    kind('Synth Track', 'Lead, Pad, Pluck, Ambient และ Pro Synth', ['synth', 'pro']),
     {
       label: 'Instrument Track',
-      note: 'เปียโน เบส กีตาร์ ซินธ์ เครื่องสาย',
-      icon: <Keys size={16} />,
-      items: CATEGORIES.filter((c) => c.id !== 'drums').map((c): MenuEntry => {
-        const Icon = CATEGORY_ICON[c.id];
-        return {
-          label: c.label,
-          icon: <Icon size={15} />,
-          items: presetsIn(c.id).map((x) => ({
-            label: x.name,
-            run: () => {
-              addTrack({ type: 'instrument', presetId: x.id });
-              openPanel('instrument');
-            },
-          })),
-        };
-      }),
-    },
-    {
-      label: 'Drum Track',
-      note: 'กลองและ Step Sequencer',
-      icon: <Drums size={16} />,
-      items: presetsIn('drums').map((x) => ({
-        label: x.name,
-        run: () => {
-          addTrack({ type: 'drum', presetId: x.id });
-          openPanel('instrument');
-        },
-      })),
+      note: 'ทุกหมวด รวมเครื่องสายและเครื่องเป่า',
+      icon: <All size={16} />,
+      items: CATEGORIES.filter((c) => c.id !== 'drums').map((c) => group(c.id)),
     },
     {
       label: 'MIDI Track',

@@ -38,6 +38,7 @@ import { useWindows } from '@/store/windows';
 import { Select } from '@/ui/Fields';
 import { Menu } from '@/ui/Menu';
 import { TOOLS as WINDOWS } from '../../tools/registry';
+import { soundItems } from './soundItems';
 
 const S = 30;
 const I = 16;
@@ -81,13 +82,14 @@ export function ToolBar() {
       <Menu
         items={() => {
           const { open } = useWindows.getState();
-          return WINDOWS.map((t) => ({
+          const list = WINDOWS.map((t) => ({
             label: t.label,
             note: t.about,
             icon: <t.icon size={15} />,
             checked: !!open[t.id] || undefined,
             run: () => toggleTool(t.id),
           }));
+          return [...list, 'sep', ...soundItems()];
         }}
       >
         <button

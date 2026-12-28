@@ -7,6 +7,7 @@ import { useProject } from '@/store/project';
 import { setUi, useUi } from '@/store/ui';
 import { Button, IconButton } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
+import { RecordMode, RecordOptions } from '../shared/RecordOptions';
 
 /** which track of the song the instrument plays, and what to do with what was played */
 export function SourceBar({ kind, src, page, children }: { kind: SourceKind; src: Source; page?: boolean; children?: React.ReactNode }) {
@@ -18,7 +19,6 @@ export function SourceBar({ kind, src, page, children }: { kind: SourceKind; src
   const clip = lastClip(track);
   const recording = status === 'recording';
   const pick = (id: string): void => setUi({ track: id, effectsOf: id });
-  if (!song && page && !children) return null;
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 text-xs not-has-[button,select,svg]:hidden max-sm:px-2">
       {children}
@@ -53,6 +53,8 @@ export function SourceBar({ kind, src, page, children }: { kind: SourceKind; src
           แก้ไขใน Piano Roll
         </Button>
       )}
+      <RecordMode />
+      <RecordOptions />
       {!page && (
         <Button
           size="sm"

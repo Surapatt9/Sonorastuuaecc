@@ -5,6 +5,7 @@ import { memo, useState } from 'react';
 import { getPreset } from '@/audio/instruments/presets';
 import type { Track } from '@/model/types';
 import { exclusive, moveTrack, setTrack } from '@/studio/actions/tracks';
+import { roleOf } from '@/studio/roles';
 import { toggleArm, toggleMonitor, useRecording } from '@/studio/recording';
 import { retrySound, useSoundState } from '@/studio/useSound';
 import { openPanel, setUi, useUi } from '@/store/ui';
@@ -106,7 +107,7 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
   const large = height > 100;
   const icon = (
     <span
-      data-tip={compact ? undefined : 'ลากเพื่อเรียงแทร็ก'}
+      data-tip={compact ? roleOf(track) : `${roleOf(track)} ลากเพื่อเรียงแทร็ก`}
       className={clsx(
         'flex shrink-0 items-center justify-center rounded-sm text-well',
         compact ? 'size-6' : 'size-7 cursor-grab touch-none active:cursor-grabbing',
@@ -198,6 +199,7 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
                 openPanel('instrument');
               }}
             >
+              <span className="text-faint">{roleOf(track)} · </span>
               {track.type === 'audio'
                 ? track.input?.deviceLabel || 'ไมค์เริ่มต้น'
                 : track.type === 'midi' && track.midiOut?.type !== 'internal'

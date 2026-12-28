@@ -5,6 +5,7 @@ import { restValue, targetsOf } from '../automation/targets';
 import { write } from '../automate';
 import type { Instrument } from '../instruments/types';
 import { loadWorklet } from '../worklets/load';
+import { Booth } from './booth';
 import { EffectChain } from './chain';
 import { Meter } from './meter';
 import { InstrumentUnit } from './unit';
@@ -31,6 +32,8 @@ export class TrackChannel {
   /** seconds that notes and curves of this track have to be scheduled later than the song says */
   lead = 0;
   private readonly fader: GainNode;
+  /** open while this track's instrument is recorded as audio */
+  booth: Booth | null = null;
   /** volume and pan curves have their own nodes behind the fader; they exist once a curve does */
   private curve: { gain: GainNode; pan: StereoPannerNode } | null = null;
   private readonly dest: AudioNode;
@@ -66,6 +69,22 @@ export class TrackChannel {
     return this.unit?.instrument ?? null;
   }
 
+  /** what the hands of the player sound through */
+  get played(): Instrument | null {
+    return this.booth?.instrument ?? this.instrument;
+  }
+  openBooth(): Booth | null {
+    const t = this.track;
+    if (!this.booth && t?.instrument) this.booth = new Booth(this.ctx, { ...t, instrument: t.instrument }, this.bpm, this.fader);
+    return this.booth;
+  }
+  /** what still rings fades out by itself */
+  closeBooth(): void {
+    const b = this.booth;
+    this.booth = null;
+    if (b) setTimeout(() => b.dispose(), 4000);
+  }
+
   private set(a: AudioParam, v: number): void {
     if (!this.live || !this.track) a.value = v;
     else a.setTargetAtTime(v, this.ctx.currentTime, TAU);
@@ -79,6 +98,7 @@ export class TrackChannel {
     }
     if (!prev || prev.effects !== t.effects || this.bpm !== bpm) this.chain.sync(t.effects, bpm);
     if (prev?.instrument !== t.instrument || this.bpm !== bpm) this.syncInstrument(t.instrument, bpm);
+    if (this.booth && (prev?.effects !== t.effects || prev?.instrument !== t.instrument || this.bpm !== bpm)) this.booth.sync(t, bpm);
     if (prev?.automation !== t.automation) this.release(prev, t);
     this.track = t;
     this.audible = audible;
@@ -124,6 +144,7 @@ export class TrackChannel {
     const own = this.unit?.chain.latency ?? 0;
     // the sound reaches the fader later than it leaves the instrument
     const at = when + this.lead + (kind === 'volume' || kind === 'pan' ? this.latency : kind === 'fx' ? own : 0);
+    this.booth?.automate(kind, a, b, value, when + this.lead, own, jump);
     switch (kind) {
       case 'volume':
         write(this.curves().gain.gain, dbToGain(value), at, jump);
@@ -161,6 +182,7 @@ export class TrackChannel {
   cancelCurves(at: number): void {
     if (this.curve) for (const a of [this.curve.gain.gain, this.curve.pan.pan]) a.cancelScheduledValues(at);
     this.instrument?.cancelControl?.(at);
+    this.booth?.instrument.cancelControl?.(at);
   }
   /** can this curve do anything here? */
   has(target: string): boolean {
@@ -180,6 +202,7 @@ export class TrackChannel {
     const { ctx } = this;
     if (this.live) this.fader.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
     const end = () => {
+      this.booth?.dispose();
       this.unit?.dispose();
       this.chain.dispose();
       this.meter?.dispose();
@@ -286,11 +309,14 @@ export class MixGraph {
 
   /** resolves when every instrument has its sounds; rejects with the first one that failed */
   async ready(): Promise<void> {
-    await Promise.all([...this.channels.values()].map((c) => c.instrument?.ready));
+    await Promise.all([...this.channels.values()].flatMap((c) => [c.instrument?.ready, c.booth?.instrument.ready]));
   }
 
   stopNotes(t: number): void {
-    for (const c of this.channels.values()) c.instrument?.stopAll(t);
+    for (const c of this.channels.values()) {
+      c.instrument?.stopAll(t);
+      c.booth?.instrument.stopAll(t);
+    }
   }
   cancelCurves(t: number): void {
     for (const c of this.channels.values()) c.cancelCurves(t);

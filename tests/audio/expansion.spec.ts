@@ -330,6 +330,28 @@ test.describe('drum kits', () => {
     for (const k of r) expect(k).toEqual({ id: k.id, quiet: [], hot: [], same: [], dull: [] });
   });
 
+  test('a cymbal taken from another kit sounds as it does there', async ({ page }) => {
+    const r = await page.evaluate(async () => {
+      const hit = async (kit: string, note: number, from?: string) => {
+        const ctx = new OfflineAudioContext(2, 48000 * 2, 48000);
+        await H.loadWorklet(ctx, 'effects');
+        const inst = H.createInstrument(ctx, { ...H.instrumentFromPreset(kit), pads: from ? { [note]: { from } } : {} } as never, false);
+        await inst.ready;
+        inst.output.connect(ctx.destination);
+        inst.play(note, 110, 0.1, 0.1);
+        return (await ctx.startRendering()).getChannelData(0);
+      };
+      const diff = (a: Float32Array, b: Float32Array) => 20 * Math.log10(rms(a.map((v, i) => v - b[i])) / rms(b) + 1e-9);
+      const own = await hit('kit-studio', 49);
+      const rock = await hit('kit-909', 49);
+      const guest = await hit('kit-studio', 49, 'kit-909:49');
+      return { same: diff(guest, rock), other: diff(guest, own) };
+    });
+    // the same recording; only the master settings of the two kits may set them apart
+    expect(r.same).toBeLessThan(-6);
+    expect(r.other).toBeGreaterThan(-3);
+  });
+
   test('the channel of a drum really equalises, pans, compresses, sends to the room, mutes and solos', async ({ page }) => {
     const r = await page.evaluate(async () => {
       const hit = async (pads: Record<number, object>, velocities = [110], notes = [38]) => {
@@ -381,7 +403,7 @@ test.describe('drum kits', () => {
 
 test('every control of the glass keys changes the sound the way its name says, and notes are in tune', async ({ page }) => {
   const r = await page.evaluate(async () => {
-    const play = async (id: string, params: object, o: { velocity?: number; len?: number; pitch?: number } = {}) => {
+    const play = async (id: string, params: object, o: { velocity?: number; len?: number; pitch?: number; sounds?: number } = {}) => {
       const ctx = new OfflineAudioContext(2, 48000 * 5, 48000);
       await H.loadWorklet(ctx, 'effects');
       const s = H.instrumentFromPreset(id);
@@ -406,7 +428,7 @@ test('every control of the glass keys changes the sound the way its name says, a
       const db = (a: number, b: number) => 20 * Math.log10(rms(x, a * 48000, b * 48000) + 1e-9);
       const side = x.map((v, i) => v - y[i]);
       const mid = x.map((v, i) => v + y[i]);
-      const hz = 440 * 2 ** (((o.pitch ?? 72) - 69) / 12);
+      const hz = 440 * 2 ** (((o.sounds ?? o.pitch ?? 72) - 69) / 12);
       return {
         start: db(0, 0.02),
         early: db(0.05, 0.15),
@@ -441,7 +463,7 @@ test('every control of the glass keys changes the sound the way its name says, a
       soft: await play(id, {}, { velocity: 40 }),
       even: await play(id, { dynamics: 0 }, { velocity: 40 }),
       evenLoud: await play(id, { dynamics: 0 }),
-      up: await play(id, { transpose: 12 }, { pitch: 60 }),
+      up: await play(id, { transpose: 12 }, { pitch: 60, sounds: 72 }),
       pitches,
     };
   });

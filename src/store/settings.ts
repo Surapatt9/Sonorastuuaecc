@@ -37,6 +37,12 @@ export interface Settings {
   /** ms, added to the measured latency when recordings are placed */
   latencyOffset: number;
   latencyMode: LatencyMode;
+  /** samples per block; 0 follows `latencyMode` */
+  bufferSize: number;
+  /** playing an instrument records its notes, or its sound after the effects */
+  instrumentRecord: 'midi' | 'audio';
+  /** hear an instrument while its sound is recorded */
+  monitorInstruments: boolean;
   inputProcessing: boolean;
   inputDevice: string;
   inputDeviceLabel: string;
@@ -73,6 +79,9 @@ const DEFAULTS: Settings = {
   padNotes: {},
   latencyOffset: 0,
   latencyMode: 'interactive',
+  bufferSize: 0,
+  instrumentRecord: 'midi',
+  monitorInstruments: true,
   inputProcessing: false,
   inputDevice: '',
   inputDeviceLabel: '',

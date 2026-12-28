@@ -122,7 +122,7 @@ test('Virtual Drum: every piece and kit is heard and moves, keys can be chosen, 
   await page.getByRole('button', { name: 'เชื่อมต่อแพด MIDI' }).click();
   await expect(page.getByText('Test Controller')).toBeVisible();
   await ready(page);
-  for (const piece of ['Kick', 'Snare', 'Hi-Hat Closed', 'Hi-Hat Open', 'Crash', 'Ride', 'High Tom', 'Mid Tom', 'Floor Tom']) {
+  for (const piece of ['Kick', 'Snare', 'Hi-Hat Closed', 'Hi-Hat Open', 'Crash 16"', 'Ride', 'High Tom', 'Mid Tom', 'Floor Tom']) {
     const d = set.getByRole('button', { name: piece, exact: true });
     await expect(d, piece).toBeVisible();
     await silent(page, `${piece}: quiet before`);

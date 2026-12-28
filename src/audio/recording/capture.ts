@@ -1,8 +1,12 @@
-import type { InputStrip } from './inputs';
+/** anything that can be recorded: an input, or an instrument after its effects */
+export interface Source {
+  readonly channels: number;
+  readonly output: AudioNode;
+}
 
 export const LIVE_BUCKET = 512;
 
-/** Records one input strip as raw PCM. Blocks arrive about twelve times a second with the exact frame they begin at. */
+/** Records one source as raw PCM. Blocks arrive about twelve times a second with the exact frame they begin at. */
 export class Capture {
   readonly channels: number;
   /** context frame of the first sample kept */
@@ -20,7 +24,7 @@ export class Capture {
 
   constructor(
     private readonly ctx: AudioContext,
-    strip: InputStrip,
+    strip: Source,
   ) {
     this.channels = strip.channels;
     this.node = new AudioWorkletNode(ctx, 'sonora-recorder', {

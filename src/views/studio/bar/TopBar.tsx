@@ -38,6 +38,7 @@ import { Logo } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import { Meter, PeakReadout } from '@/ui/Meter';
 import { LibraryLink } from '../../songs/LibraryLink';
+import { RecordOptions } from '../../shared/RecordOptions';
 import { Clock, KeyButton, MetronomeControl, Signature, SongButton, Tempo, TransportButtons } from './Transport';
 
 export async function saveProjectFile(id: string): Promise<void> {
@@ -116,8 +117,8 @@ export function projectItems(project: Project, rename: () => void): MenuEntry[] 
 export function TopBar({ project, width }: { project: Project; width: number }) {
   const [renaming, rename] = useState(false);
   const busy = useRecording((s) => s.status !== 'idle');
-  const wide = width >= 1240;
-  const full = width >= 1090;
+  const wide = width >= 1290;
+  const full = width >= 1130;
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-panel px-2">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -157,6 +158,7 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
         </div>
       </div>
       <TransportButtons />
+      <RecordOptions />
       <Clock project={project} small={!full} />
       {full ? (
         <>

@@ -5,6 +5,7 @@ import { memo, useState } from 'react';
 import { EFFECTS } from '@/audio/effects/defs';
 import type { EffectInstance, Id, Project, Track } from '@/model/types';
 import { setMasterVolume, setTrack, toggleEffect } from '@/studio/actions/tracks';
+import { roleOf } from '@/studio/roles';
 import { kindOf } from '@/studio/sources';
 import { openTool } from '@/studio/tools';
 import { endGesture } from '@/store/project';
@@ -144,7 +145,9 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
           <PeakReadout source={track.id} className="h-[18px] min-w-10 rounded-xs bg-well px-1 text-dim" />
         </div>
         <div className="flex h-7 w-full shrink-0 items-center gap-1.5 rounded-xs px-1.5 text-well" style={{ background: track.color }}>
-          <TrackIcon track={track} size={13} />
+          <span data-tip={roleOf(track)} className="shrink-0">
+            <TrackIcon track={track} size={13} />
+          </span>
           <EditableText
             value={track.name}
             onCommit={(name) => setTrack(track.id, { name })}

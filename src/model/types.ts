@@ -189,6 +189,8 @@ export interface Track {
   automation?: AutoLane[];
   instrument?: InstrumentState;
   input?: AudioInputConfig;
+  /** audio track that holds what was played on this instrument track */
+  playedOn?: Id;
   midiOut?: MidiOutput;
 }
 

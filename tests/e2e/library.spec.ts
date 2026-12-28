@@ -11,7 +11,7 @@ const open = async (page: Page, category: string): Promise<void> => {
     .click();
 };
 
-for (const category of ['เปียโนและคีย์บอร์ด', 'ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'])
+for (const category of ['เปียโนและคีย์บอร์ด', 'Glass & Crystal Keys', 'ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'])
   test(`every sound of “${category}” plays: its example, the mouse and the computer keyboard`, async ({ page }) => {
     await open(page, category);
     const list = page.getByRole('list', { name: 'เสียงในหมวดนี้' });

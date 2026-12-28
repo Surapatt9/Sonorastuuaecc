@@ -90,8 +90,9 @@ export class AudioEngine {
     });
   }
 
-  static async create(latency: LatencyMode, assets: AssetManager): Promise<AudioEngine> {
-    const ctx = new AudioContext({ latencyHint: latency });
+  /** `buffer` asks for so many samples per block instead of leaving it to the browser */
+  static async create(latency: LatencyMode, assets: AssetManager, buffer = 0): Promise<AudioEngine> {
+    const ctx = new AudioContext({ latencyHint: buffer ? buffer / 48000 : latency });
     const [, rec] = await Promise.all([MixGraph.prepare(ctx), loadWorklet(ctx, 'recorder')]);
     return new AudioEngine(ctx, assets, rec);
   }
@@ -111,7 +112,7 @@ export class AudioEngine {
       return this.preview.instrument(t.sound);
     }
     const track = this.routed(t);
-    return (track && this.graph.channel(track.id)?.instrument) ?? null;
+    return (track && this.graph.channel(track.id)?.played) ?? null;
   }
   private stateOf(t: Target): InstrumentState | undefined {
     return 'sound' in t ? t.sound : this.routed(t)?.instrument;
