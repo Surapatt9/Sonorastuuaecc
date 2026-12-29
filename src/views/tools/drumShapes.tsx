@@ -74,16 +74,6 @@ export function Plate({
 }
 
 type Shape = (x: number, y: number, look: Look, uid: string) => ReactNode;
-const plate =
-  (rx: number, tilt = -6, o: { rivets?: boolean; curl?: boolean; more?: Shape } = {}): Shape =>
-  (x, y, l, uid) => (
-    <>
-      <g transform={`rotate(${tilt} ${x} ${y})`}>
-        <Plate x={x} y={y} rx={rx} ry={rx * 0.42} uid={uid} rivets={o.rivets} curl={o.curl} />
-      </g>
-      {o.more?.(x, y, l, uid)}
-    </>
-  );
 const drum =
   (rx: number, depth: number): Shape =>
   (x, y, l, uid) => {
@@ -103,32 +93,21 @@ const drum =
     );
   };
 const pad =
-  (text: string, foot = false): Shape =>
+  (text: string): Shape =>
   (x, y) => (
     <>
+      <rect x={x - 62} y={y - 40} width="124" height="80" rx="12" fill="#26282b" stroke="#45494e" strokeWidth="3" />
       <rect
-        x={x - 62}
-        y={y - 40}
-        width="124"
-        height="80"
-        rx="12"
-        fill={foot ? '#6d6962' : '#26282b'}
-        stroke={foot ? '#96918a' : '#45494e'}
-        strokeWidth="3"
+        x={x - 52}
+        y={y - 30}
+        width="104"
+        height="60"
+        rx="8"
+        fill="#17191b"
+        stroke="var(--color-accent)"
+        strokeOpacity="0.7"
+        strokeWidth="2"
       />
-      {!foot && (
-        <rect
-          x={x - 52}
-          y={y - 30}
-          width="104"
-          height="60"
-          rx="8"
-          fill="#17191b"
-          stroke="var(--color-accent)"
-          strokeOpacity="0.7"
-          strokeWidth="2"
-        />
-      )}
       <text x={x} y={y + 9} textAnchor="middle" fill="#e6e1d6" fontSize="26" fontWeight={600} className="pointer-events-none select-none">
         {text}
       </text>
@@ -175,7 +154,7 @@ const block =
     </>
   );
 
-/** what everything looks like that can be put around a set, drawn within 170 × 110 around its middle */
+/** what percussion looks like, drawn within 170 × 110 around its middle */
 export const SHAPES: Record<string, Shape> = {
   tambourine: (x, y, l) => (
     <>
@@ -244,34 +223,6 @@ export const SHAPES: Record<string, Shape> = {
   clap: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.metal} strokeWidth="3" />,
   sideStick: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.hoop} strokeWidth="3" />,
 
-  crash: plate(82, -8),
-  crash18: plate(85, 6),
-  crash20: plate(88, -7),
-  ride: plate(86, 5),
-  rideBell: plate(58, 0),
-  splash: plate(58, -5),
-  china: plate(82, 8, { curl: true }),
-  stack: plate(60, 3, { curl: true }),
-  sizzle: plate(80, 6, { rivets: true }),
-  crash14: plate(74, -8),
-  trash: plate(80, 7, { curl: true, rivets: true }),
-  smash: plate(86, 12),
-  splash8: plate(46, -6),
-  splash12: plate(66, 6),
-  china20: plate(88, -9, { curl: true }),
-  ride22: plate(88, 4),
-  cupChime: plate(34, 0),
-  zing: plate(76, -4, {
-    more: (x, y) => <path d={`M${x - 20} ${y - 30}L${x + 82} ${y + 18}`} stroke="#d6b27a" strokeWidth="8" strokeLinecap="round" />,
-  }),
-  roll: plate(80, 0, {
-    more: (x, y) => (
-      <>
-        {mallet(x - 40, y - 24, 28)}
-        {mallet(x + 40, y - 24, -28)}
-      </>
-    ),
-  }),
   concert: (x, y, l, uid) => (
     <>
       <g transform={`rotate(-62 ${x - 26} ${y})`}>
@@ -282,20 +233,6 @@ export const SHAPES: Record<string, Shape> = {
       </g>
     </>
   ),
-  reverse: plate(80, -6, {
-    more: (x, y) => (
-      <path
-        d={`M${x + 40} ${y + 22}a46 24 0 1 1 6 -30m3 -20l-1 23l-22 -4`}
-        fill="none"
-        stroke="#1c1a18"
-        strokeOpacity="0.75"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    ),
-  }),
-
   cowbellLow: cone(66),
   agogoHigh: cone(38),
   agogoLow: cone(50),
@@ -385,30 +322,11 @@ export const SHAPES: Record<string, Shape> = {
       <path d={`M${x + 2} ${y - 30}v12`} stroke="#1c1a18" strokeWidth="8" />
     </>
   ),
-
-  timbaleHigh: drum(60, 40),
-  timbaleLow: drum(72, 46),
-  congaHigh: drum(46, 74),
-  congaLow: drum(54, 78),
-  bongoHigh: drum(42, 38),
-  bongoLow: drum(52, 42),
-  taiko: drum(74, 62),
-  granCassa: (x, y, l, uid) => (
-    <>
-      <circle cx={x} cy={y} r="58" fill={l.shell} />
-      <circle cx={x} cy={y} r="50" fill={`url(#${uid}-head)`} stroke={l.hoop} strokeWidth="3" />
-      {mallet(x + 34, y - 6, -34)}
-    </>
-  ),
-  tomLow: drum(68, 56),
-  kickE: pad('Kick'),
-  snareE: pad('Snare'),
-  hatPedal: pad('Pedal', true),
 };
 const smaller =
   (shape: Shape): Shape =>
   (x, y, l, uid) => <g transform={`translate(${x} ${y - 16}) scale(0.74)`}>{shape(0, 0, l, uid)}</g>;
-/** the few that look different when they stand on their own, with their name below them */
+/** the few that look different when they hang on a stand, with their name below them */
 export const ALONE: Record<string, Shape> = {
   cabasa: smaller(SHAPES.cabasa),
   maracas: smaller(SHAPES.maracas),
@@ -420,17 +338,75 @@ export const ALONE: Record<string, Shape> = {
     </>
   ),
 };
-const PLATES = new Set(
-  ['crash', 'crash18', 'crash20', 'ride', 'rideBell', 'splash', 'china', 'stack', 'sizzle', 'crash14', 'trash', 'smash'].concat([
-    'splash8',
-    'splash12',
-    'china20',
-    'ride22',
-    'cupChime',
-    'zing',
-    'roll',
-    'reverse',
-  ]),
-);
-/** cymbals on a stand; they swing when they are hit */
-export const isPlate = (id: string): boolean => PLATES.has(id);
+
+/** a cymbal that can be added: half its width, how it hangs, and what lies on it */
+export interface PlateDef {
+  r: number;
+  tilt: number;
+  rivets?: boolean;
+  /** the upturned edge of a china */
+  curl?: boolean;
+  on?: (x: number, y: number) => ReactNode;
+}
+export const PLATES: Record<string, PlateDef> = {
+  crash: { r: 100, tilt: -8 },
+  crash18: { r: 102, tilt: 6 },
+  crash20: { r: 106, tilt: -7 },
+  ride: { r: 106, tilt: 5 },
+  rideBell: { r: 72, tilt: 0 },
+  splash: { r: 72, tilt: -5 },
+  china: { r: 100, tilt: 8, curl: true },
+  stack: { r: 74, tilt: 3, curl: true },
+  sizzle: { r: 98, tilt: 6, rivets: true },
+  crash14: { r: 96, tilt: -8 },
+  trash: { r: 98, tilt: 7, curl: true, rivets: true },
+  smash: { r: 104, tilt: 9 },
+  splash8: { r: 62, tilt: -6 },
+  splash12: { r: 80, tilt: 6 },
+  china20: { r: 106, tilt: -8, curl: true },
+  ride22: { r: 106, tilt: 4 },
+  cupChime: { r: 44, tilt: 0 },
+  zing: {
+    r: 94,
+    tilt: -4,
+    on: (x, y) => <path d={`M${x + 4} ${y - 34}L${x + 98} ${y - 4}`} stroke="#d6b27a" strokeWidth="8" strokeLinecap="round" />,
+  },
+  roll: {
+    r: 98,
+    tilt: 0,
+    on: (x, y) => (
+      <>
+        {mallet(x - 38, y - 16, 62)}
+        {mallet(x + 38, y - 16, -62)}
+      </>
+    ),
+  },
+  reverse: {
+    r: 96,
+    tilt: -6,
+    on: (x, y) => (
+      <path
+        d={`M${x + 44} ${y - 4}a46 20 0 1 0 -10 13m-6 -16l6 16l18 -3`}
+        fill="none"
+        stroke="#1c1a18"
+        strokeOpacity="0.7"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ),
+  },
+};
+/** a drum that can be added: half the width of its skin and how deep it is; it stands on the floor, or on legs */
+export const DRUMS: Record<string, { rx: number; depth: number; legs?: boolean }> = {
+  timbaleHigh: { rx: 82, depth: 50, legs: true },
+  timbaleLow: { rx: 92, depth: 56, legs: true },
+  congaHigh: { rx: 72, depth: 142 },
+  congaLow: { rx: 80, depth: 148 },
+  bongoHigh: { rx: 68, depth: 48, legs: true },
+  bongoLow: { rx: 78, depth: 52, legs: true },
+  taiko: { rx: 102, depth: 92 },
+  tomLow: { rx: 88, depth: 76, legs: true },
+};
+/** what stands on the floor, and is not hung on a stand like the rest */
+export const onFloor = (id: string): boolean => id in DRUMS || ['granCassa', 'kickE', 'snareE', 'hatPedal'].includes(id);

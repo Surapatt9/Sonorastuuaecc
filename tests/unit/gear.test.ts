@@ -4,7 +4,7 @@ import { KITS } from '@/audio/instruments/kits';
 import manifest from '@/audio/instruments/sample-manifest.json';
 import { kept } from '@/studio/actions/tracks';
 import { padKeyMap, PIECES, typedPad } from '@/studio/padKeys';
-import { SHAPES } from '@/views/tools/drumShapes';
+import { onFloor, PLATES, SHAPES } from '@/views/tools/drumShapes';
 
 const all = Object.fromEntries([...GEAR.map((x) => [x.id, true]), ...PIECES.map((x) => [x.id, true])]) as Record<string, boolean>;
 
@@ -15,7 +15,7 @@ describe('cymbals and percussion on a drum set', () => {
     );
     for (const { id, pad } of GEAR) {
       expect(names.has((pad.source as { sprite: string }).sprite), id).toBe(true);
-      expect(SHAPES[id], id).toBeTypeOf('function');
+      expect(id in PLATES || id in SHAPES || onFloor(id), id).toBe(true);
     }
     for (const id of Object.keys(KITS)) {
       const { pads } = kitOf(id, all);

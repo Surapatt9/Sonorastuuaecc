@@ -447,6 +447,9 @@ test('drums: cymbals and percussion are put on the set, swapped, played, recorde
     ['Cowbell', 56],
     ['Taiko', 87],
   ];
+  // it hangs among the cymbals, not in a row of its own
+  const top = async (name: string): Promise<number> => (await piece(name).boundingBox())!.y;
+  expect(await top('Splash 8"')).toBeLessThan(await top('High Tom'));
   for (const [name] of added) {
     await silent(page, `quiet before ${name}`);
     await press(page, piece(name));
@@ -531,6 +534,24 @@ test('the studio offers the virtual instruments, and the playing area can grow',
   expect((await saved(page)).tracks, 'the bass that is there is used again').toHaveLength(2);
 });
 
+test.describe('a phone on its side', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  test('the drum set has the room, also with cymbals added', async ({ page }) => {
+    await tapOutput(page);
+    await tool(page, 'drums');
+    await radio(page, 'ชุดกลองจำลอง');
+    await page.getByRole('button', { name: /^เพิ่มฉาบ\/อุปกรณ์/ }).tap();
+    for (const g of ['crash14', 'china20']) await page.locator(`[data-gear="${g}"]`).getByRole('button', { name: /^เพิ่ม/ }).tap();
+    await page.keyboard.press('Escape');
+    const set = page.getByRole('group', { name: /^ชุดกลอง ./ });
+    expect((await set.boundingBox())!.height).toBeGreaterThan(160);
+    const cymbal = set.getByRole('button', { name: 'Crash 14"', exact: true });
+    await silent(page, 'quiet before the cymbal');
+    await cymbal.tap();
+    await heard(page, 'a finger plays the added cymbal');
+  });
+});
+
 for (const [name, width, height] of [
   ['phone', 390, 844],
   ['tablet', 820, 1180],
@@ -574,6 +595,8 @@ for (const [name, width, height] of [
             expect(Math.min(at.width, at.height), `${name}: large enough for a finger`).toBeGreaterThanOrEqual(44);
             expect(at.x, name).toBeGreaterThanOrEqual(0);
             expect(at.x + at.width, name).toBeLessThanOrEqual(width);
+            const kick = (await page.locator('[data-key="36"]').boundingBox())!;
+            expect(at.y + at.height, `${name}: among the cymbals`).toBeLessThan(kick.y + 20);
             await silent(page, `quiet before ${name}`);
             await c.tap();
             await heard(page, `${name}: a finger plays it`);

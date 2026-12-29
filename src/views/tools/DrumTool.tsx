@@ -238,8 +238,10 @@ export function DrumTool({ page }: { page?: boolean }) {
   const full = w - (wide ? 336 : 0) >= 660;
   const drawn = drawnNotes(preset.source!, state.gear, full ? 'full' : 'small');
   const extra = kit.pads.filter((p) => !p.off && !drawn.has(p.note)).map((p) => p.note);
+  // a phone on its side
+  const low = h > 0 && h < 440;
   // on a small screen the set that was put together gets the room of the plain pads, until somebody asks for them
-  const crowded = !full && extra.length > 0 && extrasOf(preset.source!, state.gear, 'small').length > 0;
+  const crowded = extra.length > 0 && (low || (!full && extrasOf(preset.source!, state.gear, 'small').length > 0));
   const [rest, showRest] = useState(false);
   const drag = useRef<{ y: number; h: number } | null>(null);
   const [split, setSplit] = useState(0.44);
@@ -265,7 +267,7 @@ export function DrumTool({ page }: { page?: boolean }) {
       </section>
     </>
   );
-  const slim = w < 640 && !both;
+  const slim = (w < 640 || low) && !both;
   const chooser = <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={pick} />;
   const showKit = both || view === 'kit';
   const showSteps = both || view !== 'kit';
@@ -306,7 +308,7 @@ export function DrumTool({ page }: { page?: boolean }) {
           // one row of choices on a phone: the two ways to play, and what else there is to the drums
           <Segmented
             size="bar"
-            className="w-full"
+            className={w < 640 ? 'w-full' : 'min-w-80 flex-1'}
             label="มุมมองกลอง"
             value={view === 'kit' ? face : view}
             onChange={(v) => {

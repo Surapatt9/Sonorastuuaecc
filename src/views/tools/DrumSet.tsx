@@ -10,7 +10,8 @@ import { useSettings } from '@/store/settings';
 import { useUi } from '@/store/ui';
 import { useSize } from '@/ui/canvas';
 import { useDown, usePointers } from '../shared/Keyboard';
-import { ALONE, isPlate, lookOf, PERCUSSION, Plate, SHAPES, type Look } from './drumShapes';
+import { arrange, CYMBALS, ROOM, vacancies, type Placed, type Stage } from './drumLayout';
+import { ALONE, DRUMS, lookOf, onFloor, PERCUSSION, Plate, PLATES, SHAPES, type Look } from './drumShapes';
 
 interface PartProps {
   note: number;
@@ -57,6 +58,12 @@ function Hit({ note, name, selected, children }: { note: number; name: string; s
     </g>
   );
 }
+/** about how wide a name is; vowels and tone marks above and below a Thai letter take no room */
+const widthOf = (name: string, letter: string | undefined, fs: number): number =>
+  (name.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, '').length + (letter ? 1.8 : 0)) * 0.54 * fs;
+const Room = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => (
+  <rect x={x - w / 2} y={y - h / 2} width={w} height={h} fill="transparent" />
+);
 const FLASH = 'pointer-events-none fill-accent opacity-0 group-focus-visible/d:opacity-25';
 function Label({
   x,
@@ -190,6 +197,8 @@ function Cymbal({
   rivets,
   curl,
   low,
+  on,
+  cell,
 }: PartProps & {
   x: number;
   y: number;
@@ -197,20 +206,34 @@ function Cymbal({
   ry: number;
   tilt: number;
   part?: string;
+  /** what lies on it */ on?: React.ReactNode;
+  /** everything in this much room counts as a hit, so that a finger cannot miss */ cell?: { w: number; h: number };
   /** loose rivets near the edge */ rivets?: boolean;
   /** the upturned edge of a china */ curl?: boolean;
   /** the name sits lower, because the bell in the middle is hit on its own */ low?: boolean;
 }) {
   const ink = look.pads ? look.ink : '#2a2013';
+  // a name that is wider than the cymbal stands below it
+  const below = !!cell && widthOf(name, letter, fs) > rx * 1.4;
   return (
     <Hit note={note} name={name} selected={selected}>
+      {cell && <Room x={x} y={y + (below ? 10 : 0)} {...cell} />}
       <g data-part={part}>
         <g transform={`rotate(${tilt} ${x} ${y})`}>
           <Plate x={x} y={y} rx={rx} ry={ry} uid={uid} rivets={rivets} curl={curl} />
+          {on}
           <ellipse data-part="flash" cx={x} cy={y} rx={rx} ry={ry} className={FLASH} />
           {selected && <ellipse cx={x} cy={y} rx={rx + 2} ry={ry + 2} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
         </g>
-        <Label x={x} y={y + ry * (low ? 0.74 : 0.52) + fs * 0.3} fs={fs} ink={ink} name={name} letter={letter} flat />
+        <Label
+          x={x}
+          y={y + (below ? ry + fs * 1.05 : ry * (low ? 0.74 : 0.52) + fs * 0.3)}
+          fs={fs}
+          ink={below ? 'var(--color-ink)' : ink}
+          name={name}
+          letter={letter}
+          flat
+        />
       </g>
     </Hit>
   );
@@ -292,13 +315,14 @@ function HiHat({
   );
 }
 /** the bell of the ride, lying on the cymbal */
-function Bell({ x, y, note, name, letter, selected, look, fs, uid }: PartProps & { x: number; y: number }) {
+function Bell({ x, y, k = 1, note, name, letter, selected, look, fs, uid }: PartProps & { x: number; y: number; k?: number }) {
+  const at = { cx: x, cy: y, rx: 50 * k, ry: 21 * k };
   return (
     <Hit note={note} name={name} selected={selected}>
       <g data-part="small">
-        <ellipse cx={x} cy={y} rx="50" ry="21" fill={`url(#${uid}-bell)`} stroke="#000" strokeOpacity="0.35" strokeWidth="2" />
-        <ellipse data-part="flash" cx={x} cy={y} rx="50" ry="21" className={FLASH} />
-        {selected && <ellipse cx={x} cy={y} rx="51" ry="22" fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+        <ellipse {...at} fill={`url(#${uid}-bell)`} stroke="#000" strokeOpacity="0.35" strokeWidth="2" />
+        <ellipse data-part="flash" {...at} className={FLASH} />
+        {selected && <ellipse {...at} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
         <Label x={x} y={y + fs * 0.35} fs={fs * 0.9} ink={look.pads ? look.ink : '#2a2013'} name="Bell" letter={letter} flat />
       </g>
     </Hit>
@@ -380,10 +404,16 @@ function Box({
     </Hit>
   );
 }
-const Stand = ({ x, from, to, spread = 46 }: { x: number; from: number; to: number; spread?: number }) => (
-  <g stroke="#8d897f" strokeWidth="5" strokeLinecap="round" opacity="0.55" fill="none">
-    <path d={`M${x} ${from}V${to}`} />
-    <path d={`M${x} ${to - 44}l${-spread} 50M${x} ${to - 44}l${spread} 50`} strokeWidth="4" />
+/** a stand from what hangs on it to the floor; `foot` is where it stands, when that is not right below */
+const Stand = ({ x, from, to, spread = 40, foot = x }: { x: number; from: number; to: number; spread?: number; foot?: number }) => (
+  <path
+    d={`M${x} ${from}${foot === x ? '' : `L${foot} ${from + 64}`}V${to}M${foot} ${to - 44}l${-spread} 50M${foot} ${to - 44}l${spread} 50`}
+  />
+);
+/** all stands are one shape, so that they do not get brighter where they cross */
+const Stands = ({ children }: { children: React.ReactNode }) => (
+  <g stroke="#8d897f" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" fill="none">
+    {children}
   </g>
 );
 
@@ -478,68 +508,66 @@ const Paints = ({ uid, look }: { uid: string; look: Look }) => (
   </>
 );
 
-const CELL = { w: 196, h: 172 };
-/** where `n` more pieces go: beside the set or in front of it, whichever leaves everything larger */
-function around(n: number, base: { w: number; h: number }, w: number, h: number) {
-  const front = { left: 0, w: base.w, h: base.h + Math.ceil(n / Math.floor(base.w / CELL.w)) * CELL.h };
-  const rows = Math.floor(base.h / CELL.h);
-  const cols = Math.ceil(n / rows / 2);
-  // one column only when that is enough, else as many on the left as on the right
-  const one = n <= rows;
-  const side = { left: one ? 0 : cols * CELL.w, w: base.w + (one ? 1 : cols * 2) * CELL.w, h: base.h };
-  const size = (r: { w: number; h: number }): number => Math.min(w / r.w, h / r.h);
-  if (!n) return { left: 0, ...base, at: () => ({ x: 0, y: 0 }) };
-  if (size(front) >= size(side)) {
-    const per = Math.floor(base.w / CELL.w);
-    return {
-      ...front,
-      at: (i: number) => {
-        const row = Math.floor(i / per);
-        const inRow = Math.min(per, n - row * per);
-        const step = base.w / per;
-        return { x: base.w / 2 + (i - row * per - (inRow - 1) / 2) * step, y: base.h + (row + 0.5) * CELL.h };
-      },
-    };
+/** what was added stands in the set like the rest of it */
+function Added({ id, x, y, rx: most = Infinity, stage, ...p }: PartProps & Placed & { stage: Stage }) {
+  const { cell } = ROOM[stage];
+  const plate = PLATES[id];
+  if (plate) {
+    const rx = Math.min(plate.r, most);
+    return (
+      <Cymbal
+        {...p}
+        x={x}
+        y={y}
+        rx={rx}
+        ry={rx * 0.35}
+        tilt={plate.tilt}
+        rivets={plate.rivets}
+        curl={plate.curl}
+        on={plate.on?.(x, y)}
+        cell={cell}
+      />
+    );
   }
-  return {
-    ...side,
-    at: (i: number) => {
-      const right = one || i % 2 === 1;
-      const k = one ? i : Math.floor(i / 2);
-      const many = one ? n : right ? Math.floor(n / 2) : Math.ceil(n / 2);
-      const col = Math.floor(k / rows);
-      const inCol = Math.min(rows, many - col * rows);
-      const x = (col + 0.5) * CELL.w;
-      return { x: right ? base.w + x : -x, y: base.h / 2 + ((k % rows) - (inCol - 1) / 2) * (base.h / rows) };
-    },
-  };
-}
-/** a cymbal or percussion that was added; everything around it counts as a hit, so that a finger cannot miss */
-function Extra({ x, y, id, ...p }: PartProps & { x: number; y: number; id: string }) {
+  // rubber pads are nearly black; wood and brass next to them keep their own colours
+  const own: { look?: Look; uid?: string } = p.look.pads ? { look: PERCUSSION, uid: `${p.uid}x` } : {};
+  const drum = DRUMS[id];
+  if (drum) {
+    const { rx, depth, legs } = drum;
+    const ry = rx * 0.4;
+    const fs = Math.min(p.fs, (p.fs * rx * 1.84) / widthOf(p.name, undefined, p.fs));
+    return <Drum {...p} {...own} fs={fs} x={x} y={y - depth - (legs ? 54 : ry)} rx={rx} ry={ry} depth={depth} legs={legs} />;
+  }
+  if (id === 'granCassa') return <Kick {...p} {...own} x={x} y={y - 92} r={84} />;
+  if (id === 'kickE' || id === 'snareE')
+    return <Box {...p} x={x} y={y - 60} w={156} h={114} short={id === 'kickE' ? 'E-Kick' : 'E-Snare'} />;
+  if (id === 'hatPedal') return <Box {...p} x={x} y={y - 60} w={156} h={114} short="Pedal" foot />;
   const shape = ALONE[id] ?? SHAPES[id];
   if (!shape) return null;
   const label = `${p.name}${p.letter ? ` · ${p.letter}` : ''}`;
-  const plate = isPlate(id);
-  // rubber pads are nearly black; wood and brass next to them keep their own colours
-  const own = p.look.pads && !plate;
-  const look = own ? PERCUSSION : p.look;
-  const uid = own ? `${p.uid}x` : p.uid;
+  const fs = Math.min(p.fs, (p.fs * (cell.w - 14)) / widthOf(label, undefined, p.fs));
+  // the drawing above, the name below
+  const k = (cell.h - fs * 1.2) / 116;
   return (
     <Hit note={p.note} name={p.name} selected={p.selected}>
-      <rect
-        x={x - CELL.w / 2 + 4}
-        y={y - CELL.h / 2 + 3}
-        width={CELL.w - 8}
-        height={CELL.h - 6}
-        rx="12"
-        fill="transparent"
-        stroke={p.selected ? 'var(--color-ink)' : 'none'}
-        strokeWidth="2.5"
-      />
-      {plate && <path d={`M${x} ${y - 20}V${y + 50}`} stroke="#8d897f" strokeWidth="5" strokeLinecap="round" opacity="0.55" />}
-      <g data-part={plate ? 'cymbal' : 'small'}>{shape(x, y - 18, look, uid)}</g>
-      <ellipse data-part="flash" cx={x} cy={y - 18} rx="86" ry="58" className={FLASH} />
-      <Label x={x} y={y + 74} fs={Math.min(p.fs, (CELL.w - 14) / (label.length * 0.54))} ink="var(--color-ink)" name={label} />
+      <Room x={x} y={y} {...cell} />
+      <g data-part="small">
+        <g transform={`translate(${x} ${y - fs * 0.6}) scale(${k})`}>{shape(0, 0, own.look ?? p.look, own.uid ?? p.uid)}</g>
+      </g>
+      <ellipse data-part="flash" cx={x} cy={y - fs * 0.6} rx={86 * k} ry={56 * k} className={FLASH} />
+      {p.selected && (
+        <rect
+          x={x - 88 * k}
+          y={y - cell.h / 2 + 1}
+          width={176 * k}
+          height={cell.h - fs * 1.2}
+          rx="12"
+          fill="none"
+          stroke="var(--color-ink)"
+          strokeWidth="2.5"
+        />
+      )}
+      <Label x={x} y={y + cell.h / 2 - fs * 0.3} fs={fs} ink="var(--color-ink)" name={label} />
     </Hit>
   );
 }
@@ -634,10 +662,18 @@ export function DrumSet({
   };
   const pointers = usePointers(find, to);
   const all = full && !perc;
+  const stage: Stage = perc ? 'perc' : full ? 'full' : 'small';
   const drawn = useMemo(() => drawnNotes(preset.source!, gear, full ? 'full' : 'small'), [preset.source, gear, full]);
-  const extras = extrasOf(preset.source!, gear, full ? 'full' : 'small');
-  const base = { w: all ? 1240 : 1000, h: all ? 690 : 620 };
-  const room = around(extras.length, base, w, h);
+  const has = (p: Piece): boolean => drawn.has(pieces[p] ?? -1);
+  const { own, free } = vacancies(stage, gear ?? {}, has, (id) => id in PLATES);
+  const added = extrasOf(preset.source!, gear, full ? 'full' : 'small').filter((x) => !own(x.id));
+  const { placed, bounds } = arrange(
+    stage,
+    added.map(({ id }) => ({ id, kind: id in PLATES ? 'cymbal' : onFloor(id) ? 'floor' : 'stand', at: free(id) })),
+    { w, h },
+  );
+  const base = ROOM[stage];
+  const room = { w: bounds.r - bounds.l, h: bounds.b - bounds.t };
   const scale = Math.min(w / room.w, h / room.h) || 1;
   const fs = Math.min(all ? 23 : 26, Math.max(15, 11.5 / scale));
   const part = (note: number, name = ''): PartProps => ({
@@ -650,51 +686,71 @@ export function DrumSet({
     uid,
   });
   const at = (p: Piece): PartProps => part(pieces[p] ?? -1, PIECE_NAME[p]);
-  const has = (p: Piece): boolean => drawn.has(pieces[p] ?? -1);
+  const cymbals = (over: boolean): React.ReactNode =>
+    CYMBALS[stage]
+      .filter((c) => !!c.over === over && has(c.piece))
+      .map(({ piece, x, y, rx, ry, tilt }) => (
+        <Cymbal
+          key={piece}
+          {...at(piece)}
+          x={x}
+          y={y}
+          rx={rx}
+          ry={ry}
+          tilt={tilt}
+          low={piece === 'ride' && has('rideBell')}
+          curl={piece === 'stack' || piece === 'china'}
+          rivets={piece === 'sizzle'}
+        />
+      ));
+  const extra = (front: boolean): React.ReactNode =>
+    placed
+      .filter((p) => !!p.front === front)
+      .map((p) => {
+        const { pad } = added.find((x) => x.id === p.id)!;
+        return <Added key={p.id} {...part(pad.note, PIECE_NAME[p.id as Piece])} {...p} stage={stage} />;
+      });
   return (
     <div ref={box} className={clsx('relative min-h-0 min-w-0 touch-none overflow-hidden select-none', className)} {...pointers}>
       <div className="absolute inset-0">
         <svg
-          viewBox={`${-room.left} 0 ${room.w} ${room.h}`}
+          viewBox={`${bounds.l} ${bounds.t} ${room.w} ${room.h}`}
           role="group"
           aria-label={`ชุดกลอง ${preset.name}`}
           className="size-full [&_[data-part]]:[transform-box:fill-box] [&_[data-part]]:[transform-origin:center]"
         >
           <defs>
             <Paints uid={uid} look={look} />
-            {look.pads && extras.length > 0 && <Paints uid={`${uid}x`} look={PERCUSSION} />}
+            {look.pads && added.length > 0 && <Paints uid={`${uid}x`} look={PERCUSSION} />}
           </defs>
-          <ellipse cx={base.w / 2} cy={base.h - 60} rx={base.w * 0.47} ry="54" fill="var(--color-well)" />
+          <ellipse
+            cx={(bounds.l + bounds.r) / 2}
+            cy={(base.h - 114 + bounds.b - 6) / 2}
+            rx={room.w * 0.47}
+            ry={(bounds.b - 6 - base.h + 114) / 2}
+            fill="var(--color-well)"
+          />
+          <Stands>
+            {placed.map(({ id, x, y, pole }) => pole !== undefined && <Stand key={id} x={x} from={y} to={base.ground} foot={pole} />)}
+            {CYMBALS[stage].map(
+              (c) => c.pole && has(c.piece) && <Stand key={c.piece} x={c.pole.x} from={c.y} to={base.ground} spread={c.pole.spread} />,
+            )}
+            {!perc && <Stand x={all ? 150 : 118} from={300} to={base.ground} spread={38} />}
+            {stage === 'small' && <Stand x={266} from={420} to={566} />}
+          </Stands>
+          {extra(false)}
           {perc ? (
             <Percussion part={part} has={(note) => drawn.has(note)} />
           ) : all ? (
             <>
-              {(
-                [
-                  ['crash20', 140, 90, 40],
-                  ['crash', 320, 170, 44],
-                  ['splash', 470, 80, 30],
-                  ['crash18', 790, 90, 40],
-                  ['ride', 975, 205, 46],
-                  ['china', 1108, 80, 46],
-                  ['sizzle', 1128, 318, 34],
-                  ['hatClosed', 150, 340, 38],
-                ] as const
-              ).map(([p, x, from, spread]) => has(p) && <Stand key={x} x={x} from={from} to={626} spread={spread} />)}
               {has('kick') && <Kick {...at('kick')} x={600} y={500} r={look.kick * 0.98} />}
-              {has('crash20') && <Cymbal {...at('crash20')} x={142} y={84} rx={134} ry={44} tilt={-7} />}
-              {has('crash18') && <Cymbal {...at('crash18')} x={800} y={82} rx={120} ry={38} tilt={5} />}
-              {has('splash') && <Cymbal {...at('splash')} x={476} y={76} rx={74} ry={27} tilt={-4} />}
-              {has('crash') && <Cymbal {...at('crash')} x={322} y={172} rx={108} ry={36} tilt={-8} />}
-              {has('stack') && <Cymbal {...at('stack')} x={634} y={132} rx={72} ry={27} tilt={3} curl />}
-              {has('china') && <Cymbal {...at('china')} x={1108} y={78} rx={112} ry={38} tilt={9} curl />}
+              {cymbals(false)}
               {has('tomHigh') && <Drum {...at('tomHigh')} x={450} y={286} rx={78} ry={34} depth={60} />}
               {has('tomMid') && <Drum {...at('tomMid')} x={618} y={272} rx={82} ry={35} depth={66} />}
               {has('tomLow') && <Drum {...at('tomLow')} x={792} y={300} rx={88} ry={38} depth={76} />}
               {has('tomFloor') && <Drum {...at('tomFloor')} x={924} y={452} rx={112} ry={46} depth={126} legs />}
-              {has('ride') && <Cymbal {...at('ride')} x={978} y={212} rx={144} ry={50} tilt={7} low />}
+              {cymbals(true)}
               {has('rideBell') && <Bell {...at('rideBell')} x={978} y={204} />}
-              {has('sizzle') && <Cymbal {...at('sizzle')} x={1130} y={326} rx={102} ry={36} tilt={6} rivets />}
               {has('snare') && <Drum {...at('snare')} x={340} y={462} rx={106} ry={48} depth={52} />}
               {has('sideStick') && <SideStick {...at('sideStick')} x={340} y={522} />}
               <HiHat x={150} y={336} rx={122} ry={70} at={at} look={look} fs={fs} uid={uid} />
@@ -704,23 +760,20 @@ export function DrumSet({
             </>
           ) : (
             <>
-              {has('crash') && <Stand x={262} from={130} to={560} />}
-              {has('ride') && <Stand x={772} from={150} to={560} />}
-              <Stand x={118} from={270} to={560} spread={38} />
               {has('kick') && <Kick {...at('kick')} x={500} y={440} r={look.kick} />}
               {has('tomHigh') && <Drum {...at('tomHigh')} x={404} y={218} rx={84} ry={36} depth={66} />}
               {has('tomMid') && <Drum {...at('tomMid')} x={596} y={218} rx={90} ry={38} depth={74} />}
+              {has('tomLow') && <Drum {...at('tomLow')} x={792} y={238} rx={84} ry={34} depth={56} />}
               {has('tomFloor') && <Drum {...at('tomFloor')} x={776} y={378} rx={114} ry={46} depth={128} legs />}
-              <Stand x={266} from={420} to={566} spread={40} />
               {has('snare') && <Drum {...at('snare')} x={266} y={402} rx={104} ry={42} depth={50} />}
-              {has('crash') && <Cymbal {...at('crash')} x={262} y={122} rx={132} ry={38} tilt={-9} />}
-              {has('ride') && <Cymbal {...at('ride')} x={772} y={138} rx={148} ry={44} tilt={8} />}
+              {has('sideStick') && <SideStick {...at('sideStick')} x={266} y={456} />}
+              {cymbals(true)}
+              {has('ride') && has('rideBell') && <Bell {...at('rideBell')} x={772} y={130} k={1.3} />}
               <HiHat x={118} y={284} rx={110} ry={66} at={at} look={look} fs={fs} uid={uid} />
+              {has('hatPedal') && <Box {...at('hatPedal')} x={90} y={546} w={150} h={108} short="Pedal" foot />}
             </>
           )}
-          {extras.map(({ id, pad }, i) => (
-            <Extra key={id} {...part(pad.note, PIECE_NAME[id as Piece])} id={id} {...room.at(i)} />
-          ))}
+          {extra(true)}
         </svg>
       </div>
     </div>
