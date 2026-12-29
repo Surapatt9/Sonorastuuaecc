@@ -109,7 +109,7 @@ function FileRow({ a, canAdd, showWave }: { a: AssetMeta; canAdd: boolean; showW
           }}
           className={clsx(
             'flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-            playing ? 'bg-accent text-on-accent' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+            playing ? 'bg-accent text-on-accent' : 'text-dim hover:bg-hover hover:text-ink',
           )}
         >
           {busy ? (

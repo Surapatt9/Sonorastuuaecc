@@ -42,6 +42,10 @@ export function Button({
   );
 }
 
+/** a button in the bar above an instrument; a finger gets more of it than a mouse */
+export const BAR_BUTTON =
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 pointer-coarse:h-10';
+
 const TONE = {
   accent: 'bg-accent-low text-accent-high',
   copper: 'bg-copper-low text-copper',
@@ -93,7 +97,8 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   options: { value: T; label: ReactNode; tip?: string }[];
   label: string;
-  size?: 'sm' | 'md';
+  /** `bar` stands next to the buttons above an instrument */
+  size?: 'sm' | 'bar' | 'md';
   className?: string;
 }) {
   return (
@@ -119,7 +124,7 @@ export function Segmented<T extends string>({
           }}
           className={clsx(
             'flex flex-1 items-center justify-center gap-1.5 rounded-xs whitespace-nowrap transition-colors duration-150',
-            size === 'sm' ? 'h-6 px-2 text-2xs' : 'h-8 px-3 text-xs',
+            size === 'sm' ? 'h-6 px-2 text-2xs' : size === 'bar' ? 'h-7 px-2.5 text-xs pointer-coarse:h-9 max-sm:px-2' : 'h-8 px-3 text-xs',
             o.value === value ? 'bg-control font-semibold text-ink' : 'font-medium text-dim hover:text-ink',
           )}
         >

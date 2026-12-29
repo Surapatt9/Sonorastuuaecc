@@ -72,7 +72,7 @@ function Templates() {
   }, []);
   if (!mine.length) return null;
   return (
-    <section aria-label="Setlist Template" className="mt-6 rounded-lg border border-line bg-panel p-5 max-sm:p-4">
+    <section aria-label="Setlist Template" className="mt-6 rounded-lg bg-panel p-5 max-sm:p-4">
       <h2 className="text-sm font-semibold">Setlist Template ของฉัน</h2>
       <p className="mb-2 text-xs text-dim">กดเพื่อสร้างเซตลิสต์ใหม่จาก Template</p>
       <ul className="-mx-1">
@@ -124,7 +124,7 @@ export function SetlistsPage() {
       title="เซตลิสต์"
       aside={
         <>
-          <div className="rounded-lg border border-line bg-panel p-5">
+          <div className="rounded-lg bg-panel p-5">
             <NewSetlistForm titled onDone={done} />
           </div>
           <Templates />
@@ -153,7 +153,7 @@ export function SetlistsPage() {
       {!list ? (
         <div role="status" aria-label="กำลังโหลดเซตลิสต์" className="h-60 animate-pulse rounded-lg bg-panel" />
       ) : empty ? (
-        <section className="rounded-lg border border-line bg-panel p-7 max-sm:p-5">
+        <section className="rounded-lg bg-panel p-7 max-sm:p-5">
           <ListOrdered size={26} className="text-accent" />
           <h2 className="mt-3 text-lg font-semibold">จัดลำดับเพลงสำหรับซ้อมหรือขึ้นเวที</h2>
           <p className="mt-1 max-w-prose text-sm text-dim">

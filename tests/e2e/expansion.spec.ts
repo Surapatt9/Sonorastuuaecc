@@ -11,6 +11,7 @@ import {
   newSong,
   outputDb,
   panel,
+  recordAs,
   saved,
   silent,
   tapOutput,
@@ -28,11 +29,12 @@ test.describe.configure({ mode: 'parallel' });
 
 const songId = (page: Page): string => page.url().split('#studio-')[1];
 const strip = (page: Page): Locator => page.getByRole('group', { name: 'เพลงที่เปิดอยู่' });
-const rec = (page: Page): Locator => page.getByRole('group', { name: 'ควบคุมการเล่น' }).getByRole('button', { name: /^บันทึก/ });
-const recStop = (page: Page): Locator => page.getByRole('group', { name: 'ควบคุมการเล่น' }).getByRole('button', { name: 'หยุดบันทึก' });
+/** on the page of an instrument, or in the studio */
+const controls = (page: Page): Locator => strip(page).or(page.getByRole('group', { name: 'ควบคุมการเล่น' }));
+const rec = (page: Page): Locator => controls(page).getByRole('button', { name: /^บันทึก/ });
+const recStop = (page: Page): Locator => controls(page).getByRole('button', { name: 'หยุดบันทึก' });
 const ready = (page: Page): Promise<void> => expect(page.getByText(/กำลังโหลดเสียง/)).toHaveCount(0, { timeout: 15_000 });
-const mode = (page: Page, name: 'MIDI' | 'Audio'): Promise<void> =>
-  page.getByRole('radiogroup', { name: 'บันทึกเครื่องดนตรีเป็น' }).first().getByRole('radio', { name }).click();
+const mode = recordAs;
 async function tool(page: Page, hash: string): Promise<void> {
   await page.evaluate((h) => {
     location.hash = h;
@@ -213,8 +215,8 @@ test('sound that is recorded holds only what was played, after the effects, in t
   await take(true);
   const note = ((await saved(page)).tracks[0].clips[0] as MidiClip).notes[0];
   // the note of the clip sounds along, but nobody plays: the recording stays empty
-  await page.getByRole('button', { name: 'ตัวเลือกการบันทึก' }).click();
   await mode(page, 'Audio');
+  await page.getByRole('button', { name: 'ตัวเลือกการบันทึก' }).click();
   await page.getByRole('switch', { name: /^Monitor เครื่องดนตรี/ }).click();
   await page.keyboard.press('Escape');
   await take(false);

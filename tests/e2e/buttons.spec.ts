@@ -162,7 +162,8 @@ for (const [name, open] of [
       await page.goto('about:blank');
       await page.goto(url);
       await inStudio(page);
-      await page.getByRole('button', { name: open, exact: true }).click();
+      await page.getByRole('button', { name: 'มุมมองและตั้งค่า' }).click();
+      await page.getByRole('menuitem', { name: open }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     });
   });

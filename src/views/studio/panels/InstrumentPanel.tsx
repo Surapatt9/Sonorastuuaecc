@@ -1,6 +1,6 @@
 'use client';
 import { clsx } from 'clsx';
-import { AppWindow, BookmarkPlus, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { AppWindow, BookmarkPlus, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { kitOf } from '@/audio/instruments/gear';
 import {
@@ -13,7 +13,7 @@ import {
   SYNTH_GROUPS,
   type InstrumentPreset,
 } from '@/audio/instruments/presets';
-import { num, type NumberParam } from '@/model/params';
+import { num, type NumberParam, type ParamDef } from '@/model/params';
 import type { InstrumentState, PadState, ParamValue, Project, Track } from '@/model/types';
 import type { UserPreset } from '@/model/userPresets';
 import { kept, setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
@@ -24,9 +24,8 @@ import { openTool } from '@/studio/tools';
 import { useMidi } from '@/studio/useInputs';
 import { retrySound, useSoundState } from '@/studio/useSound';
 import { endGesture } from '@/store/project';
-import { toast } from '@/store/toasts';
 import type { ToolId } from '@/store/windows';
-import { Button, IconButton } from '@/ui/Button';
+import { BAR_BUTTON, Button, IconButton } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
 import { CATEGORY_ICON } from '@/ui/icons';
@@ -34,9 +33,10 @@ import { Knob } from '@/ui/Knob';
 import { formatPan } from '@/ui/level';
 import { Pop } from '@/ui/Overlay';
 import { ChordBar } from '../../play/ChordBar';
-import { KeyLearning, MidiOut, More, NoteLength } from '../../play/PlayBar';
+import { KeyLearning, PlayOptions, PlayRow } from '../../play/PlayBar';
 import { DrumFace, NeckBar, Surface, useFace, useNeckMode } from '../../play/Stage';
 import { DrumPads, PianoKeys, PlayControls } from '../../shared/Keyboard';
+import { MoreKnobs } from '../../shared/MoreKnobs';
 import { ParamControl, type Auto } from '../../shared/ParamControls';
 import { PresetShelf } from '../../shared/PresetShelf';
 import { PadMuteSolo, STRIP_KNOBS } from '../../tools/DrumMixer';
@@ -44,7 +44,7 @@ import { touched } from '../../tools/KeyboardTool';
 import { DrumSet } from '../../tools/DrumSet';
 import { GearChooser } from '../../tools/GearChooser';
 import { useLowOctave } from '../../tools/Fretboard';
-import { Playing, SustainButton, TouchControl, useTouch, Wheels } from '../../tools/play';
+import { Playing, SustainButton, useTouch, Wheels } from '../../tools/play';
 import { SynthView } from '../../tools/SynthTool';
 import { InputPanel } from './InputPanel';
 
@@ -53,8 +53,9 @@ const PAD_KNOBS: NumberParam[] = [
   num('pan', 'Pan', -1, 1, 0, { step: 0.02, origin: 0 }),
   num('tune', 'จูน', -12, 12, 0, { unit: 'st', step: 0.5, origin: 0 }),
   num('decay', 'ความยาว', 5, 100, 100, { unit: '%', step: 1 }),
-  ...STRIP_KNOBS,
 ];
+/** turned most often; the others are behind one button */
+const MAIN = new Set(['level', 'tone', 'attack', 'decay', 'sustain', 'release', 'tune', 'brightness', 'reverb']);
 
 /** knobs of any instrument; the same panel serves tracks and the library page */
 export function InstrumentKnobs({
@@ -71,12 +72,12 @@ export function InstrumentKnobs({
   const p = getPreset(state.presetId);
   const defs = ENGINE_PARAMS[p.engine];
   const params = resolveParams(state);
+  const control = (d: ParamDef) => <ParamControl key={d.key} def={d} params={params} auto={auto} onChange={onChange} onEnd={onEnd} />;
   if (p.engine !== 'synth')
     return (
       <div className="flex flex-wrap gap-x-1 gap-y-3">
-        {defs.map((d) => (
-          <ParamControl key={d.key} def={d} params={params} auto={auto} onChange={onChange} onEnd={onEnd} />
-        ))}
+        {defs.filter((d) => MAIN.has(d.key)).map(control)}
+        <MoreKnobs id="sound">{defs.filter((d) => !MAIN.has(d.key)).map(control)}</MoreKnobs>
       </div>
     );
   return (
@@ -87,7 +88,7 @@ export function InstrumentKnobs({
           <div className="flex flex-wrap gap-x-0.5 gap-y-2">
             {g.keys.map((k) => {
               const d = defs.find((x) => x.key === k);
-              return d && <ParamControl key={k} def={d} params={params} auto={auto} onChange={onChange} onEnd={onEnd} />;
+              return d && control(d);
             })}
           </div>
         </section>
@@ -108,6 +109,20 @@ export function PadKnobs({
 }) {
   const pad = state.pads?.[note];
   const name = kitOf(getPreset(state.presetId).source!, state.gear)?.pads.find((x) => x.note === note)?.name;
+  const knob = (d: NumberParam) => {
+    const k = d.key as Exclude<keyof PadState, 'mute' | 'solo' | 'from'>;
+    const v = k === 'decay' ? (pad?.decay ?? 1) * 100 : (pad?.[k] ?? d.default);
+    return (
+      <Knob
+        key={k}
+        def={d}
+        value={v}
+        onChange={(x) => onChange({ [k]: k === 'decay' ? x / 100 : x })}
+        onEnd={onEnd}
+        format={k === 'pan' ? formatPan : undefined}
+      />
+    );
+  };
   return (
     <section aria-label={`ปรับเสียง ${name}`}>
       <div className="mb-1 flex items-center gap-1 pl-2">
@@ -115,20 +130,8 @@ export function PadKnobs({
         <PadMuteSolo name={name ?? ''} pad={pad} onChange={onChange} onEnd={onEnd} />
       </div>
       <div className="flex flex-wrap gap-y-2">
-        {PAD_KNOBS.map((d) => {
-          const k = d.key as Exclude<keyof PadState, 'mute' | 'solo' | 'from'>;
-          const v = k === 'decay' ? (pad?.decay ?? 1) * 100 : (pad?.[k] ?? d.default);
-          return (
-            <Knob
-              key={k}
-              def={d}
-              value={v}
-              onChange={(x) => onChange({ [k]: k === 'decay' ? x / 100 : x })}
-              onEnd={onEnd}
-              format={k === 'pan' ? formatPan : undefined}
-            />
-          );
-        })}
+        {PAD_KNOBS.map(knob)}
+        <MoreKnobs id="pad">{STRIP_KNOBS.map(knob)}</MoreKnobs>
       </div>
     </section>
   );
@@ -269,34 +272,6 @@ function MidiRouting({ track, project }: { track: Track; project: Project }) {
     </div>
   );
 }
-export function MidiStatus({ pads }: { pads?: boolean }) {
-  const m = useMidi();
-  const what = pads ? 'แพด MIDI' : 'คีย์บอร์ด MIDI';
-  if (m.state === 'unsupported') return null;
-  if (m.state === 'ready')
-    return (
-      <span className="flex min-w-0 items-center gap-1.5 text-xs text-dim">
-        <i className={`size-2 shrink-0 rounded-full transition-colors ${m.active ? 'bg-accent' : 'bg-edge'}`} />
-        <span className="truncate">{m.inputs.length ? m.inputs.map((i) => i.name).join(', ') : `เสียบ${what}แล้วเล่นได้ทันที`}</span>
-      </span>
-    );
-  return (
-    <button
-      type="button"
-      className="rounded-xs text-left text-xs text-dim underline decoration-edge underline-offset-4 hover:text-ink"
-      onClick={() =>
-        void getEngine()
-          .then((e) => e.midi.connect())
-          .then((ok) => {
-            if (!ok) toast('warning', 'เบราว์เซอร์ปิดกั้น MIDI อยู่ อนุญาต MIDI ในการตั้งค่าของเว็บนี้แล้วกดอีกครั้ง');
-          })
-      }
-    >
-      เชื่อมต่อ{what}
-    </button>
-  );
-}
-
 /** the user's own sounds for this kind of instrument */
 function MyPresets({ src }: { src: Source }) {
   const kind = kindOf(src.preset.id);
@@ -380,6 +355,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
   const kind = kindOf(src.preset.id);
   const fretted = (kind === 'bass' || kind === 'guitar') && !(track.type === 'midi' && track.midiOut?.type !== 'internal') ? kind : null;
   const mode = useNeckMode(fretted);
+  const neck = useFace(fretted ?? 'bass');
   useLowOctave(fretted);
   const { state, preset } = src;
   const drum = preset.engine === 'drum';
@@ -396,7 +372,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
   const big = drum && face === 'kit';
   return (
     <div ref={box} className="flex min-h-0 flex-1 bg-base max-md:flex-col max-md:overflow-y-auto">
-      <div className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:p-2">
+      <div className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto bg-panel p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:overflow-visible max-md:p-2">
         {track.type === 'midi' && <MidiRouting track={track} project={project} />}
         {!remote && <PresetPicker track={track} preset={preset} name={src.name} compact={compact} />}
         {!remote && (
@@ -406,12 +382,6 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
           </div>
         )}
         <div className="mt-auto flex flex-col items-start gap-2 max-md:mt-0 max-md:empty:hidden">
-          {!compact && (
-            <>
-              <MidiStatus />
-              <MidiOut />
-            </>
-          )}
           {!remote && touched(state) && (
             <Button
               size="sm"
@@ -426,34 +396,37 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-panel px-3 py-1.5">
-          {!remote && drum && <DrumFace />}
+        <PlayRow>
+          {!remote && drum && <DrumFace short={compact} />}
           {!remote && drum && <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={setPadNote} />}
           {fretted && <NeckBar kind={fretted} />}
-          {!(compact && drum) && <PlayControls drum={drum} />}
-          {!drum && !remote && !compact && <KeyLearning box={box} to={src.to} learning={learning} onChange={learn} />}
-          <More narrow={tight}>
-            {!drum && !remote && (
-              <>
-                <SustainButton />
-                <NoteLength bare />
-              </>
-            )}
-            {tight && <TouchControl />}
-            {compact && (
-              <>
-                <MidiStatus />
-                <MidiOut />
-              </>
-            )}
-          </More>
-          {!remote && !compact && (
-            <Button size="sm" aria-pressed={showKnobs} onClick={() => tune(!showKnobs)} icon={<SlidersHorizontal size={13} />}>
-              {showKnobs ? 'ซ่อนปุ่มปรับเสียง' : 'ปรับเสียง'}
-            </Button>
+          {!(compact && drum) && <PlayControls drum={drum} plain />}
+          {!drum && !remote && <SustainButton />}
+          {learning ? (
+            <KeyLearning box={box} to={src.to} onDone={() => learn(false)} />
+          ) : drum || remote ? (
+            <span className="flex-1" />
+          ) : (
+            <Playing to={src.to} className="min-w-0 flex-1 justify-end" />
           )}
-          {!drum && !remote && <Playing to={src.to} className="min-w-24 flex-1 justify-end" />}
-        </div>
+          {!remote && !compact && (
+            <button
+              type="button"
+              aria-pressed={showKnobs}
+              onClick={() => tune(!showKnobs)}
+              className={clsx(BAR_BUTTON, showKnobs ? 'text-ink' : 'text-dim', 'hover:bg-control hover:text-ink')}
+            >
+              {showKnobs ? 'ซ่อนปุ่มปรับเสียง' : 'ปรับเสียง'}
+            </button>
+          )}
+          <PlayOptions
+            src={src}
+            drum={drum}
+            remote={remote}
+            neck={fretted && neck === 'neck' ? fretted : null}
+            onLearn={drum || remote || compact ? undefined : () => learn(true)}
+          />
+        </PlayRow>
         {drum && !remote ? (
           <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
             {big ? (
@@ -494,13 +467,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
           )
         )}
         {fretted && mode !== 'single' && (
-          <ChordBar
-            to={src.to}
-            songKey={project.key}
-            mode={mode}
-            narrow={tight}
-            className="shrink-0 border-t border-line bg-panel px-3 py-1.5"
-          />
+          <ChordBar to={src.to} songKey={project.key} mode={mode} narrow={tight} className="shrink-0 bg-panel px-3 pb-2" />
         )}
         {!drum && (
           <div
@@ -510,7 +477,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
                 ? 'min-h-40 flex-[2_0_10rem] max-md:h-60 max-md:flex-none md:max-h-[26rem]'
                 : showKnobs
                   ? compact
-                    ? 'h-44 shrink-0'
+                    ? 'h-60 shrink-0'
                     : 'h-[clamp(5.5rem,40%,11rem)] shrink-0'
                   : 'min-h-0 flex-1',
             )}

@@ -1,9 +1,10 @@
 'use client';
-import { SlidersHorizontal } from 'lucide-react';
+import { clsx } from 'clsx';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { SNAPS, type SnapId } from '@/model/time';
 import { useRecording } from '@/studio/recording';
 import { setSettings, useSettings } from '@/store/settings';
-import { IconButton, Segmented, Switch } from '@/ui/Button';
+import { BAR_BUTTON, IconButton, Segmented, Switch } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
 import { Pop } from '@/ui/Overlay';
 import { BufferSize } from './BufferSize';
@@ -34,16 +35,29 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
   </div>
 );
 /** everything about the next take, next to the record button */
-export function RecordOptions({ size = 30 }: { size?: number }) {
+export function RecordOptions({ size = 30, named }: { size?: number; /** say what an instrument is recorded as */ named?: boolean }) {
   const s = useSettings();
+  const kind = s.instrumentRecord === 'midi' ? 'MIDI' : 'Audio';
   return (
     <Pop
-      align="end"
+      align={named ? 'start' : 'end'}
       className="flex w-[21rem] flex-col gap-3"
       trigger={
-        <IconButton label="ตัวเลือกการบันทึก" size={size}>
-          <SlidersHorizontal size={15} />
-        </IconButton>
+        named ? (
+          <button
+            type="button"
+            aria-label={`ตัวเลือกการบันทึก: เก็บเป็น ${kind}`}
+            data-tip="ตัวเลือกการบันทึก: MIDI หรือ Audio นับเข้า และ Quantize"
+            className={clsx(BAR_BUTTON, 'gap-1 px-2! text-dim hover:bg-control hover:text-ink data-[state=open]:bg-control')}
+          >
+            {kind}
+            <ChevronDown size={13} strokeWidth={2.4} />
+          </button>
+        ) : (
+          <IconButton label="ตัวเลือกการบันทึก" size={size}>
+            <SlidersHorizontal size={15} />
+          </IconButton>
+        )
       }
     >
       <Row label="บันทึกเครื่องดนตรีเป็น">

@@ -393,7 +393,7 @@ function Empty({ left, width }: { left: number; width: number }) {
     <div className="sticky flex justify-center px-3 pt-[min(9vh,5rem)]" style={{ left, marginLeft: left, width }}>
       <div className="w-full max-w-md">
         <h2 className="text-xl font-semibold">เริ่มเพลงนี้ด้วยอะไรดี</h2>
-        <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-panel">
+        <ul className="mt-3 divide-y divide-line rounded-lg bg-panel">
           {starts.map((s) => (
             <li key={s.title}>
               <button type="button" onClick={s.run} className="row-hover group flex w-full items-center gap-3.5 px-4 py-3 text-left">

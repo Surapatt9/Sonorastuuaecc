@@ -1,17 +1,6 @@
 'use client';
 import { clsx } from 'clsx';
-import {
-  CopyPlus,
-  Download,
-  FolderHeart,
-  Grid3x3,
-  Keyboard as KeyboardIcon,
-  ListMusic,
-  PanelsTopLeft,
-  Play,
-  Plus,
-  Square,
-} from 'lucide-react';
+import { CopyPlus, Download, FolderHeart, Grid3x3, ListMusic, PanelsTopLeft, Play, Plus, SlidersHorizontal, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { drawnNotes, extrasOf, kitOf } from '@/audio/instruments/gear';
 import { DRUM_SETS, getPreset } from '@/audio/instruments/presets';
@@ -25,7 +14,7 @@ import { useSource, type Source } from '@/studio/sources';
 import { lastClip, loopClip, newPattern, openInStudio } from '@/studio/toolRecord';
 import { stop, useTransport } from '@/studio/transport';
 import { useProject } from '@/store/project';
-import { setSettings, useSettings } from '@/store/settings';
+import { useSettings } from '@/store/settings';
 import { toast } from '@/store/toasts';
 import { setUi, useUi } from '@/store/ui';
 import { Button, IconButton, Segmented } from '@/ui/Button';
@@ -34,14 +23,14 @@ import { Select } from '@/ui/Fields';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import { Pop } from '@/ui/Overlay';
 import { useDrumLearning } from '../play/learn';
-import { MidiOut, More, VolumeControl } from '../play/PlayBar';
-import { DrumFace, useFace } from '../play/Stage';
+import { Learning, PlayOptions, PlayRow } from '../play/PlayBar';
+import { DrumFace, setFace, useFace } from '../play/Stage';
 import { DrumPads, PlayControls } from '../shared/Keyboard';
 import { PresetShelf, SavePreset } from '../shared/PresetShelf';
 import { StepBar } from '../studio/editor/EditorPanel';
 import { StepSequencer } from '../studio/editor/StepSequencer';
 import { useSteps, type StepGrid } from '../studio/editor/steps';
-import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
+import { InstrumentKnobs, PadKnobs } from '../studio/panels/InstrumentPanel';
 import { CymbalLibrary } from './CymbalLibrary';
 import { DrumMixer, useDrumView } from './DrumMixer';
 import { DrumSet } from './DrumSet';
@@ -240,7 +229,6 @@ export function DrumTool({ page }: { page?: boolean }) {
   const { view, lower } = useDrumView();
   const setView = (v: typeof view): void => useDrumView.setState(v === 'kit' ? { view: v } : { view: v, lower: v });
   const [learning, learn] = useState(false);
-  const even = useSettings((s) => s.evenTouch);
   const own = useSettings((s) => Object.keys(s.padKeys).length + Object.keys(s.padNotes).length > 0);
   const note = kit.pads.some((p) => p.note === picked && !p.off) ? picked : kit.pads[0].note;
   const face = useFace('drums');
@@ -277,6 +265,8 @@ export function DrumTool({ page }: { page?: boolean }) {
       </section>
     </>
   );
+  const slim = w < 640 && !both;
+  const chooser = <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={pick} />;
   const showKit = both || view === 'kit';
   const showSteps = both || view !== 'kit';
   const part = both ? lower : view;
@@ -284,7 +274,12 @@ export function DrumTool({ page }: { page?: boolean }) {
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
       <SourceBar kind="drums" src={src} page={page}>
         {!wide && (
-          <Select label="ชุดกลอง" value={preset.id} onChange={(e) => src.pick(e.target.value)} className="h-[30px]! w-48">
+          <Select
+            label="ชุดกลอง"
+            value={preset.id}
+            onChange={(e) => src.pick(e.target.value)}
+            className="h-9! w-52 text-sm! max-sm:w-auto max-sm:flex-1"
+          >
             {!DRUM_SETS.includes(preset.id) && <option value={preset.id}>{preset.name}</option>}
             {DRUM_SETS.map((id) => (
               <option key={id} value={id}>
@@ -293,28 +288,12 @@ export function DrumTool({ page }: { page?: boolean }) {
             ))}
           </Select>
         )}
-        {showKit && <DrumFace />}
-        {showKit && <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={pick} />}
-        {!both && (
-          <Segmented
-            size="sm"
-            label="มุมมองกลอง"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'kit', label: 'ชุดกลอง' },
-              { value: 'steps', label: 'Pattern' },
-              { value: 'mixer', label: 'Drum Mixer' },
-              { value: 'cymbals', label: 'Cymbal Library' },
-            ]}
-          />
-        )}
         {!wide && (
           <Pop
-            align="start"
+            align="end"
             className="flex w-[21rem] flex-col gap-4"
             trigger={
-              <Button size="sm" className="h-[30px]!">
+              <Button size="sm" look="quiet" className="h-9!" icon={<SlidersHorizontal size={14} />}>
                 ปรับเสียง
               </Button>
             }
@@ -322,6 +301,45 @@ export function DrumTool({ page }: { page?: boolean }) {
             {tuning}
             <div className="border-t border-line pt-3">{shelf}</div>
           </Pop>
+        )}
+        {slim ? (
+          // one row of choices on a phone: the two ways to play, and what else there is to the drums
+          <Segmented
+            size="bar"
+            className="w-full"
+            label="มุมมองกลอง"
+            value={view === 'kit' ? face : view}
+            onChange={(v) => {
+              if (v === 'kit' || v === 'pads') setFace('drums', v);
+              setView(v === 'pads' ? 'kit' : v);
+            }}
+            options={[
+              { value: 'kit', label: 'ชุดกลอง', tip: 'ชุดกลองจำลอง' },
+              { value: 'pads', label: 'Pad', tip: 'Drum Pad' },
+              { value: 'steps', label: 'Pattern' },
+              { value: 'mixer', label: 'Mixer', tip: 'Drum Mixer' },
+              { value: 'cymbals', label: 'Cymbal', tip: 'Cymbal Library' },
+            ]}
+          />
+        ) : (
+          <>
+            {!both && (
+              <Segmented
+                size="bar"
+                label="มุมมองกลอง"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'kit', label: 'ชุดกลอง' },
+                  { value: 'steps', label: 'Pattern' },
+                  { value: 'mixer', label: 'Drum Mixer' },
+                  { value: 'cymbals', label: 'Cymbal Library' },
+                ]}
+              />
+            )}
+            {showKit && <DrumFace />}
+            {showKit && chooser}
+          </>
         )}
         <SoundStatus id={preset.id} />
         <ResetSound src={src} />
@@ -362,59 +380,29 @@ export function DrumTool({ page }: { page?: boolean }) {
                   className="shrink-0 grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))]! px-3 pb-2"
                 />
               )}
-              <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
-                <PlayControls drum />
-                <Button
-                  size="sm"
-                  aria-pressed={learning}
-                  look={learning ? 'primary' : 'normal'}
-                  icon={<KeyboardIcon size={14} />}
-                  onClick={() => {
-                    learn(!learning);
-                    if (!learning) setUi({ typing: true });
-                  }}
-                >
-                  {learning ? 'เสร็จแล้ว' : 'กำหนดปุ่ม'}
-                </Button>
-                {learning && own && (
-                  <Button
-                    size="sm"
-                    look="quiet"
-                    onClick={() => {
+              <PlayRow>
+                <PlayControls drum plain />
+                {slim && !learning && chooser}
+                {face === 'kit' && crowded && !learning && (
+                  <Button size="sm" look="quiet" aria-pressed={rest} icon={<Grid3x3 size={14} />} onClick={() => showRest(!rest)}>
+                    {rest ? 'ซ่อนแผ่นอื่น' : `อีก ${extra.length} ชิ้น`}
+                  </Button>
+                )}
+                {learning ? (
+                  <Learning
+                    hint={hint}
+                    own={own}
+                    onDone={() => learn(false)}
+                    onReset={() => {
                       resetPadKeys();
                       toast('info', 'คืนปุ่มกลองเป็นค่าเดิมแล้ว');
                     }}
-                  >
-                    คืนปุ่มเดิมทั้งหมด
-                  </Button>
+                  />
+                ) : (
+                  <span className="flex-1" />
                 )}
-                {face === 'kit' && crowded && (
-                  <Button size="sm" aria-pressed={rest} icon={<Grid3x3 size={14} />} onClick={() => showRest(!rest)}>
-                    {rest ? 'ซ่อนแผ่นอื่น' : `แผ่นอื่น ${extra.length} ชิ้น`}
-                  </Button>
-                )}
-                <More narrow={w < 640}>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={even}
-                    data-tip={even ? 'ทุกครั้งที่ตีดังเท่ากัน' : 'ตีกลางหนังดังกว่าตีขอบ'}
-                    onClick={() => setSettings({ evenTouch: !even })}
-                    className={clsx(
-                      'h-7 rounded-sm px-2 text-xs font-medium transition-colors',
-                      even ? 'bg-accent-low text-accent-high' : 'bg-control text-dim hover:bg-hover hover:text-ink',
-                    )}
-                  >
-                    ดังเท่ากันทุกครั้ง
-                  </button>
-                  <VolumeControl src={src} />
-                  <MidiStatus pads />
-                  <MidiOut />
-                </More>
-                <p role="status" className="min-w-0 flex-1 basis-52 text-xs text-accent-high">
-                  {hint}
-                </p>
-              </div>
+                <PlayOptions src={src} drum onLearn={() => learn(true)} />
+              </PlayRow>
             </div>
           )}
           {showSteps && (
@@ -475,10 +463,7 @@ export function DrumTool({ page }: { page?: boolean }) {
           )}
         </div>
         {wide && (
-          <aside
-            aria-label="เสียงกลอง"
-            className="flex w-[21rem] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-panel p-2.5"
-          >
+          <aside aria-label="เสียงกลอง" className="flex w-[21rem] shrink-0 flex-col gap-4 overflow-y-auto bg-panel p-2.5 pt-1">
             <div role="group" aria-label="ชุดกลอง" className="grid grid-cols-2 gap-0.5">
               {DRUM_SETS.map((id) => (
                 <KitButton key={id} id={id} active={preset.id === id} onPick={src.pick} />

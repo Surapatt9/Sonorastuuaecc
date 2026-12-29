@@ -62,7 +62,7 @@ export function SoundRow({ name, detail, playKey, onPlay, payload, onAdd, addLab
         <span
           className={clsx(
             'flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-            playing ? 'bg-accent text-on-accent' : 'bg-control text-dim group-hover:bg-hover group-hover:text-ink',
+            playing ? 'bg-accent text-on-accent' : 'text-dim group-hover:bg-hover group-hover:text-ink',
           )}
         >
           {(busy && !playing) || loading ? (

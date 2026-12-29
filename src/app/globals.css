@@ -9,20 +9,20 @@
   --color-raised: oklch(0.266 0.007 75);
   --color-control: oklch(0.312 0.008 75);
   --color-hover: oklch(0.362 0.009 75);
-  --color-line: oklch(0.302 0.007 75);
+  --color-line: oklch(0.286 0.006 75);
   --color-edge: oklch(0.415 0.01 75);
-  --color-ink: oklch(0.94 0.008 85);
+  --color-ink: oklch(0.925 0.008 85);
   --color-dim: oklch(0.775 0.01 80);
   --color-faint: oklch(0.675 0.01 80);
-  --color-accent: oklch(0.81 0.125 178);
-  --color-accent-high: oklch(0.88 0.11 178);
-  --color-accent-low: oklch(0.36 0.052 185);
+  --color-accent: oklch(0.8 0.106 180);
+  --color-accent-high: oklch(0.875 0.088 180);
+  --color-accent-low: oklch(0.335 0.04 187);
   --color-on-accent: oklch(0.2 0.035 185);
   --color-copper: oklch(0.79 0.125 62);
   --color-copper-low: oklch(0.38 0.055 60);
   --color-rec: oklch(0.63 0.215 25);
   --color-rec-high: oklch(0.77 0.14 25);
-  --color-rec-low: oklch(0.36 0.09 25);
+  --color-rec-low: oklch(0.33 0.068 25);
   --color-warn: oklch(0.84 0.14 88);
 
   --font-sans: 'Anuphan Variable', 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', ui-sans-serif, system-ui, sans-serif;
@@ -42,10 +42,10 @@
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.35;
 
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 9px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 
   --shadow-pop: 0 10px 28px -6px oklch(0.08 0 0 / 0.65), 0 2px 6px oklch(0.08 0 0 / 0.4);
   --shadow-clip: 0 6px 14px -4px oklch(0.08 0 0 / 0.6);
@@ -120,7 +120,7 @@
     cursor: pointer;
   }
   ::selection {
-    background: oklch(0.81 0.125 178 / 0.35);
+    background: oklch(0.8 0.106 180 / 0.35);
   }
   ::placeholder {
     color: var(--color-faint);

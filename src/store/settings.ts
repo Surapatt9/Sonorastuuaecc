@@ -83,6 +83,8 @@ export interface Settings {
   panelHeight: number;
   artist: string;
   seenTour: boolean;
+  /** parts of the page whose further controls stay in view */
+  open: string[];
 }
 const DEFAULTS: Settings = {
   metronome: false,
@@ -131,6 +133,7 @@ const DEFAULTS: Settings = {
   panelHeight: 0,
   artist: '',
   seenTour: false,
+  open: [],
 };
 const KEY = 'sonora.settings';
 

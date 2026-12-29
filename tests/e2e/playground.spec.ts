@@ -6,11 +6,13 @@ import {
   drag,
   expect,
   heard,
+  inOptions,
   inStudio,
   middle,
   newSong,
   panel,
   peak,
+  recordAs,
   saved,
   silent,
   tapOutput,
@@ -160,7 +162,7 @@ test('bass: the neck, a slide that does not pluck again, and the keyboard', asyn
   await silent(page, 'nothing hangs');
 
   await page.keyboard.press('Control+z');
-  await page.getByRole('switch', { name: 'Slide', exact: true }).click();
+  await inOptions(page, () => page.getByRole('switch', { name: /^Slide/ }).click());
   await record(page, async () => {
     await drag(page, await middle(fret(page, 3, 3)), await middle(fret(page, 3, 5)));
   });
@@ -272,17 +274,18 @@ test('note length, keys of our own, keys that are taken, and MIDI Out', async ({
   await virtual(page, 'Virtual Bass');
   await typing(page);
   await test.step('every note lasts as long as was chosen', async () => {
-    await page.getByLabel('ความยาวโน้ต').selectOption('1');
+    await inOptions(page, async () => void (await page.getByLabel('ความยาวโน้ต').selectOption('1')));
     await record(page, async () => {
       await page.keyboard.press('KeyA', { delay: 60 });
       await page.waitForTimeout(700);
     });
     const [n] = notes(await saved(page), 0);
     expect(n.duration).toBeCloseTo(1, 2);
-    await page.getByLabel('ความยาวโน้ต').selectOption('0');
+    await inOptions(page, async () => void (await page.getByLabel('ความยาวโน้ต').selectOption('0')));
     await page.keyboard.press('Control+z');
   });
   await test.step('a key of our own', async () => {
+    await page.getByRole('button', { name: 'ตัวเลือกการเล่น' }).click();
     await page.getByRole('button', { name: 'กำหนดปุ่ม' }).click();
     await press(page, fret(page, 3, 3));
     await page.keyboard.press('KeyR');
@@ -299,10 +302,12 @@ test('note length, keys of our own, keys that are taken, and MIDI Out', async ({
     await silent(page, 'and it ends');
   });
   await test.step('out to another synth', async () => {
+    await page.getByRole('button', { name: 'ตัวเลือกการเล่น' }).click();
     await page.getByRole('button', { name: 'MIDI Out' }).click();
     await page.getByRole('button', { name: 'เชื่อมต่ออุปกรณ์ MIDI' }).click();
     await page.getByLabel('อุปกรณ์ MIDI Out').selectOption({ label: 'Test Synth' });
     await page.getByLabel('MIDI Out Channel').selectOption('3');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await press(page, fret(page, 4, 0));
     await expect.poll(async () => (await sentMidi(page)).length).toBeGreaterThanOrEqual(2);
@@ -323,8 +328,7 @@ test('drums, bass and guitar: recorded as notes and as sound, layered, undone, p
   await tapOutput(page);
   await newSong(page, { name: 'วงเต็ม', bpm: 160, key: 'C' });
   const id = page.url().split('#studio-')[1];
-  const mode = (name: 'MIDI' | 'Audio'): Promise<void> =>
-    page.getByRole('radiogroup', { name: 'บันทึกเครื่องดนตรีเป็น' }).first().getByRole('radio', { name }).click();
+  const mode = (name: 'MIDI' | 'Audio'): Promise<void> => recordAs(page, name);
   const set = page.getByRole('group', { name: /^ชุดกลอง ./ });
   const kit = async (name: string): Promise<void> => press(page, set.getByRole('button', { name, exact: true }), 60);
   await virtual(page, 'Virtual Drum');
@@ -356,9 +360,7 @@ test('drums, bass and guitar: recorded as notes and as sound, layered, undone, p
   expect(p.tracks.map((t) => t.type)).toEqual(['drum', 'instrument', 'instrument']);
 
   await test.step('the same three as sound', async () => {
-    await page.getByRole('button', { name: 'ตัวเลือกการบันทึก' }).click();
     await mode('Audio');
-    await page.keyboard.press('Escape');
     await virtual(page, 'Virtual Drum');
     await record(page, () => kit('Snare'));
     await virtual(page, 'Virtual Bass');

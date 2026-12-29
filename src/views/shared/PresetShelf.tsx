@@ -149,7 +149,19 @@ export function SavePreset<K extends PresetKind>({
   );
 }
 
-export function StarButton({ on, name, onClick, size = 28 }: { on: boolean; name: string; onClick: () => void; size?: number }) {
+export function StarButton({
+  on,
+  name,
+  onClick,
+  size = 28,
+  calm,
+}: {
+  on: boolean;
+  name: string;
+  onClick: () => void;
+  size?: number;
+  /** only the chosen ones are in view until the mouse is on the row, a `group` */ calm?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -158,7 +170,8 @@ export function StarButton({ on, name, onClick, size = 28 }: { on: boolean; name
       onClick={onClick}
       style={{ width: size, height: size }}
       className={clsx(
-        'flex shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-hover',
+        'flex shrink-0 items-center justify-center rounded-sm transition hover:bg-hover',
+        calm && !on && 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
         on ? 'text-copper' : 'text-faint hover:text-ink',
       )}
     >

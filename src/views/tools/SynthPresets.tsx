@@ -122,7 +122,7 @@ export function SynthPresets({ src, className, onPicked }: { src: Source; classN
                     >
                       {p.name}
                     </button>
-                    <StarButton on={stars.includes(p.id)} name={p.name} onClick={() => toggleFavorite(p.id)} size={26} />
+                    <StarButton on={stars.includes(p.id)} name={p.name} onClick={() => toggleFavorite(p.id)} size={26} calm />
                   </li>
                 );
               })}

@@ -125,8 +125,8 @@ function Export({ project: p }: { project: Project }) {
                       aria-checked={on}
                       onClick={() => set({ format: f.id })}
                       className={clsx(
-                        'flex items-center gap-3.5 rounded-md border px-4 py-3 text-left transition-colors',
-                        on ? 'border-accent bg-accent-low' : 'border-line bg-panel hover:border-edge',
+                        'flex items-center gap-3.5 rounded-md px-4 py-3 text-left transition-colors',
+                        on ? 'bg-accent-low' : 'bg-panel hover:bg-raised',
                       )}
                     >
                       <span className={on ? 'text-accent-high' : 'text-dim'}>{f.icon}</span>
@@ -264,7 +264,7 @@ function Export({ project: p }: { project: Project }) {
                 </Field>
               )}
             </fieldset>
-            <aside className="sticky top-0 rounded-lg border border-line bg-panel p-5 max-lg:static max-sm:p-4">
+            <aside className="sticky top-0 rounded-lg bg-panel p-5 max-lg:static max-sm:p-4">
               {status === 'done' && result ? (
                 <Result r={result} onAgain={resetExport} />
               ) : (

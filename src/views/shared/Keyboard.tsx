@@ -13,7 +13,7 @@ import { noteKeyMap } from '@/studio/noteKeys';
 import { padKeyMap } from '@/studio/padKeys';
 import { useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
-import { IconButton } from '@/ui/Button';
+import { BAR_BUTTON, IconButton } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { mainTime } from '@/ui/focus';
 import { useLatest } from '@/ui/frame';
@@ -171,7 +171,11 @@ export function PianoKeys({
   const typing = useUi((s) => s.typing);
   const chosen = useSettings((s) => s.noteKeys);
   const flats = usesFlats(songKey);
-  const pcs = useMemo(() => scalePitchClasses(songKey), [songKey]);
+  // the notes of the key are marked, unless they are simply all white keys
+  const pcs = useMemo(() => {
+    const scale = scalePitchClasses(songKey);
+    return [...scale].some(isBlackKey) ? scale : new Set<number>();
+  }, [songKey]);
   const keys = useMemo(() => {
     const lo = preset.low - (isBlackKey(preset.low) ? 1 : 0);
     const hi = preset.high + (isBlackKey(preset.high) ? 1 : 0);
@@ -323,28 +327,29 @@ export function PlayControls({
   const { typing, octave } = useUi();
   const velocity = useSettings((s) => s.typingVelocity);
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
+    <div className="flex shrink-0 items-center gap-x-3 text-xs text-dim">
       <button
         type="button"
         role="switch"
         aria-checked={typing}
-        data-tip={drum ? 'กดปุ่ม A S D F… เพื่อตีกลอง' : 'กดปุ่ม A W S E D… เพื่อเล่นโน้ต'}
+        aria-label="เล่นด้วยคีย์บอร์ดคอม"
+        data-tip={`${typing ? 'ปิด' : 'เปิด'}การเล่นด้วยคีย์บอร์ดคอม ${drum ? 'ปุ่ม A S D F… ตีกลอง' : 'ปุ่ม A W S E D… เล่นโน้ต'}`}
         onClick={() => setUi({ typing: !typing })}
         className={clsx(
-          'flex h-7 items-center gap-1.5 rounded-sm px-2 font-medium transition-colors max-md:hidden',
-          typing ? 'bg-accent-low text-accent-high' : 'bg-control hover:bg-hover hover:text-ink',
+          BAR_BUTTON,
+          'w-9 px-0! max-md:hidden',
+          typing ? 'bg-accent-low text-accent-high' : 'hover:bg-control hover:text-ink',
         )}
       >
-        <KeyboardIcon size={15} />
-        เล่นด้วยคีย์บอร์ดคอม
+        <KeyboardIcon size={17} />
       </button>
       {!drum && (
         <span className="flex items-center gap-0.5">
-          <IconButton label="ลดคู่แปด" keys="Z" size={26} onClick={() => shiftOctave(-1)}>
+          <IconButton label="ลดคู่แปด" keys="Z" size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(-1)}>
             <ChevronLeft size={15} />
           </IconButton>
-          <span className="w-16 text-center tabular-nums">Octave {octave}</span>
-          <IconButton label="เพิ่มคู่แปด" keys="X" size={26} onClick={() => shiftOctave(1)}>
+          <span className="w-16 text-center whitespace-nowrap tabular-nums max-sm:w-14">Octave {octave}</span>
+          <IconButton label="เพิ่มคู่แปด" keys="X" size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(1)}>
             <ChevronRight size={15} />
           </IconButton>
         </span>

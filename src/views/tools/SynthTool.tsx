@@ -12,11 +12,11 @@ import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
 import { Pop } from '@/ui/Overlay';
 import { PianoKeys, PlayControls } from '../shared/Keyboard';
-import { MidiStatus } from '../studio/panels/InstrumentPanel';
+import { PlayOptions, PlayRow } from '../play/PlayBar';
 import { ParamControl, type Auto } from '../shared/ParamControls';
 import { EnvView, FilterView, LfoView, WaveView } from './graphs';
 import { ResetSound } from './KeyboardTool';
-import { Playing, SustainButton, TouchControl, TransposeControl, useKey, useTouch, Wheels } from './play';
+import { Playing, SustainButton, useKey, useTouch, Wheels } from './play';
 import { SourceBar } from './SourceBar';
 import { ArpPanel, FxPanel } from './SynthFx';
 import { SynthPresets, synthPresets } from './SynthPresets';
@@ -46,11 +46,7 @@ function Card({
   className?: string;
 }) {
   return (
-    <section
-      data-part={id}
-      aria-label={title}
-      className={clsx('flex min-w-0 scroll-mt-2 flex-col rounded-md border border-line bg-panel', className)}
-    >
+    <section data-part={id} aria-label={title} className={clsx('flex min-w-0 scroll-mt-2 flex-col rounded-md bg-panel', className)}>
       <header className="flex h-9 shrink-0 items-center gap-1.5 pr-1.5 pl-3">
         <h3 className={clsx('flex-1 truncate text-xs font-semibold', off && 'text-faint')}>{title}</h3>
         {right}
@@ -391,9 +387,9 @@ export function SynthView({
     <div ref={box} className={clsx('flex min-h-0 min-w-0 flex-1 flex-col bg-base', className)}>
       {bar}
       <div className="flex min-h-0 flex-1">
-        {side && <SynthPresets src={src} className="w-56 shrink-0 border-r border-line bg-panel" />}
+        {side && <SynthPresets src={src} className="w-56 shrink-0 bg-panel" />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2.5">
+          <div className="flex h-12 shrink-0 items-center gap-1 px-2.5">
             <AudioLines size={17} className="mr-1 shrink-0 text-accent max-sm:hidden" />
             <IconButton label="พรีเซ็ตก่อนหน้า" size={28} onClick={() => step(-1)}>
               <ChevronLeft size={16} />
@@ -449,21 +445,21 @@ export function SynthView({
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
+      <PlayRow>
         <PlayControls drum={false} plain />
-        <IconButton label={keys ? 'ซ่อนคีย์' : 'แสดงคีย์'} size={28} active={keys} onClick={() => show(!keys)}>
-          <Piano size={15} />
+        <SustainButton />
+        <Playing to={to} className="min-w-0 flex-1 justify-end" />
+        <IconButton
+          label={keys ? 'ซ่อนคีย์' : 'แสดงคีย์'}
+          size={32}
+          className="pointer-coarse:size-10!"
+          active={keys}
+          onClick={() => show(!keys)}
+        >
+          <Piano size={16} />
         </IconButton>
-        {h > 420 && (
-          <>
-            <TransposeControl />
-            <SustainButton />
-            <TouchControl />
-          </>
-        )}
-        <MidiStatus />
-        <Playing to={to} className="min-w-40 flex-1 justify-end" />
-      </div>
+        <PlayOptions src={src} />
+      </PlayRow>
       {keys && (
         <div className="flex shrink-0" style={{ height: Math.round(Math.min(170, Math.max(84, h * 0.23))) }}>
           <Wheels to={to} />

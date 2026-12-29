@@ -32,7 +32,8 @@ import { AppHeader } from '../shared/AppHeader';
 import { FileList } from '../shared/FileList';
 import { DrumPads, PianoKeys, PlayControls } from '../shared/Keyboard';
 import { GrooveList, HarmonyList, None, SampleList, searchPresets } from '../shared/SoundLists';
-import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
+import { MidiStatus } from '../play/PlayBar';
+import { InstrumentKnobs, PadKnobs } from '../studio/panels/InstrumentPanel';
 import { touched as touchedSound } from '../tools/KeyboardTool';
 import { Wheels } from '../tools/play';
 import { SynthControls } from '../tools/SynthTool';
@@ -97,10 +98,7 @@ export function LibraryPage() {
     <div className="flex h-dvh flex-col bg-base">
       <AppHeader />
       <div className="flex min-h-0 flex-1 max-md:flex-col">
-        <nav
-          aria-label="หมวดของคลัง"
-          className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-line bg-panel p-2.5 max-md:hidden"
-        >
+        <nav aria-label="หมวดของคลัง" className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto bg-panel p-2.5 max-md:hidden">
           {CATEGORIES.map((c) => {
             const I = CATEGORY_ICON[c.id];
             return nav(c.id, c.label, <I size={17} />, presetsIn(c.id).length);
@@ -203,7 +201,7 @@ function Preset({ p, on, onPick, state }: { p: InstrumentPreset; on: boolean; on
         }}
         className={clsx(
           'm-1 flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-          playing ? 'bg-accent text-on-accent' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+          playing ? 'bg-accent text-on-accent' : 'text-dim hover:bg-hover hover:text-ink',
         )}
       >
         {loading ? (

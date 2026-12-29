@@ -22,6 +22,9 @@ import {
 test.describe.configure({ mode: 'parallel' });
 /** move every control of a device away from where it stands */
 async function turnAll(page: Page, box: Locator, defs: ParamDef[], now: Params): Promise<void> {
+  // the knobs that are turned less often are behind one button
+  const more = box.getByRole('button', { name: /^ปุ่มปรับเสียงเพิ่มเติม/ });
+  if (await more.count()) await more.click();
   for (const d of defs) {
     if (d.kind === 'number') {
       const k = box.getByRole('slider', { name: d.label, exact: true }).first();

@@ -211,3 +211,19 @@ export const heard = (page: Page, message: string, above = -45): Promise<void> =
   expect.poll(() => outputDb(page), { message, timeout: 8000, intervals: [100] }).toBeGreaterThan(above);
 export const silent = (page: Page, message: string): Promise<void> =>
   expect.poll(() => outputDb(page), { message, timeout: 8000, intervals: [150] }).toBeLessThan(-70);
+
+/** does something in the choices beside the instrument that are set once in a while, and closes them again */
+export async function inOptions(page: Page, act: () => Promise<void>): Promise<void> {
+  await page.getByRole('button', { name: 'ตัวเลือกการเล่น' }).click();
+  await act();
+  await page.keyboard.press('Escape');
+}
+/** what playing an instrument is recorded as */
+export async function recordAs(page: Page, name: 'MIDI' | 'Audio'): Promise<void> {
+  await page
+    .getByRole('button', { name: /^ตัวเลือกการบันทึก/ })
+    .first()
+    .click();
+  await page.getByRole('radiogroup', { name: 'บันทึกเครื่องดนตรีเป็น' }).getByRole('radio', { name }).click();
+  await page.keyboard.press('Escape');
+}

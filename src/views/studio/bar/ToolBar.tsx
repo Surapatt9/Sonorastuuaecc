@@ -4,18 +4,17 @@ import {
   Combine,
   Copy,
   CopyPlus,
+  Ellipsis,
   Eraser,
   Keyboard,
   LayoutGrid,
   Library,
-  LocateFixed,
   Magnet,
   Maximize2,
   MousePointer2,
   Piano,
   Redo2,
   Repeat,
-  Rows3,
   Scissors,
   Settings2,
   SquareSplitHorizontal,
@@ -43,6 +42,11 @@ import { soundItems } from './soundItems';
 const S = 30;
 const I = 16;
 const Line = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-line" />;
+const HEIGHTS = [
+  ['compact', 'เตี้ย'],
+  ['normal', 'ปกติ'],
+  ['large', 'สูง'],
+] as const;
 const TOOLS: { id: Tool; label: string; icon: React.ReactNode }[] = [
   { id: 'select', label: 'เลือกและย้ายคลิป', icon: <MousePointer2 size={I} /> },
   { id: 'split', label: 'มีดตัดคลิป คลิกจุดที่จะตัด', icon: <Scissors size={I} /> },
@@ -66,7 +70,7 @@ export function ToolBar() {
     <div
       role="toolbar"
       aria-label="เครื่องมือตัดต่อ"
-      className="flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-panel px-2 [scrollbar-width:none]"
+      className="flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto bg-panel px-2 [scrollbar-width:none]"
     >
       <button
         type="button"
@@ -120,7 +124,7 @@ export function ToolBar() {
           label="Snap to Grid"
           value={snap}
           onChange={(e) => setSettings({ snap: e.target.value as SnapId })}
-          className="h-[30px]! w-[5.75rem] border-transparent! bg-control/60!"
+          className="h-[30px]! w-[5.75rem] border-transparent! bg-transparent! hover:bg-control!"
         >
           {SNAPS.map((s) => (
             <option key={s.id} value={s.id}>
@@ -129,31 +133,48 @@ export function ToolBar() {
           ))}
         </Select>
       </label>
-      <Line />
-      <IconButton size={S} label="ตัด" keys={`${MOD} X`} disabled={none} onClick={cutClips}>
-        <Scissors size={I} className="-rotate-90" />
-      </IconButton>
-      <IconButton size={S} label="คัดลอก" keys={`${MOD} C`} disabled={none} onClick={() => copyClips(clips)}>
-        <Copy size={I} />
-      </IconButton>
-      <IconButton size={S} label="วางที่ตำแหน่งเล่น" keys={`${MOD} V`} disabled={!clipboard.length} onClick={() => pasteClips(position())}>
-        <ClipboardPaste size={I} />
-      </IconButton>
-      <IconButton size={S} label="ทำซ้ำต่อท้าย" keys={`${MOD} D`} disabled={none} onClick={() => duplicateClips(clips)}>
-        <CopyPlus size={I} />
-      </IconButton>
       <IconButton size={S} label="แบ่งคลิปที่ตำแหน่งเล่น" keys="S" onClick={splitHere}>
         <SquareSplitHorizontal size={I} />
       </IconButton>
-      <IconButton size={S} label="วนซ้ำคลิป" keys="G" active={loops} tone="copper" disabled={none} onClick={() => toggleLoop(clips)}>
-        <Repeat size={I} />
-      </IconButton>
-      <IconButton size={S} label="รวมคลิป MIDI" disabled={!mergeable} onClick={() => mergeClips(clips)}>
-        <Combine size={I} />
-      </IconButton>
-      <IconButton size={S} label="ลบคลิป" keys="Del" disabled={none} onClick={() => deleteClips(clips)}>
-        <Trash2 size={I} />
-      </IconButton>
+      {(!none || clipboard.length > 0) && (
+        // what can be done with the chosen clips comes and goes with them
+        <div role="group" aria-label="คลิปที่เลือก" className="flex shrink-0 animate-pop items-center gap-0.5">
+          <Line />
+          {!none && (
+            <>
+              <IconButton size={S} label="ตัด" keys={`${MOD} X`} onClick={cutClips}>
+                <Scissors size={I} className="-rotate-90" />
+              </IconButton>
+              <IconButton size={S} label="คัดลอก" keys={`${MOD} C`} onClick={() => copyClips(clips)}>
+                <Copy size={I} />
+              </IconButton>
+            </>
+          )}
+          {clipboard.length > 0 && (
+            <IconButton size={S} label="วางที่ตำแหน่งเล่น" keys={`${MOD} V`} onClick={() => pasteClips(position())}>
+              <ClipboardPaste size={I} />
+            </IconButton>
+          )}
+          {!none && (
+            <>
+              <IconButton size={S} label="ทำซ้ำต่อท้าย" keys={`${MOD} D`} onClick={() => duplicateClips(clips)}>
+                <CopyPlus size={I} />
+              </IconButton>
+              <IconButton size={S} label="วนซ้ำคลิป" keys="G" active={loops} tone="copper" onClick={() => toggleLoop(clips)}>
+                <Repeat size={I} />
+              </IconButton>
+              {mergeable && (
+                <IconButton size={S} label="รวมคลิป MIDI" onClick={() => mergeClips(clips)}>
+                  <Combine size={I} />
+                </IconButton>
+              )}
+              <IconButton size={S} label="ลบคลิป" keys="Del" onClick={() => deleteClips(clips)}>
+                <Trash2 size={I} />
+              </IconButton>
+            </>
+          )}
+        </div>
+      )}
       <span className="min-w-3 flex-1" />
       <IconButton size={S} label="ซูมออก" keys="−" onClick={() => timeline.zoom(1 / 1.4)}>
         <ZoomOut size={I} />
@@ -164,26 +185,23 @@ export function ToolBar() {
       <IconButton size={S} label="เห็นทั้งเพลง" keys="F" onClick={() => timeline.fit()}>
         <Maximize2 size={15} />
       </IconButton>
-      <IconButton
-        size={S}
-        label={`ความสูงแทร็ก: ${trackSize === 'compact' ? 'เตี้ย' : trackSize === 'normal' ? 'ปกติ' : 'สูง'}`}
-        onClick={() => setSettings({ trackSize: trackSize === 'compact' ? 'normal' : trackSize === 'normal' ? 'large' : 'compact' })}
+      <Menu
+        align="end"
+        items={() => [
+          { heading: 'ความสูงแทร็ก' },
+          ...HEIGHTS.map(([id, label]) => ({ label, checked: trackSize === id, run: () => setSettings({ trackSize: id }) })),
+          'sep',
+          { label: 'เลื่อนตามตำแหน่งเล่น', checked: follow, run: () => setSettings({ follow: !follow }) },
+          'sep',
+          { label: 'หน้าคลังเครื่องดนตรี', icon: <Piano size={15} />, run: () => go({ page: 'library' }) },
+          { label: 'คีย์ลัด', keys: '?', icon: <Keyboard size={15} />, run: () => setUi({ dialog: 'shortcuts' }) },
+          { label: 'ตั้งค่า', icon: <Settings2 size={15} />, run: () => setUi({ dialog: 'settings' }) },
+        ]}
       >
-        <Rows3 size={I} />
-      </IconButton>
-      <IconButton size={S} label="เลื่อนตามตำแหน่งเล่น" active={follow} onClick={() => setSettings({ follow: !follow })}>
-        <LocateFixed size={I} />
-      </IconButton>
-      <Line />
-      <IconButton size={S} label="หน้าคลังเครื่องดนตรี" onClick={() => go({ page: 'library' })}>
-        <Piano size={I} />
-      </IconButton>
-      <IconButton size={S} label="คีย์ลัด" keys="?" onClick={() => setUi({ dialog: 'shortcuts' })}>
-        <Keyboard size={17} />
-      </IconButton>
-      <IconButton size={S} label="ตั้งค่า" onClick={() => setUi({ dialog: 'settings' })}>
-        <Settings2 size={I} />
-      </IconButton>
+        <IconButton size={S} label="มุมมองและตั้งค่า">
+          <Ellipsis size={18} />
+        </IconButton>
+      </Menu>
     </div>
   );
 }

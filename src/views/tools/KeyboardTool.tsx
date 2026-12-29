@@ -24,13 +24,13 @@ import { useState } from 'react';
 import { Select } from '@/ui/Fields';
 import { Knob } from '@/ui/Knob';
 import { ChordBar } from '../play/ChordBar';
-import { KeyLearning, MidiOut, More, NoteLength, VolumeControl } from '../play/PlayBar';
-import { NeckBar, Surface, useNeckMode } from '../play/Stage';
+import { KeyLearning, PlayOptions, PlayRow } from '../play/PlayBar';
+import { NeckBar, Surface, useFace, useNeckMode } from '../play/Stage';
 import { PlayControls } from '../shared/Keyboard';
-import { MidiStatus } from '../studio/panels/InstrumentPanel';
+import { MoreKnobs } from '../shared/MoreKnobs';
 import { ParamKnob, type Auto } from '../shared/ParamControls';
 import { PresetShelf, StarButton } from '../shared/PresetShelf';
-import { ChordRow, KeyChoice, Playing, SustainButton, TouchControl, TransposeControl, useKey, useTouch, Wheels } from './play';
+import { ChordRow, KeyChoice, Playing, SustainButton, useKey, useTouch, Wheels } from './play';
 import { useLowOctave } from './Fretboard';
 import { SourceBar } from './SourceBar';
 
@@ -105,7 +105,7 @@ function Sound({ id, active, onPick }: { id: string; active: boolean; onPick: (i
   const p = getPreset(id);
   const star = useFavorite(id);
   return (
-    <li className={clsx('flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
+    <li className={clsx('group flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
       <button
         type="button"
         aria-pressed={active}
@@ -115,7 +115,7 @@ function Sound({ id, active, onPick }: { id: string; active: boolean; onPick: (i
       >
         {p.name}
       </button>
-      <StarButton on={star} name={p.name} onClick={() => toggleFavorite(id)} size={26} />
+      <StarButton on={star} name={p.name} onClick={() => toggleFavorite(id)} size={26} calm />
     </li>
   );
 }
@@ -152,43 +152,39 @@ interface Face {
   list: string;
   sounds: () => string[];
   shelf: string;
-  /** controls in the order they are shown */
+  /** controls that are always in view, after the volume; `fx.` is the amount of an effect */
+  main: string[];
+  /** the others, in the order they are shown */
   knobs: string[];
 }
-const USUAL = ['tone', 'cutoff', 'body', 'drive', 'tremolo', 'dynamics'];
+const USUAL = ['cutoff', 'body', 'drive', 'tremolo', 'dynamics'];
 const FACES: Record<Pitched, Face> = {
-  keys: { list: 'เสียงคีย์บอร์ด', sounds: () => [...KEYBOARD_SOUNDS], shelf: 'Piano Preset ของฉัน', knobs: USUAL },
+  keys: {
+    list: 'เสียงคีย์บอร์ด',
+    sounds: () => [...KEYBOARD_SOUNDS],
+    shelf: 'Piano Preset ของฉัน',
+    main: ['attack', 'release', 'tone', 'fx.reverb', 'fx.chorus'],
+    knobs: USUAL,
+  },
   glass: {
     list: 'เสียง Glass & Crystal',
     sounds: () => presetsIn('glass').map((p) => p.id),
     shelf: 'Glass Preset ของฉัน',
-    knobs: [
-      'decay',
-      'sustain',
-      'release',
-      'brightness',
-      'resonance',
-      'reverb',
-      'space',
-      'chorus',
-      'width',
-      'dynamics',
-      'tremolo',
-      'lfoRate',
-      'body',
-      'transpose',
-    ],
+    main: ['attack', 'decay', 'sustain', 'release', 'brightness', 'reverb'],
+    knobs: ['resonance', 'space', 'chorus', 'width', 'dynamics', 'tremolo', 'lfoRate', 'body', 'transpose'],
   },
   bass: {
     list: 'เสียงเบส',
     sounds: () => presetsIn('bass').map((p) => p.id),
     shelf: 'Bass Preset ของฉัน',
-    knobs: ['tone', 'cutoff', 'resonance', 'body', 'drive', 'vibrato', 'glide', 'dynamics'],
+    main: ['attack', 'sustain', 'release', 'tone', 'fx.reverb', 'fx.chorus', 'fx.delay'],
+    knobs: ['cutoff', 'resonance', 'body', 'drive', 'vibrato', 'glide', 'dynamics'],
   },
   guitar: {
     list: 'เสียงกีตาร์',
     sounds: () => presetsIn('guitar').map((p) => p.id),
     shelf: 'Guitar Preset ของฉัน',
+    main: ['attack', 'sustain', 'release', 'drive', 'fx.reverb', 'fx.chorus', 'fx.delay'],
     knobs: ['tone', 'body', 'vibrato', 'tremolo', 'lfoRate', 'glide', 'dynamics'],
   },
 };
@@ -201,6 +197,7 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
   const fretted = kind === 'bass' || kind === 'guitar' ? kind : null;
   useLowOctave(fretted);
   const mode = useNeckMode(fretted);
+  const neck = useFace(fretted ?? 'bass');
   const [learning, learn] = useState(false);
   const key = useKey();
   const touch = useTouch();
@@ -215,8 +212,10 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
     offered
       .filter((id) => !group || getPreset(id).group === group)
       .sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)));
-  const knob = (k: string, label?: string) => {
+  const knob = (k: string) => {
+    if (k.startsWith('fx.')) return <MixKnob key={k} src={src} type={k.slice(3) as EffectType} />;
     const d = def(preset, k);
+    const label = k === 'level' ? 'Volume' : k === 'release' ? 'Release' : k === 'drive' && kind === 'guitar' ? 'Gain' : undefined;
     return (
       d && (
         <ParamKnob
@@ -245,28 +244,15 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
   );
   const chords = !fretted && (
     <div className="flex items-center gap-2">
-      <KeyChoice />
+      <KeyChoice tall />
       <ChordRow to={to} low={Math.max(48, preset.low)} />
     </div>
   );
   // the instrument itself comes first: half of the window, and more where there is little of it
-  const share = fretted ? (narrow ? 0.36 : h < 560 || mode !== 'single' ? 0.44 : 0.5) : h > 620 ? 0.36 : 0.31;
+  const share = fretted ? (narrow ? 0.44 : h < 560 || mode !== 'single' ? 0.44 : 0.5) : h > 620 ? (narrow ? 0.4 : 0.37) : 0.31;
+  // the notes that sound are named in the middle of the page where it has the room, or else beside the controls
+  const shown = h > 620 && wide;
   const tall = Math.round(Math.min(fretted ? 420 : 300, Math.max(fretted ? 150 : 112, h * share)));
-  const controls = (
-    <More narrow={narrow}>
-      <TransposeControl />
-      <SustainButton />
-      <NoteLength bare={!narrow && !fretted} />
-      <TouchControl />
-      <VolumeControl src={src} />
-      {narrow && (
-        <>
-          <MidiStatus />
-          <MidiOut />
-        </>
-      )}
-    </More>
-  );
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
       <SourceBar kind={kind} src={src} page={page}>
@@ -275,7 +261,7 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
             label="เลือกเสียง"
             value={offered.includes(preset.id) ? preset.id : ''}
             onChange={(e) => src.pick(e.target.value)}
-            className="h-[30px]! w-44"
+            className="h-9! w-56 text-sm! max-sm:w-auto max-sm:flex-1"
           >
             {!offered.includes(preset.id) && <option value="">{preset.name}</option>}
             {groups.map((g) => {
@@ -296,18 +282,10 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
             })}
           </Select>
         )}
-        <SoundStatus id={preset.id} />
-        <ResetSound src={src} />
-        {!narrow && (
-          <>
-            <MidiOut />
-            <MidiStatus />
-          </>
-        )}
       </SourceBar>
       <div className="flex min-h-0 flex-1">
         {wide && (
-          <div className="flex w-60 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-2.5">
+          <div className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto bg-panel p-2.5 pt-1">
             {groups.map((g) => (
               <section key={g}>
                 {g && <h3 className="px-2 pb-1 text-xs font-semibold text-dim">{g}</h3>}
@@ -319,32 +297,27 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
               </section>
             ))}
             {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
-            <div className="border-t border-line pt-2.5">{shelf}</div>
+            <div className="border-t border-line pt-3">{shelf}</div>
           </div>
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 max-sm:p-3">
-          <header className="flex flex-wrap items-baseline gap-x-3">
-            <h2 className="text-xl font-semibold tracking-tight">{src.name}</h2>
-            <p className="min-w-0 flex-1 basis-60 text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-5 max-sm:gap-4 max-sm:p-3">
+          <header className={clsx('flex flex-wrap items-baseline gap-x-3', !wide && 'empty:hidden')}>
+            {wide && (
+              <>
+                <h2 className="text-xl font-semibold tracking-tight">{src.name}</h2>
+                <p className="min-w-0 flex-1 basis-60 text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
+              </>
+            )}
+            <SoundStatus id={preset.id} />
+            <ResetSound src={src} />
           </header>
           {!wide && chords}
           <div role="group" aria-label="ปรับเสียง" className="-ml-2 flex flex-wrap gap-y-3">
-            {knob('level', 'Volume')}
-            {knob('attack')}
-            {kind !== 'glass' && (
-              <>
-                {fretted && knob('sustain')}
-                {knob('release', 'Release')}
-                {kind === 'guitar' && knob('drive', 'Gain')}
-                <MixKnob src={src} type="reverb" />
-                <MixKnob src={src} type="chorus" />
-                {fretted && <MixKnob src={src} type="delay" />}
-              </>
-            )}
-            {face.knobs.map((k) => knob(k))}
+            {['level', ...face.main].map(knob)}
+            <MoreKnobs id={kind}>{face.knobs.map(knob).filter(Boolean)}</MoreKnobs>
           </div>
           {wide && chords}
-          {h > 620 && wide && !fretted && <Playing to={to} big className="min-h-24 flex-1" />}
+          {shown && <Playing to={to} big className="min-h-24 flex-1" />}
           {!wide && (
             <div className="flex flex-col gap-3">
               {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
@@ -353,21 +326,25 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
           )}
         </div>
       </div>
-      {fretted && (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
-          <NeckBar kind={fretted} />
-          <KeyChoice size="sm" />
-          {narrow && controls}
-          <Playing to={to} className="min-w-24 flex-1 justify-end" />
-          {mode !== 'single' && <ChordBar to={to} songKey={key} mode={mode} narrow={narrow} className="basis-full" />}
-        </div>
-      )}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-panel px-3 py-1.5">
+      <PlayRow>
+        {fretted && (
+          <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between max-sm:gap-x-1.5">
+            <NeckBar kind={fretted} />
+          </div>
+        )}
+        {fretted && <KeyChoice />}
         <PlayControls drum={false} plain />
-        <KeyLearning box={box} to={to} learning={learning} onChange={learn} />
-        {!(fretted && narrow) && controls}
-        {!fretted && !(h > 620 && wide) && <Playing to={to} className="min-w-40 flex-1 justify-end" />}
-      </div>
+        <SustainButton />
+        {learning ? (
+          <KeyLearning box={box} to={to} onDone={() => learn(false)} />
+        ) : (
+          <span className="flex min-w-0 flex-1 justify-end">{!shown && <Playing to={to} className="justify-end" />}</span>
+        )}
+        <PlayOptions src={src} neck={fretted && neck === 'neck' ? fretted : null} onLearn={() => learn(true)} />
+      </PlayRow>
+      {mode !== 'single' && (
+        <ChordBar to={to} songKey={key} mode={mode} narrow={narrow} className="shrink-0 bg-panel px-3 pb-2 max-sm:px-2" />
+      )}
       <div className="flex shrink-0" style={{ height: tall }}>
         {!(fretted && narrow) && <Wheels to={to} />}
         <Surface kind={fretted} preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />

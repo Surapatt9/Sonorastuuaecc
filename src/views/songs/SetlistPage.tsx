@@ -239,9 +239,7 @@ export function SetlistPage({ id }: { id: string }) {
   return (
     <BandPage
       title={list.name}
-      aside={
-        <div className="sticky top-0 flex max-h-[calc(100dvh-52px-3rem)] flex-col rounded-lg border border-line bg-panel p-4">{picker}</div>
-      }
+      aside={<div className="sticky top-0 flex max-h-[calc(100dvh-52px-3rem)] flex-col rounded-lg bg-panel p-4">{picker}</div>}
     >
       <div ref={box}>
         <div className="mb-1 flex items-center gap-3">

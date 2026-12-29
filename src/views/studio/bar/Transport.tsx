@@ -33,7 +33,13 @@ import { Pop, PopClose } from '@/ui/Overlay';
 import { ClickSettings } from '../../tools/MetronomeTool';
 import { KeyPicker } from './KeyPicker';
 
-export function TransportButtons({ size = 36, onRecord, recordLabel }: { size?: number; onRecord?: () => void; recordLabel?: string }) {
+export function TransportButtons({
+  size = 36,
+  record = true,
+}: {
+  size?: number;
+  /** false where the instrument has a record button of its own */ record?: boolean;
+}) {
   const { state, loading } = useTransport();
   const status = useRecording((s) => s.status);
   const loop = useProject((s) => s.project?.loop.enabled ?? false);
@@ -45,10 +51,9 @@ export function TransportButtons({ size = 36, onRecord, recordLabel }: { size?: 
     .join(', ');
   const rolling = state !== 'stopped';
   const recording = status === 'recording';
-  const cls = 'bg-control/70';
   return (
     <div className="flex shrink-0 items-center gap-1" role="group" aria-label="ควบคุมการเล่น">
-      <IconButton label="กลับไปต้นเพลง" keys="Enter" size={size} className={cls} disabled={recording || !song} onClick={() => void seek(0)}>
+      <IconButton label="กลับไปต้นเพลง" keys="Enter" size={size} disabled={recording || !song} onClick={() => void seek(0)}>
         <SkipBack size={16} fill="currentColor" />
       </IconButton>
       <IconButton
@@ -67,27 +72,29 @@ export function TransportButtons({ size = 36, onRecord, recordLabel }: { size?: 
           <Play size={18} fill="currentColor" strokeLinejoin="round" />
         )}
       </IconButton>
-      <IconButton label="หยุดแล้วกลับไปจุดเริ่ม" size={size} className={cls} disabled={!song} onClick={() => stop(true)}>
+      <IconButton label="หยุดแล้วกลับไปจุดเริ่ม" size={size} disabled={!song} onClick={() => stop(true)}>
         <Square size={14} fill="currentColor" />
       </IconButton>
-      <IconButton
-        label={recording ? 'หยุดบันทึก' : recordLabel ? recordLabel : goal ? `บันทึกลง ${goal}` : 'บันทึกเสียงลงแทร็กใหม่'}
-        keys="R"
-        size={size}
-        active={recording || status === 'preparing'}
-        tone="rec"
-        disabled={(!song && !onRecord) || status === 'preparing' || status === 'saving'}
-        onClick={onRecord ?? toggleRecord}
-        className={clsx(cls, !recording && 'text-rec-high')}
-      >
-        {status === 'preparing' || status === 'saving' ? (
-          <LoaderCircle size={17} className="animate-spin" />
-        ) : recording ? (
-          <Square size={14} fill="currentColor" className="animate-rec" />
-        ) : (
-          <Circle size={16} fill="currentColor" strokeWidth={0} />
-        )}
-      </IconButton>
+      {record && (
+        <IconButton
+          label={recording ? 'หยุดบันทึก' : goal ? `บันทึกลง ${goal}` : 'บันทึกเสียงลงแทร็กใหม่'}
+          keys="R"
+          size={size}
+          active={recording || status === 'preparing'}
+          tone="rec"
+          disabled={!song || status === 'preparing' || status === 'saving'}
+          onClick={toggleRecord}
+          className={recording ? undefined : 'text-rec-high'}
+        >
+          {status === 'preparing' || status === 'saving' ? (
+            <LoaderCircle size={17} className="animate-spin" />
+          ) : recording ? (
+            <Square size={14} fill="currentColor" className="animate-rec" />
+          ) : (
+            <Circle size={16} fill="currentColor" strokeWidth={0} />
+          )}
+        </IconButton>
+      )}
       <IconButton
         label={loop ? 'เลิกเล่นวนซ้ำ' : 'เล่นวนซ้ำตามช่วงสีทองแดงบนไม้บรรทัด'}
         keys="L"
@@ -96,7 +103,6 @@ export function TransportButtons({ size = 36, onRecord, recordLabel }: { size?: 
         tone="copper"
         disabled={recording || !song}
         onClick={toggleSongLoop}
-        className={cls}
       >
         <Repeat size={16} />
       </IconButton>
@@ -105,7 +111,7 @@ export function TransportButtons({ size = 36, onRecord, recordLabel }: { size?: 
 }
 
 /** bar, beat and time; counts down before a recording begins */
-export function Clock({ project, small }: { project: Project; small?: boolean }) {
+export function Clock({ project, small, className }: { project: Project; small?: boolean; className?: string }) {
   const bars = useRef<HTMLSpanElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const state = useTransport((s) => s.state);
@@ -131,6 +137,7 @@ export function Clock({ project, small }: { project: Project; small?: boolean })
         'flex shrink-0 items-baseline justify-between gap-3 rounded-sm bg-well leading-none tabular-nums',
         small ? 'h-8 px-2.5 pt-2' : 'h-9 w-[11.25rem] px-3 pt-[9px]',
         state === 'recording' || state === 'counting' ? 'text-rec-high' : 'text-ink',
+        className,
       )}
     >
       <span ref={bars} className={clsx('font-semibold', small ? 'text-md' : 'text-xl', 'leading-none!')}>
@@ -149,7 +156,7 @@ export function Tempo({ project }: { project: Project }) {
   const drag = useRef<{ y: number; bpm: number } | null>(null);
   const [taps, setTaps] = useState(0);
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-sm bg-control/70" role="group" aria-label="ความเร็วเพลง">
+    <div className="flex h-9 shrink-0 items-center rounded-sm" role="group" aria-label="ความเร็วเพลง">
       <label data-tip="พิมพ์ค่า หรือลากคำว่า BPM ขึ้นลง" className="flex items-baseline gap-1 pl-2.5">
         <NumberInput
           label="BPM"
@@ -251,7 +258,7 @@ export function Signature({ project, className }: { project: Project; className?
         const [b, u] = e.target.value.split('/').map(Number);
         setTimeSignature({ beats: b, unit: u });
       }}
-      className={clsx('h-9! w-[4.25rem] shrink-0 border-transparent! bg-control/70! text-sm! font-semibold', className)}
+      className={clsx('h-9! w-[4.25rem] shrink-0 border-transparent! bg-transparent! hover:bg-hover! text-sm! font-semibold', className)}
     >
       {TIME_SIGNATURES.map((t) => (
         <option key={`${t.beats}/${t.unit}`}>{`${t.beats}/${t.unit}`}</option>
@@ -260,7 +267,7 @@ export function Signature({ project, className }: { project: Project; className?
   );
 }
 
-export function KeyButton({ project }: { project: Project }) {
+export function KeyButton({ project, className }: { project: Project; className?: string }) {
   const locked = useRecording((s) => s.status !== 'idle');
   return (
     <Pop
@@ -271,7 +278,10 @@ export function KeyButton({ project }: { project: Project }) {
           disabled={locked}
           aria-label={`คีย์เพลง ${keyShort(project.key)}`}
           data-tip="คีย์เพลง"
-          className="flex h-9 min-w-14 shrink-0 items-center justify-center gap-1 rounded-sm bg-control/70 px-2.5 text-sm font-semibold transition-colors hover:bg-hover disabled:opacity-45"
+          className={clsx(
+            'flex h-9 min-w-14 shrink-0 items-center justify-center gap-1 rounded-sm px-2.5 text-sm font-semibold transition-colors hover:bg-hover disabled:opacity-45',
+            className,
+          )}
         >
           {keyShort(project.key)}
           <ChevronDown size={13} strokeWidth={2.4} className="text-dim" />
@@ -286,7 +296,7 @@ export function KeyButton({ project }: { project: Project }) {
 export function MetronomeControl() {
   const s = useSettings();
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-sm bg-control/70">
+    <div className="flex h-9 shrink-0 items-center rounded-sm">
       <IconButton
         label={s.metronome ? 'ปิด Metronome' : 'เปิด Metronome'}
         keys="C"
@@ -339,7 +349,7 @@ export function SongButton({ project, className }: { project: Project; className
       aria-label={`จังหวะและคีย์เพลง: ${bpm} BPM ${ts.beats}/${ts.unit} ${keyShort(key)}`}
       onClick={() => setUi({ dialog: 'song' })}
       className={clsx(
-        'flex h-9 shrink-0 items-center gap-2 rounded-sm bg-control/70 px-2.5 text-xs whitespace-nowrap text-dim tabular-nums transition-colors hover:bg-hover',
+        'flex h-9 shrink-0 items-center gap-2 rounded-sm px-2.5 text-xs whitespace-nowrap text-dim tabular-nums transition-colors hover:bg-hover',
         className,
       )}
     >

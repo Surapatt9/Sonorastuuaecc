@@ -101,7 +101,7 @@ function Latest({ song }: { song: ProjectSummary }) {
   const [renaming, rename] = useState(false);
   return (
     <RightClick items={() => items(song, () => rename(true))}>
-      <article className="group relative overflow-hidden rounded-lg border border-line bg-panel transition-colors hover:border-edge">
+      <article className="group relative overflow-hidden rounded-lg bg-panel transition-colors hover:bg-raised">
         <div className="relative h-44 bg-well p-3 max-sm:h-32">
           <Arrangement song={song} className="size-full" />
           {!song.beats && <p className="absolute inset-0 flex items-center justify-center text-sm text-faint">ยังไม่มีคลิป</p>}
@@ -254,7 +254,7 @@ function Welcome({ onDemo }: { onDemo: () => void }) {
     ['มิกซ์แล้วส่งออก', 'ปรับระดับเสียง ใส่เอฟเฟกต์ แล้วดาวน์โหลดเป็น WAV หรือ MP3'],
   ];
   return (
-    <section className="rounded-lg border border-line bg-panel p-7 max-sm:p-5">
+    <section className="rounded-lg bg-panel p-7 max-sm:p-5">
       <h2 className="text-xl font-semibold">ยังไม่มีเพลงในเครื่องนี้</h2>
       <p className="mt-1 max-w-prose text-sm text-dim">ตั้งชื่อแล้วกดสร้างเพลงได้เลย งานจะบันทึกอัตโนมัติในเบราว์เซอร์นี้</p>
       <ol className="mt-6 grid gap-5 sm:grid-cols-3">
@@ -388,7 +388,7 @@ export function Dashboard() {
             )}
           </main>
           <aside className={clsx(!empty && 'max-lg:hidden')}>
-            <div className="rounded-lg border border-line bg-panel p-5 max-sm:p-4">
+            <div className="rounded-lg bg-panel p-5 max-sm:p-4">
               <NewSong onOpenFile={pick} onDemo={empty ? undefined : demo} />
             </div>
           </aside>

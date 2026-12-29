@@ -70,7 +70,7 @@ export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () 
         <p id="starter" className="text-xs text-dim">
           เริ่มจาก
         </p>
-        <div role="radiogroup" aria-labelledby="starter" className="mt-1 flex flex-col gap-px">
+        <div role="radiogroup" aria-labelledby="starter" aria-describedby="starter-about" className="mt-1 grid grid-cols-2 gap-1">
           {STARTERS.map((s, i) => {
             const I = ICON[s.id];
             const on = s.id === from;
@@ -91,19 +91,19 @@ export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () 
                   (e.currentTarget.parentElement!.children[k] as HTMLElement).focus();
                 }}
                 className={clsx(
-                  'flex items-center gap-3 rounded-sm px-2.5 py-2 text-left transition-colors',
-                  on ? 'bg-accent-low' : 'hover:bg-control/70',
+                  'flex h-11 items-center gap-2.5 rounded-sm px-3 text-left text-sm transition-colors',
+                  on ? 'bg-accent-low font-semibold' : 'bg-control/40 hover:bg-control',
                 )}
               >
                 <I size={18} className={clsx('shrink-0', on ? 'text-accent-high' : 'text-dim')} />
-                <span className="min-w-0">
-                  <span className="block text-sm leading-snug font-semibold">{s.name}</span>
-                  <span className={clsx('block text-2xs', on ? 'text-ink/85' : 'text-dim')}>{s.about}</span>
-                </span>
+                <span className="truncate">{s.name}</span>
               </button>
             );
           })}
         </div>
+        <p id="starter-about" aria-live="polite" className="mt-2 min-h-9 text-2xs text-dim">
+          {starter.about}
+        </p>
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-3">
         <div className="text-xs text-dim">

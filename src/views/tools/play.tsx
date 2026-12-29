@@ -1,6 +1,6 @@
 'use client';
 import { clsx } from 'clsx';
-import { Minus, Plus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { targetKey, type Target, type Wheel } from '@/audio/engine/performer';
 import { chordName, diatonicChords, keyShort, noteName, usesFlats } from '@/model/theory';
@@ -8,7 +8,7 @@ import type { MusicalKey } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
 import { useProject } from '@/store/project';
 import { setSettings, useSettings } from '@/store/settings';
-import { Button, IconButton } from '@/ui/Button';
+import { BAR_BUTTON } from '@/ui/Button';
 import { mainTime } from '@/ui/focus';
 import { Pop } from '@/ui/Overlay';
 import { KeyGrid } from '../studio/bar/KeyPicker';
@@ -140,73 +140,10 @@ export function SustainButton() {
       aria-pressed={on}
       data-tip="เสียงค้างต่อหลังปล่อยคีย์ เหมือนเหยียบ Pedal"
       onClick={() => void getEngine().then((e) => e.performer.sustain(!e.performer.pedal))}
-      className={clsx(
-        'flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors',
-        on ? 'bg-accent text-on-accent' : 'bg-control text-dim hover:bg-hover hover:text-ink',
-      )}
+      className={clsx(BAR_BUTTON, on ? 'bg-accent-low text-accent-high' : 'text-dim hover:bg-control hover:text-ink')}
     >
       Sustain
     </button>
-  );
-}
-export function TransposeControl() {
-  const v = useSettings((s) => s.transpose);
-  const set = (x: number): void => {
-    engineNow()?.performer.releaseKeys();
-    setSettings({ transpose: Math.min(12, Math.max(-12, x)) });
-  };
-  return (
-    <span className="flex items-center gap-0.5 text-xs text-dim">
-      <IconButton label="ลด Transpose ครึ่งเสียง" size={26} disabled={v <= -12} onClick={() => set(v - 1)}>
-        <Minus size={14} />
-      </IconButton>
-      <button
-        type="button"
-        data-tip="ย้ายคีย์ที่เล่น กดเพื่อกลับเป็น 0"
-        onClick={() => set(0)}
-        className={clsx('w-[5.6rem] rounded-xs text-center tabular-nums hover:text-ink', v !== 0 && 'font-semibold text-accent-high')}
-      >
-        Transpose {v > 0 ? `+${v}` : v < 0 ? `−${-v}` : 0}
-      </button>
-      <IconButton label="เพิ่ม Transpose ครึ่งเสียง" size={26} disabled={v >= 12} onClick={() => set(v + 1)}>
-        <Plus size={14} />
-      </IconButton>
-    </span>
-  );
-}
-/** loudness of the keys: by where they are hit, or always the same */
-export function TouchControl() {
-  const even = useSettings((s) => s.evenTouch);
-  const v = useSettings((s) => s.typingVelocity);
-  return (
-    <span className="flex items-center gap-2 text-xs text-dim">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={even}
-        data-tip={even ? 'ทุกคีย์ดังเท่ากันตามค่า Velocity' : 'กดคีย์ใกล้ขอบล่างดังกว่า ใกล้ขอบบนเบากว่า'}
-        onClick={() => setSettings({ evenTouch: !even })}
-        className={clsx(
-          'flex h-7 items-center rounded-sm px-2 font-medium transition-colors',
-          even ? 'bg-accent-low text-accent-high' : 'bg-control hover:bg-hover hover:text-ink',
-        )}
-      >
-        ดังเท่ากันทุกคีย์
-      </button>
-      <label className="flex items-center gap-1.5">
-        Velocity
-        <input
-          type="range"
-          aria-label="Velocity ของคีย์"
-          min={1}
-          max={127}
-          value={v}
-          onChange={(e) => setSettings({ typingVelocity: Number(e.target.value) })}
-          className="w-20"
-        />
-        <span className="w-6 text-ink tabular-nums">{v}</span>
-      </label>
-    </span>
   );
 }
 export const useTouch = (): number | undefined => {
@@ -222,17 +159,27 @@ export function useKey(): MusicalKey {
   const free = useSettings((s) => s.freeKey);
   return song ?? free;
 }
-export function KeyChoice({ size }: { size?: 'sm' }) {
+export function KeyChoice({ tall }: { /** as high as the chords beside it */ tall?: boolean }) {
   const project = useProject((s) => s.project);
   const free = useSettings((s) => s.freeKey);
-  if (project) return <KeyButton project={project} />;
+  if (project) return <KeyButton project={project} className={clsx('min-w-11! px-2!', tall && 'h-11! bg-control')} />;
   return (
     <Pop
       className="w-[19rem]"
       trigger={
-        <Button size="sm" className={size ? undefined : 'h-9!'} aria-label={`คีย์ ${keyShort(free)}`} data-tip="คีย์ของปุ่มคอร์ด">
+        <button
+          type="button"
+          aria-label={`คีย์ ${keyShort(free)}`}
+          data-tip="คีย์ของชื่อโน้ตและปุ่มคอร์ด"
+          className={clsx(
+            BAR_BUTTON,
+            'min-w-11 gap-1 px-2! font-semibold! text-ink hover:bg-control',
+            tall && 'h-11! bg-control hover:bg-hover',
+          )}
+        >
           {keyShort(free)}
-        </Button>
+          <ChevronDown size={13} strokeWidth={2.4} className="text-dim" />
+        </button>
       }
     >
       <KeyGrid value={free} onChange={(freeKey) => setSettings({ freeKey })} />
@@ -346,9 +293,7 @@ export function Playing({ to, big, className }: { to: Target; big?: boolean; cla
           {chord && <span className="text-md font-semibold text-ink">{chord}</span>}
           <span className="truncate tabular-nums">{held.map((p) => noteName(p, flats)).join(' ')}</span>
         </>
-      ) : (
-        <span className="text-faint">กดคีย์เพื่อเล่น</span>
-      )}
+      ) : null}
     </p>
   );
 }

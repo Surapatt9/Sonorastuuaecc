@@ -7,6 +7,7 @@ import {
   drag,
   expect,
   heard,
+  inOptions,
   inStudio,
   middle,
   newSong,
@@ -67,11 +68,11 @@ test('Virtual Keyboard: twelve sounds, chords, what is held, and a take in the P
     for (const k of ['KeyA', 'KeyD', 'KeyG']) await page.keyboard.up(k);
   });
   await test.step('octave, transpose, velocity and the knobs', async () => {
-    await page.getByRole('button', { name: 'เพิ่ม Transpose ครึ่งเสียง' }).click();
+    await inOptions(page, () => page.getByRole('button', { name: 'เพิ่ม Transpose ครึ่งเสียง' }).click());
     await page.keyboard.down('KeyA');
     await expect(playing).toContainText('C♯');
     await page.keyboard.up('KeyA');
-    await page.getByRole('button', { name: /^Transpose/ }).click();
+    await inOptions(page, () => page.getByRole('button', { name: /^Transpose/ }).click());
     await page.keyboard.press('KeyX');
     await page.keyboard.down('KeyA');
     await expect(playing).toContainText('C5');
@@ -119,8 +120,10 @@ test('Virtual Drum: every piece and kit is heard and moves, keys can be chosen, 
   await tool(page, 'drums');
   await page.getByRole('button', { name: 'เพิ่มลงเพลง' }).click();
   const set = page.getByRole('group', { name: /^ชุดกลอง ./ });
-  await page.getByRole('button', { name: 'เชื่อมต่อแพด MIDI' }).click();
-  await expect(page.getByText('Test Controller')).toBeVisible();
+  await inOptions(page, async () => {
+    await page.getByRole('button', { name: 'เชื่อมต่อแพด MIDI' }).click();
+    await expect(page.getByText('Test Controller')).toBeVisible();
+  });
   await ready(page);
   for (const piece of ['Kick', 'Snare', 'Hi-Hat Closed', 'Hi-Hat Open', 'Crash 16"', 'Ride', 'High Tom', 'Mid Tom', 'Floor Tom']) {
     const d = set.getByRole('button', { name: piece, exact: true });
@@ -158,6 +161,7 @@ test('Virtual Drum: every piece and kit is heard and moves, keys can be chosen, 
 
   await test.step('a key and a pad of our own', async () => {
     await kits.first().click();
+    await page.getByRole('button', { name: 'ตัวเลือกการเล่น' }).click();
     await page.getByRole('button', { name: 'กำหนดปุ่ม' }).click();
     await set.locator('[data-key="38"]').first().focus();
     await page.keyboard.press('Enter');
@@ -294,10 +298,14 @@ test('Pro Synth: 34 presets, its controls, presets of our own in another song, a
     await page.getByRole('combobox', { name: 'Waveform ของ OSC 1' }).selectOption('square');
     await page.getByRole('button', { name: /^(เปิด|ปิด) OSC 3/ }).click();
     await page.getByRole('radiogroup', { name: 'ชนิดฟิลเตอร์' }).getByRole('radio').nth(1).click();
-    for (const k of ['Cutoff', 'Attack']) {
+    // the handles of the two pictures: louder at the edge of the filter, and a slower attack
+    for (const [k, arrow] of [
+      ['Cutoff', 'ArrowUp'],
+      ['Attack', 'ArrowRight'],
+    ] as const) {
       const s = page.getByRole('slider', { name: k }).first();
       await s.focus();
-      for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowUp');
+      for (let i = 0; i < 6; i++) await page.keyboard.press(arrow);
     }
     const after = (await state()).params;
     const changed = Object.keys(after).filter((k) => after[k] !== before[k]);
@@ -334,12 +342,14 @@ test('Pro Synth: 34 presets, its controls, presets of our own in another song, a
     for (const x of await page.getByRole('button', { name: 'ปิดข้อความ' }).all()) await x.click();
     await page.getByRole('button', { name: 'เปิดเพลงอื่น' }).click();
     await page.getByRole('menuitem', { name: /^ซินธ์/ }).click();
-    await expect(strip(page)).toContainText('ซินธ์');
+    await expect(page.getByRole('button', { name: /^เปิด ซินธ์.* ใน Studio$/ })).toBeVisible();
   });
   await test.step('6 a MIDI keyboard plays, bends, sweeps and holds', async () => {
     await page.getByRole('region', { name: 'Keys', exact: true }).getByRole('button').first().click();
-    await page.getByRole('button', { name: 'เชื่อมต่อคีย์บอร์ด MIDI' }).click();
-    await expect(page.getByText('Test Controller')).toBeVisible();
+    await inOptions(page, async () => {
+      await page.getByRole('button', { name: 'เชื่อมต่อคีย์บอร์ด MIDI' }).click();
+      await expect(page.getByText('Test Controller')).toBeVisible();
+    });
     await silent(page, 'quiet before');
     await midi(page, 0x90, 60, 100);
     await heard(page, 'a note from the controller');
@@ -388,7 +398,7 @@ test('Automation: a curve is drawn, moved and heard, and turning a knob while th
   await tool(page, 'synth');
   await page.getByRole('button', { name: 'เพิ่มลงเพลง' }).click();
   await saved(page, id);
-  await page.getByRole('button', { name: 'เปิดใน Studio' }).click();
+  await page.getByRole('button', { name: 'เปิด เส้น ใน Studio' }).click();
   await inStudio(page);
   await page.getByRole('tab', { name: 'Automation', exact: true }).click();
   const box = page.getByRole('tabpanel', { name: 'Automation', exact: true });
