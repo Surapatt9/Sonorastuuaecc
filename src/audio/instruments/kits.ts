@@ -46,6 +46,10 @@ export interface PadDef {
   choke?: number;
   /** which part of a drum set this is; hand percussion and extras have none */
   piece?: Piece;
+  /** where the sound of a pad that was added to the kit comes from: `kit:note` or `gear:id` */
+  home?: string;
+  /** taken off the set: neither shown nor played, but recorded notes still sound */
+  off?: boolean;
 }
 export interface DrumKit {
   id: string;

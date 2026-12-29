@@ -3,7 +3,8 @@ import { n } from '@/model/params';
 import { dbToGain } from '@/model/time';
 import { lofi, renderDrum, tape } from '../dsp/drums';
 import type { EffectNode } from '../effects/nodes';
-import { KITS, type PadDef } from './kits';
+import { gearDef, kitOf, type Gear } from './gear';
+import { KITS, type DrumKit, type PadDef } from './kits';
 import { presetTrim } from './presets';
 import { createRoom, needsStrip, PadStrip } from './padStrip';
 import { loadSamples, setState } from './sampleBank';
@@ -18,11 +19,21 @@ interface PadSound {
 const SPRITE = 'drums-acoustic';
 /** more cymbals and two electronic drums, fetched only for kits that use them */
 const EXTRA = 'drums-extra';
+/** cymbals and percussion that can be put on any kit, fetched when somebody does */
+const GEAR = 'drums-gear';
 const IN_EXTRA = new Set(['crash-18', 'crash-20', 'crash-half', 'crash-choke', 'kick-electronic', 'snare-electronic']);
+const IN_GEAR = /^(cym-|agogo|timbale|guiro|vibraslap|shaker|sleigh|bell-tree|castanets|woodblock-low|taiko|gran-cassa|whistle)/;
 const spritesOf = (x: PadDef): string[] =>
-  [x.source, x.layer?.source].flatMap((s) => (s && 'sprite' in s ? [IN_EXTRA.has(s.sprite) ? EXTRA : SPRITE] : []));
+  [x.source, x.layer?.source].flatMap((s) =>
+    s && 'sprite' in s ? [IN_EXTRA.has(s.sprite) ? EXTRA : IN_GEAR.test(s.sprite) ? GEAR : SPRITE] : [],
+  );
 /** the sample files a kit plays from */
-export const filesOfKit = (id: string): string[] => [...new Set((KITS[id]?.pads ?? []).flatMap(spritesOf))];
+const filesOf = (kit: DrumKit): string[] => [...new Set(kit.pads.flatMap(spritesOf))];
+/** `gear:id` is a kit with one pad */
+const kitToLoad = (id: string): DrumKit | undefined => {
+  const def = id.startsWith('gear:') ? gearDef(id.slice(5)) : undefined;
+  return def ? { id, pads: [def.pad] } : KITS[id];
+};
 const sounds = new Map<string, Promise<Map<number, PadSound>>>();
 
 const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
@@ -35,10 +46,10 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
   if (!p) {
     setState(kitKey(id), 'loading');
     p = (async () => {
-      const kit = KITS[id];
+      const kit = kitToLoad(id);
       if (!kit) throw new Error(`unknown kit ${id}`);
       const out = new Map<number, PadSound>();
-      const sets = await Promise.all(filesOfKit(id).map(loadSamples));
+      const sets = await Promise.all(filesOf(kit).map(loadSamples));
       const zone = (name: string) => {
         for (const { zones, buffer } of sets) {
           const z = zones.find((q) => q.name === name);
@@ -117,15 +128,17 @@ function toBuffer(data: Float32Array, sr: number): PadSound {
   return { buffer, start: 0, duration: data.length / sr };
 }
 
+const NONE: Record<string, PadState> = {};
 /** One-shot pads with a mixer channel for each of them, and hi-hats that choke each other. */
 export class DrumInstrument implements Instrument {
   private readonly loading: Promise<void>[] = [];
   private readonly stage: ToneStage;
   private readonly pool: VoicePool;
-  private readonly defs: Map<number, PadDef>;
+  private defs: Map<number, PadDef>;
+  private gear: Gear | undefined;
   private map: Map<number, PadSound> | null = null;
   private p: Params = {};
-  private pads: Record<string, PadState> = {};
+  private pads: Record<string, PadState> = NONE;
   private choke = new Map<number, Voice[]>();
   private readonly strips = new Map<number, PadStrip>();
   private room: EffectNode | null = null;
@@ -155,13 +168,16 @@ export class DrumInstrument implements Instrument {
     return Promise.all(this.loading).then(() => {});
   }
   private invite(from: string): void {
-    const [kit, note] = from.split(':');
-    const def = KITS[kit]?.pads.find((d) => d.note === Number(note));
-    if (!def || this.guests.has(from)) return;
+    if (this.guests.has(from)) return;
+    const [home, note] = from.split(':');
+    const own = home === 'gear';
+    const kit = own ? from : home;
+    const def = own ? gearDef(note)?.pad : KITS[kit]?.pads.find((d) => d.note === Number(note));
+    if (!def) return;
     this.wait(
       loadKit(kit).then((m) => {
         const snd = m.get(def.note);
-        if (snd) this.guests.set(from, { def, snd, trim: presetTrim(kit) - presetTrim(this.kitId) });
+        if (snd) this.guests.set(from, { def, snd, trim: presetTrim(own ? 'kit-studio' : kit) - presetTrim(this.kitId) });
       }),
     );
   }
@@ -171,12 +187,17 @@ export class DrumInstrument implements Instrument {
   get activeVoices(): number {
     return this.pool.size;
   }
-  setParams(p: Params, pads: Record<string, PadState> = {}): void {
+  setParams(p: Params, pads: Record<string, PadState> = NONE, gear?: Gear): void {
     this.p = p;
     this.stage.set(p);
-    if (pads === this.pads) return;
+    if (pads === this.pads && gear === this.gear) return;
     const before = this.silenced();
     this.pads = pads;
+    if (gear !== this.gear) {
+      this.gear = gear;
+      this.defs = new Map(kitOf(this.kitId, gear).pads.map((d) => [d.note, d]));
+      for (const def of this.defs.values()) if (def.home) this.invite(def.home);
+    }
     this.solo = Object.values(pads).some((s) => s.solo);
     for (const [note, def] of this.defs) {
       const st = pads[note];
@@ -202,8 +223,8 @@ export class DrumInstrument implements Instrument {
 
   play(pitch: number, velocity: number, when: number): Voice | null {
     const st = this.pads[pitch] ?? {};
-    const guest = st.from ? this.guests.get(st.from) : undefined;
     const own = this.defs.get(pitch);
+    const guest = (st.from ? this.guests.get(st.from) : undefined) ?? (own?.home ? this.guests.get(own.home) : undefined);
     // a guest sounds as it does at home, in the place and with the chokes of the piece it stands for
     const def = own && guest ? { ...own, tune: guest.def.tune, decay: guest.def.decay, gain: guest.def.gain + guest.trim } : own;
     const snd = guest?.snd ?? this.map?.get(pitch);

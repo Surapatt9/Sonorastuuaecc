@@ -139,6 +139,8 @@ export interface InstrumentState {
   params: Params;
   /** drum kits only: per-pad overrides, keyed by MIDI note */
   pads?: Record<string, PadState>;
+  /** drum kits only: cymbals and percussion put on the set (`true`) or taken away (`false`), by the name of the piece */
+  gear?: Record<string, boolean>;
   /** effects that belong to the sound itself; undefined means "as the preset has them" */
   fx?: EffectInstance[];
   arp?: ArpState;

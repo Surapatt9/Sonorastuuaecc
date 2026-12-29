@@ -416,6 +416,79 @@ test('drums, bass and guitar: recorded as notes and as sound, layered, undone, p
   });
 });
 
+test('drums: cymbals and percussion are put on the set, swapped, played, recorded and taken off again', async ({ page }) => {
+  await tapOutput(page);
+  await settings(page, { countInBars: 0, instrumentRecord: 'midi' });
+  await newSong(page, { bpm: 200 });
+  await virtual(page, 'Virtual Drum');
+  const set = page.getByRole('group', { name: /^ชุดกลอง ./ });
+  const open = (): Promise<void> => page.getByRole('button', { name: /^เพิ่มฉาบ\/อุปกรณ์/ }).click();
+  const piece = (name: string): Locator => set.getByRole('button', { name, exact: true });
+  await expect(piece('Taiko')).toHaveCount(0);
+  await silent(page, 'quiet before');
+  await open();
+  await page.getByRole('button', { name: 'เพิ่ม Splash 8"' }).click();
+  await heard(page, 'what was added is heard at once');
+  await expect(page.getByLabel('เสียงของ Splash 8"')).toBeVisible();
+  await page.getByLabel('เสียงของ Splash 8"').selectOption({ label: 'China 20"' });
+  await radio(page, 'เครื่องเคาะ');
+  await page.getByRole('button', { name: 'เพิ่ม Cowbell', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'ชนิดอุปกรณ์' })
+    .or(page.getByRole('radiogroup', { name: 'ชนิดอุปกรณ์' }))
+    .getByRole('radio', { name: 'กลอง', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'เพิ่ม Taiko' }).click();
+  await page.keyboard.press('Escape');
+  const added: [string, number][] = [
+    ['Splash 8"', 33],
+    ['Cowbell', 56],
+    ['Taiko', 87],
+  ];
+  for (const [name] of added) {
+    await silent(page, `quiet before ${name}`);
+    await press(page, piece(name));
+    await heard(page, name);
+  }
+  await record(page, async () => {
+    for (const [name] of added) await press(page, piece(name), 80);
+  });
+  let p = await saved(page);
+  expect(notes(p, 0).map((n) => n.pitch)).toEqual(added.map((x) => x[1]));
+  expect(p.tracks[0].instrument).toMatchObject({
+    gear: { splash8: true, cowbell: true, taiko: true },
+    pads: { 33: { from: 'gear:china20' } },
+  });
+
+  // the song keeps them
+  await page.reload();
+  await inStudio(page);
+  await virtual(page, 'Virtual Drum');
+  for (const [name] of added) await expect(piece(name)).toBeVisible();
+
+  // taken off: gone from the set, still in the song; one step back brings it again
+  await open();
+  await radio(page, 'กลอง');
+  await page.getByRole('button', { name: 'ถอด Taiko' }).click();
+  await page.keyboard.press('Escape');
+  await expect(piece('Taiko')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: /^เลิกทำ/ })
+    .first()
+    .click();
+  await expect(piece('Taiko')).toBeVisible();
+  await open();
+  await radio(page, 'ฉาบ');
+  await page.getByRole('button', { name: 'ถอด Crash 16"' }).click();
+  await expect(piece('Crash 16"')).toHaveCount(0);
+  await page.getByRole('button', { name: 'คืนชุดเดิม' }).click();
+  await page.keyboard.press('Escape');
+  await expect(piece('Crash 16"')).toBeVisible();
+  for (const [name] of added) await expect(piece(name)).toHaveCount(0);
+  p = await saved(page);
+  expect(notes(p, 0)).toHaveLength(3);
+});
+
 test('playing around a loop: every round adds its notes', async ({ page }) => {
   await settings(page, { countInBars: 0, instrumentRecord: 'midi' });
   await newSong(page, { bpm: 200 });
@@ -487,6 +560,24 @@ for (const [name, width, height] of [
         await silent(page, `${label}: quiet before`);
         await keys.tap();
         await heard(page, `${label}: a finger plays it`);
+        if (hash === 'drums') {
+          await radio(page, 'ชุดกลองจำลอง');
+          await page.getByRole('button', { name: /^เพิ่มฉาบ\/อุปกรณ์/ }).tap();
+          for (const g of ['crash14', 'splash8', 'china20', 'roll'])
+            await page.locator(`[data-gear="${g}"]`).getByRole('button', { name: /^เพิ่ม/ }).tap();
+          await page.keyboard.press('Escape');
+          for (const name of ['Crash 14"', 'Cymbal Roll']) {
+            const c = page.getByRole('group', { name: /^ชุดกลอง ./ }).getByRole('button', { name, exact: true });
+            const at = (await c.boundingBox())!;
+            expect(Math.min(at.width, at.height), `${name}: large enough for a finger`).toBeGreaterThanOrEqual(44);
+            expect(at.x, name).toBeGreaterThanOrEqual(0);
+            expect(at.x + at.width, name).toBeLessThanOrEqual(width);
+            await silent(page, `quiet before ${name}`);
+            await c.tap();
+            await heard(page, `${name}: a finger plays it`);
+          }
+          await radio(page, 'Drum Pad');
+        }
         const damp = page.getByRole('button', { name: 'อุดสาย' });
         if (await damp.count()) await damp.click();
       }

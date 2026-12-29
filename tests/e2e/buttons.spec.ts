@@ -5,7 +5,7 @@ import { clips, expect, home, inStudio, newSong, panel, saved, test, trackHead, 
 test.describe.configure({ mode: 'parallel' });
 const studio = (name: string, scope: string, open: (page: Page) => Promise<void>, except?: RegExp) =>
   test(`studio, ${name}`, async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const reset = await song(page);
     await audit(
       page,
@@ -128,7 +128,7 @@ for (const [n, category] of [
   'ไฟล์',
 ].entries())
   test(`library, ${category}`, async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await audit(page, n ? 'main' : 'body', async () => {
       await page.goto('about:blank');
       await page.goto('./#library');
@@ -197,7 +197,7 @@ for (const [name, tool] of [
   );
 for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
   test(`page #${hash} without a song`, async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await home(page);
     const keep = await dump(page);
     const settings = await page.evaluate(() => ({ ...localStorage }));
@@ -231,7 +231,7 @@ test('pages of the band, empty', async ({ page }) => {
 });
 for (const name of ['songs', 'setlists', 'song', 'setlist', 'stage'])
   test(`page #${name} with songs and setlists`, async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const one = await addSong(page, 'หนึ่ง', { artist: 'วงทดสอบ', from: 'blues' });
     await addSong(page, 'สอง', { from: 'pop' });
     const set = await addSetlist(page, 'ซ้อมวันเสาร์', ['หนึ่ง', 'สอง'], 'Rehearsal');

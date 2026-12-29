@@ -2,7 +2,7 @@
 import { clsx } from 'clsx';
 import { AppWindow, BookmarkPlus, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { KITS } from '@/audio/instruments/kits';
+import { kitOf } from '@/audio/instruments/gear';
 import {
   CATEGORIES,
   ENGINE_PARAMS,
@@ -16,7 +16,7 @@ import {
 import { num, type NumberParam } from '@/model/params';
 import type { InstrumentState, PadState, ParamValue, Project, Track } from '@/model/types';
 import type { UserPreset } from '@/model/userPresets';
-import { setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
+import { kept, setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
 import { getEngine } from '@/studio/engine';
 import { fitsPreset } from '@/studio/insert';
 import { kindOf, trackSource, type Source } from '@/studio/sources';
@@ -42,6 +42,7 @@ import { PresetShelf } from '../../shared/PresetShelf';
 import { PadMuteSolo, STRIP_KNOBS } from '../../tools/DrumMixer';
 import { touched } from '../../tools/KeyboardTool';
 import { DrumSet } from '../../tools/DrumSet';
+import { GearChooser } from '../../tools/GearChooser';
 import { useLowOctave } from '../../tools/Fretboard';
 import { Playing, SustainButton, TouchControl, useTouch, Wheels } from '../../tools/play';
 import { SynthView } from '../../tools/SynthTool';
@@ -106,7 +107,7 @@ export function PadKnobs({
   onEnd?: () => void;
 }) {
   const pad = state.pads?.[note];
-  const name = KITS[getPreset(state.presetId).source!]?.pads.find((x) => x.note === note)?.name;
+  const name = kitOf(getPreset(state.presetId).source!, state.gear)?.pads.find((x) => x.note === note)?.name;
   return (
     <section aria-label={`ปรับเสียง ${name}`}>
       <div className="mb-1 flex items-center gap-1 pl-2">
@@ -386,7 +387,9 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
   if (preset.engine === 'pro' && !remote) return <SynthPanel project={project} track={track} src={src} />;
   const change = (k: string, v: ParamValue): void => src.set({ [k]: v });
   const knobs = <InstrumentKnobs state={state} onChange={change} onEnd={endGesture} auto={{ track, prefix: 'inst' }} />;
-  const note = pad ?? KITS[preset.source ?? '']?.pads[0]?.note ?? 36;
+  const pads = drum ? kitOf(preset.source!, state.gear).pads : [];
+  const note = pads.some((p) => p.note === pad && !p.off) ? pad! : (pads[0]?.note ?? 36);
+  const full = w >= 900 && h >= 420;
   const roomy = !fretted || compact || h >= (mode === 'single' ? 420 : 520);
   const showKnobs = remote || (tuning ?? roomy);
   const tight = compact || (w > 0 && w < 900 && !drum);
@@ -415,7 +418,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
               look="quiet"
               icon={<RotateCcw size={13} />}
               className="-ml-2.5"
-              onClick={() => setInstrumentState(track.id, { ...instrumentFromPreset(preset.id), ...(state.arp ? { arp: state.arp } : {}) })}
+              onClick={() => setInstrumentState(track.id, { ...instrumentFromPreset(preset.id), ...kept(state, preset.id) })}
             >
               คืนค่าเดิมของ {preset.name}
             </Button>
@@ -425,6 +428,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-panel px-3 py-1.5">
           {!remote && drum && <DrumFace />}
+          {!remote && drum && <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={setPadNote} />}
           {fretted && <NeckBar kind={fretted} />}
           {!(compact && drum) && <PlayControls drum={drum} />}
           {!drum && !remote && !compact && <KeyLearning box={box} to={src.to} learning={learning} onChange={learn} />}
@@ -459,12 +463,14 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
                 to={src.to}
                 selected={note}
                 onSelect={setPadNote}
-                full={w >= 900 && h >= 420}
+                gear={state.gear}
+                full={full}
                 className="min-h-64 min-w-0 flex-1 max-lg:shrink-0"
               />
             ) : (
               <DrumPads
                 preset={preset}
+                gear={state.gear}
                 selected={note}
                 onSelect={setPadNote}
                 className="min-w-0 flex-1 content-start overflow-y-auto p-3 max-lg:shrink-0 max-lg:overflow-visible"

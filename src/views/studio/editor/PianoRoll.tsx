@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { KITS } from '@/audio/instruments/kits';
+import { kitOf } from '@/audio/instruments/gear';
 import { getPreset } from '@/audio/instruments/presets';
 import { uid } from '@/model/id';
 import { diatonicChords, isBlackKey, noteName, scalePitchClasses, snapToScale, usesFlats } from '@/model/theory';
@@ -63,7 +63,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
   const gridH = Math.max(0, h - RULER - laneH);
   const kit = useMemo(() => {
     const p = track.instrument && getPreset(track.instrument.presetId);
-    return p?.engine === 'drum' ? new Map(KITS[p.source!].pads.map((x) => [x.note, x.name])) : null;
+    return p?.engine === 'drum' ? new Map(kitOf(p.source!, track.instrument!.gear).pads.map((x) => [x.note, x.name])) : null;
   }, [track.instrument]);
   const region = regionOf(clip);
   const shift = shiftOf(clip);

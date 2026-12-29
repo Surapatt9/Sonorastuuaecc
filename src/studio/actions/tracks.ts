@@ -116,13 +116,17 @@ export const clearMute = (): void => {
 };
 
 /* instruments */
+/** what stays when another sound is chosen: the arpeggiator of the player, and what stands on the drum set */
+export function kept({ arp, gear }: InstrumentState, presetId: string): Partial<InstrumentState> {
+  if (isDrumPreset(presetId)) return gear ? { gear } : {};
+  return arp ? { arp } : {};
+}
 export function setInstrument(id: Id, presetId: string): void {
   edit('เปลี่ยนเครื่องดนตรี', (d) => {
     const t = at(d.tracks as Track[], id);
     if (!t) return;
     const old = t.instrument ? getPreset(t.instrument.presetId).name : '';
-    const arp = isDrumPreset(presetId) ? undefined : t.instrument?.arp;
-    t.instrument = { ...instrumentFromPreset(presetId), ...(arp ? { arp } : {}) };
+    t.instrument = { ...instrumentFromPreset(presetId), ...(t.instrument && kept(t.instrument, presetId)) };
     // keep a name the user chose, follow the preset otherwise
     if (!old || t.name === old || t.name.startsWith(`${old} `))
       t.name = uniqueName(

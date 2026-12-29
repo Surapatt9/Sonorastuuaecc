@@ -22,7 +22,7 @@ export class InstrumentUnit {
     return this.chain.output;
   }
   sync(state: InstrumentState, bpm: number): void {
-    this.instrument.setParams(resolveParams(state), state.pads);
+    this.instrument.setParams(resolveParams(state), state.pads, state.gear);
     this.instrument.setTempo?.(bpm);
     this.chain.sync(resolveFx(state), bpm);
   }

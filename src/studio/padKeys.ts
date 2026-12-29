@@ -1,4 +1,4 @@
-import { KITS, type DrumKit, type Piece } from '@/audio/instruments/kits';
+import { type DrumKit, type Piece } from '@/audio/instruments/kits';
 import { setSettings, useSettings } from '@/store/settings';
 
 export type { Piece };
@@ -28,14 +28,14 @@ export const PIECES: { id: Piece; name: string }[] = [
   { id: 'sizzle', name: 'Sizzle' },
 ];
 export const PIECE_NAME = Object.fromEntries(PIECES.map((p) => [p.id, p.name])) as Record<Piece, string>;
-const cache = new Map<string, Partial<Record<Piece, number>>>();
+const cache = new WeakMap<DrumKit, Partial<Record<Piece, number>>>();
 /** which note plays each piece in a kit */
 export function piecesOf(kit: DrumKit): Partial<Record<Piece, number>> {
-  let out = cache.get(kit.id);
+  let out = cache.get(kit);
   if (!out) {
     out = {};
     for (const p of kit.pads) if (p.piece) out[p.piece] = p.note;
-    cache.set(kit.id, out);
+    cache.set(kit, out);
   }
   return out;
 }
@@ -100,10 +100,9 @@ export function padKeyMap(kit: DrumKit, chosen: Record<string, string>): Map<num
     }
   return out;
 }
-export function typedPad(kitId: string, code: string): number | null {
-  const kit = KITS[kitId];
-  if (!kit) return null;
-  for (const [note, k] of padKeyMap(kit, useSettings.getState().padKeys)) if (k === code) return note;
+export function typedPad(kit: DrumKit, code: string): number | null {
+  for (const [note, k] of padKeyMap(kit, useSettings.getState().padKeys))
+    if (k === code) return kit.pads.some((p) => p.note === note && !p.off) ? note : null;
   return null;
 }
 export function assignKey(id: string, code: string): void {
@@ -117,8 +116,7 @@ export function assignMidi(id: string, pitch: number): void {
   const next = Object.fromEntries(Object.entries(useSettings.getState().padNotes).filter(([, x]) => x !== id));
   setSettings({ padNotes: { ...next, [pitch]: id } });
 }
-export function mappedMidi(kitId: string | null, pitch: number): number {
+export function mappedMidi(kit: DrumKit | null, pitch: number): number {
   const id = useSettings.getState().padNotes[pitch];
-  const kit = kitId ? KITS[kitId] : undefined;
   return (id && kit && noteOf(kit, id)) || pitch;
 }

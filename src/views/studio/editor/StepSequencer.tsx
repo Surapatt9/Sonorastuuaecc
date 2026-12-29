@@ -2,7 +2,7 @@
 import { clsx } from 'clsx';
 import { Ellipsis } from 'lucide-react';
 import { memo, useMemo, useRef, useState } from 'react';
-import { KITS } from '@/audio/instruments/kits';
+import { kitOf } from '@/audio/instruments/gear';
 import { getPreset } from '@/audio/instruments/presets';
 import { uid } from '@/model/id';
 import { num } from '@/model/params';
@@ -52,7 +52,8 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
   const head = compact ? 104 : HEAD;
   const cell = Math.max(compact ? 30 : 22, Math.min(64, Math.floor((w - head - 12) / steps)));
   const kit = track.instrument && getPreset(track.instrument.presetId);
-  const pads = useMemo(() => (kit?.source ? (KITS[kit.source]?.pads ?? []) : []), [kit?.source]);
+  const gear = track.instrument?.gear;
+  const all = useMemo(() => (kit?.source ? (kitOf(kit.source, gear)?.pads ?? []) : []), [kit?.source, gear]);
   /** velocity per pad and step; notes that lie between steps stay where they are and are shown on the nearest one */
   const rows = useMemo(() => {
     const map = new Map<number, number[]>();
@@ -65,6 +66,8 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
     }
     return map;
   }, [clip.notes, from, step, steps]);
+  // what was taken off the set keeps its row for as long as it has notes
+  const pads = all.filter((p) => !p.off || rows.has(p.note));
   const known = new Set(pads.map((p) => p.note));
   const others = [...rows.keys()].filter((n) => !known.has(n)).sort((a, b) => a - b);
   const list = [...pads.map((p) => ({ note: p.note, name: p.name })), ...others.map((note) => ({ note, name: `โน้ต ${note}` }))];

@@ -267,6 +267,57 @@ test('a track with a pitch effect stays in time with the others, live settings a
 });
 
 test.describe('drum kits', () => {
+  test('everything that can be put on a set sounds, about as loud as the set, and is in the export even after it was taken off', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const r = await page.evaluate(async () => {
+      const level = async (id: string, gear: Record<string, boolean>, ids: string[]) => {
+        const p = H.createProject({ name: 'x' });
+        p.bpm = 60;
+        const t = H.createTrack([], { type: 'drum', presetId: id });
+        t.instrument!.gear = gear;
+        const notes = ids.map((g, i) => ({ id: H.uid(), pitch: H.gearPad(id, g)!.note, start: i * 5, duration: 0.2, velocity: 110 }));
+        t.clips = [{ id: H.uid(), kind: 'midi', name: 'a', start: 0, length: ids.length * 5, offset: 0, loop: null, notes }];
+        p.tracks = [t];
+        const [l, rr] = (
+          await H.renderProject({
+            project: p,
+            from: 0,
+            to: ids.length * 5,
+            tail: false,
+            sampleRate: 48000,
+            loadBuffer: async () => null as never,
+          })
+        ).channels;
+        return ids.map((_, i) => {
+          let m = 0;
+          for (let k = i * 240000; k < (i + 1) * 240000 - 200; k++) m = Math.max(m, Math.abs(l[k]), Math.abs(rr[k]));
+          return 20 * Math.log10(m + 1e-9);
+        });
+      };
+      const all = H.GEAR.map((g) => g.id);
+      const on = (ids: string[], v = true) => Object.fromEntries(ids.map((g) => [g, v]));
+      return {
+        ids: all,
+        studio: await level('kit-studio', on(all), all),
+        jazz: await level('kit-jazz', on(all), all),
+        kick: (await level('kit-studio', {}, ['kick', 'crash']))[0],
+        off: await level('kit-studio', on(all, false), all),
+        never: await level('kit-studio', {}, ['taiko']),
+        perc: await level('kit-perc', on(['crash', 'ride']), ['crash', 'ride']),
+      };
+    });
+    console.log(r.ids.map((id, i) => `${id} ${(r.studio[i] - r.kick).toFixed(1)}`).join(', '));
+    r.ids.forEach((id, i) => {
+      expect(r.studio[i] - r.kick, id).toBeGreaterThan(-24);
+      expect(r.studio[i] - r.kick, id).toBeLessThan(3);
+      expect(r.jazz[i], id).toBeGreaterThan(-60);
+      expect(Math.abs(r.off[i] - r.studio[i]), `${id} taken off`).toBeLessThan(0.5);
+    });
+    expect(r.never[0]).toBeLessThan(-90);
+    for (const x of r.perc) expect(x).toBeGreaterThan(-40);
+  });
   test('all 22 pieces of every kit sound, and no two of a kit sound the same', async ({ page }) => {
     test.setTimeout(90_000);
     const r = await page.evaluate(async () => {

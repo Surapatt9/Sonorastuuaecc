@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { targetKey, type Target } from '@/audio/engine/performer';
-import { KITS } from '@/audio/instruments/kits';
+import type { DrumKit } from '@/audio/instruments/kits';
 import { noteName } from '@/model/theory';
 import { engineNow, getEngine } from '@/studio/engine';
 import { assignNoteKey, NOTE_RANGE } from '@/studio/noteKeys';
@@ -41,9 +41,8 @@ function useNextKey(
 }
 
 /** choose a drum, then press the key or hit the pad that should play it */
-export function useDrumLearning(box: React.RefObject<HTMLElement | null>, kitId: string, note: number, on: boolean): string {
+export function useDrumLearning(box: React.RefObject<HTMLElement | null>, kit: DrumKit, note: number, on: boolean): string {
   const [said, say] = useState('');
-  const kit = KITS[kitId];
   const live = useLatest({ note, kit });
   const name = (): string => live.current.kit.pads.find((p) => p.note === live.current.note)?.name ?? '';
   useNextKey(

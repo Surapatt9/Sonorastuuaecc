@@ -7,7 +7,7 @@ import { DEFAULT_ARP } from '@/model/userPresets';
 import type { ArpState, EffectInstance, Id, InstrumentState, PadState, Params, Project, Track } from '@/model/types';
 import { edit, endGesture, useProject } from '@/store/project';
 import { setUi, useUi } from '@/store/ui';
-import { setInstrument } from './actions/tracks';
+import { kept, setInstrument } from './actions/tracks';
 import { engineNow, getEngine, playSound } from './engine';
 
 /** The virtual instruments, and the track of the song each one plays. */
@@ -29,6 +29,8 @@ export interface Source {
   load(s: InstrumentState, label?: string): void;
   set(patch: Params): void;
   setPad(note: number, patch: Partial<PadState>): void;
+  /** put a cymbal or percussion on the set, or take it away */
+  setGear(label: string, gear: Record<string, boolean>): void;
   setFx(label: string, recipe: (fx: EffectInstance[]) => void, merge?: string): void;
   setArp(patch: Partial<ArpState>): void;
   /** a drag is over: the next change is a new step of undo */
@@ -66,6 +68,11 @@ export function makeSource(
         },
         `pad${note}.${Object.keys(patch)[0]}`,
       ),
+    setGear: (label, gear) =>
+      change(label, (s) => {
+        if (Object.keys(gear).length) s.gear = gear;
+        else delete s.gear;
+      }),
     setFx: (label, recipe, merge) =>
       change(
         label,
@@ -175,7 +182,7 @@ const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
     { sound: state },
     (_label, recipe) => setFree(kind, produce(useFree.getState()[kind], recipe)),
     // the arpeggiator belongs to the player: trying another sound keeps it running
-    (id) => setFree(kind, { ...instrumentFromPreset(id), ...(state.arp ? { arp: state.arp } : {}) }),
+    (id) => setFree(kind, { ...instrumentFromPreset(id), ...kept(state, id) }),
     (s) => setFree(kind, structuredClone(s)),
   );
 

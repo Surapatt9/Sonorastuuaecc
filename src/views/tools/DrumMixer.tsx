@@ -3,7 +3,8 @@ import { clsx } from 'clsx';
 import { SlidersVertical } from 'lucide-react';
 import { useRef } from 'react';
 import { create } from 'zustand';
-import { KITS, type PadDef } from '@/audio/instruments/kits';
+import { kitOf } from '@/audio/instruments/gear';
+import type { PadDef } from '@/audio/instruments/kits';
 import { num, type NumberParam } from '@/model/params';
 import type { PadState } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
@@ -184,17 +185,19 @@ export function DrumMixer({ src, selected, onSelect }: { src: Source; selected: 
   return (
     <div className="flex min-h-0 flex-1 bg-base">
       <div ref={box} role="group" aria-label="Drum Mixer" className="flex min-w-0 flex-1 overflow-auto">
-        {KITS[preset.source!].pads.map((def) => (
-          <Strip
-            key={def.note}
-            def={def}
-            pad={pads[def.note]}
-            selected={selected === def.note}
-            silent={!!pads[def.note]?.mute || (solo && !pads[def.note]?.solo)}
-            src={src}
-            onSelect={onSelect}
-          />
-        ))}
+        {kitOf(preset.source!, state.gear)
+          .pads.filter((def) => !def.off)
+          .map((def) => (
+            <Strip
+              key={def.note}
+              def={def}
+              pad={pads[def.note]}
+              selected={selected === def.note}
+              silent={!!pads[def.note]?.mute || (solo && !pads[def.note]?.solo)}
+              src={src}
+              onSelect={onSelect}
+            />
+          ))}
       </div>
       <div
         role="group"

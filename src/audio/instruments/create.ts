@@ -21,6 +21,6 @@ export function createInstrument(ctx: BaseAudioContext, state: InstrumentState, 
           : p.engine === 'crystal'
             ? new CrystalInstrument(ctx, p.source!, db)
             : new SynthInstrument(ctx, db);
-  inst.setParams(resolveParams(state), state.pads);
+  inst.setParams(resolveParams(state), state.pads, state.gear);
   return inst;
 }

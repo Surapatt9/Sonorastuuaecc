@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Keyboard as KeyboardIcon } from 'lucide-reac
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentPreset } from '@/audio/instruments/presets';
 import { targetKey, type Target } from '@/audio/engine/performer';
-import { KITS } from '@/audio/instruments/kits';
+import { kitOf, type Gear } from '@/audio/instruments/gear';
 import { isBlackKey, noteName, pitchClassName, scalePitchClasses, usesFlats } from '@/model/theory';
 import type { MusicalKey } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
@@ -253,6 +253,7 @@ export function PianoKeys({
 /** the pads of a drum kit */
 export function DrumPads({
   preset,
+  gear,
   selected,
   onSelect,
   className,
@@ -260,6 +261,8 @@ export function DrumPads({
   notes,
 }: {
   preset: InstrumentPreset;
+  /** what was put on the set or taken away */
+  gear?: Gear;
   selected?: number | null;
   onSelect?: (note: number) => void;
   className?: string;
@@ -269,8 +272,8 @@ export function DrumPads({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const typing = useUi((s) => s.typing);
-  const kit = KITS[preset.source!];
-  const pads = (kit?.pads ?? []).filter((p) => !notes || notes.includes(p.note));
+  const kit = kitOf(preset.source!, gear);
+  const pads = (kit?.pads ?? []).filter((p) => !p.off && (!notes || notes.includes(p.note)));
   const chosen = useSettings((s) => s.padKeys);
   const keys = useMemo(() => (kit ? padKeyMap(kit, chosen) : new Map<number, string>()), [kit, chosen]);
   useDown(box, preset.id, to);

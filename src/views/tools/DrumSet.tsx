@@ -2,7 +2,7 @@
 import { clsx } from 'clsx';
 import { useId, useMemo } from 'react';
 import type { Target } from '@/audio/engine/performer';
-import { KITS } from '@/audio/instruments/kits';
+import { drawnNotes, extrasOf, kitOf, type Gear } from '@/audio/instruments/gear';
 import type { InstrumentPreset } from '@/audio/instruments/presets';
 import { engineNow, getEngine } from '@/studio/engine';
 import { keyLetter, padKeyMap, PIECE_NAME, piecesOf, type Piece } from '@/studio/padKeys';
@@ -10,31 +10,7 @@ import { useSettings } from '@/store/settings';
 import { useUi } from '@/store/ui';
 import { useSize } from '@/ui/canvas';
 import { useDown, usePointers } from '../shared/Keyboard';
-
-/** materials of each set, so that the one on screen looks like the one that is heard */
-interface Look {
-  shell: string;
-  hoop: string;
-  head: string;
-  ink: string;
-  metal: string;
-  /** rubber pads instead of skins */
-  pads?: boolean;
-  /** size of the bass drum */
-  kick: number;
-}
-const ACOUSTIC = { hoop: '#b9b4aa', head: '#e6e1d6', ink: '#2c2926', metal: '#c39a45', kick: 128 };
-const LOOKS: Record<string, Look> = {
-  'kit-studio': { ...ACOUSTIC, shell: '#94592f' },
-  'kit-rock': { ...ACOUSTIC, shell: '#8f2a22', kick: 138 },
-  'kit-pop': { ...ACOUSTIC, shell: '#c7bca8' },
-  'kit-club': { ...ACOUSTIC, shell: '#2d6a63', metal: '#a98238', kick: 104 },
-  'kit-electronic': { shell: '#26282b', hoop: '#3a3d41', head: '#17191b', ink: '#d9d5cc', metal: '#2b2e32', pads: true, kick: 108 },
-  'kit-hiphop': { ...ACOUSTIC, shell: '#33374e', hoop: '#8a8a92', metal: '#b98d3c', kick: 134 },
-  'kit-vintage': { ...ACOUSTIC, shell: '#b99a68', head: '#d9cdb2', metal: '#94723a', kick: 118 },
-  'kit-perc': { ...ACOUSTIC, shell: '#9a5b2c' },
-};
-export const lookOf = (kit: string): Look => LOOKS[kit] ?? LOOKS['kit-studio'];
+import { ALONE, isPlate, lookOf, PERCUSSION, Plate, SHAPES, type Look } from './drumShapes';
 
 interface PartProps {
   note: number;
@@ -230,29 +206,7 @@ function Cymbal({
     <Hit note={note} name={name} selected={selected}>
       <g data-part={part}>
         <g transform={`rotate(${tilt} ${x} ${y})`}>
-          <ellipse cx={x} cy={y + 4} rx={rx} ry={ry} fill="#000" opacity="0.32" />
-          <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={`url(#${uid}-metal)`} />
-          {[0.86, 0.72, 0.58, 0.44].map((k) => (
-            <ellipse key={k} cx={x} cy={y} rx={rx * k} ry={ry * k} fill="none" stroke="#000" strokeOpacity="0.13" strokeWidth="1.5" />
-          ))}
-          {curl && <ellipse cx={x} cy={y} rx={rx * 0.93} ry={ry * 0.9} fill="none" stroke={`url(#${uid}-bell)`} strokeWidth={ry * 0.16} />}
-          {rivets &&
-            Array.from({ length: 9 }, (_, i) => {
-              const a = (i / 9) * Math.PI * 2 + 0.3;
-              return (
-                <circle
-                  key={i}
-                  cx={x + Math.cos(a) * rx * 0.86}
-                  cy={y + Math.sin(a) * ry * 0.84}
-                  r="3.4"
-                  fill="#ece7dc"
-                  stroke="#000"
-                  strokeOpacity="0.4"
-                />
-              );
-            })}
-          <ellipse cx={x} cy={y - 2} rx={rx * 0.2} ry={ry * 0.32} fill={`url(#${uid}-bell)`} />
-          <circle cx={x} cy={y - ry * 0.16} r="4" fill="#1c1a18" />
+          <Plate x={x} y={y} rx={rx} ry={ry} uid={uid} rivets={rivets} curl={curl} />
           <ellipse data-part="flash" cx={x} cy={y} rx={rx} ry={ry} className={FLASH} />
           {selected && <ellipse cx={x} cy={y} rx={rx + 2} ry={ry + 2} fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
         </g>
@@ -435,138 +389,36 @@ const Stand = ({ x, from, to, spread = 46 }: { x: number; from: number; to: numb
 
 /* ---- the percussion corner ---- */
 
-const SMALL: Record<
-  number,
-  { name: string; x: number; y: number; shape: (x: number, y: number, look: Look, uid: string) => React.ReactNode }
-> = {
-  54: {
-    name: 'Tambourine',
-    x: 120,
-    y: 110,
-    shape: (x, y, l) => (
-      <>
-        <ellipse cx={x} cy={y} rx="68" ry="46" fill="none" stroke={l.shell} strokeWidth="17" />
-        {Array.from({ length: 8 }, (_, i) => {
-          const a = (i / 8) * Math.PI * 2 + 0.2;
-          return (
-            <ellipse
-              key={i}
-              cx={x + Math.cos(a) * 68}
-              cy={y + Math.sin(a) * 46}
-              rx="10"
-              ry="6"
-              fill={l.metal}
-              stroke="#000"
-              strokeOpacity="0.3"
-            />
-          );
-        })}
-      </>
-    ),
-  },
-  56: {
-    name: 'Cowbell',
-    x: 312,
-    y: 108,
-    shape: (x, y, l, u) => (
-      <>
-        <path d={`M${x - 40} ${y - 44}h80l22 88h-124z`} fill={`url(#${u}-metal)`} stroke="#000" strokeOpacity="0.3" strokeWidth="2" />
-        <ellipse cx={x} cy={y + 44} rx="62" ry="11" fill="#1c1a18" stroke={l.metal} strokeWidth="4" />
-      </>
-    ),
-  },
-  76: {
-    name: 'Woodblock',
-    x: 500,
-    y: 108,
-    shape: (x, y, l) => (
-      <>
-        <rect x={x - 68} y={y - 34} width="136" height="68" rx="12" fill={l.shell} stroke="#000" strokeOpacity="0.3" strokeWidth="2" />
-        <rect x={x - 56} y={y + 14} width="112" height="9" rx="4" fill="#1c1a18" />
-      </>
-    ),
-  },
-  75: {
-    name: 'Clave',
-    x: 688,
-    y: 108,
-    shape: (x, y, l) => (
-      <g strokeLinecap="round" strokeWidth="19" stroke={l.shell}>
-        <path d={`M${x - 52} ${y + 24}L${x + 50} ${y - 28}`} />
-        <path d={`M${x - 50} ${y - 24}L${x + 52} ${y + 28}`} stroke="#b97a42" />
-      </g>
-    ),
-  },
-  81: {
-    name: 'Triangle',
-    x: 878,
-    y: 104,
-    shape: (x, y, l) => (
-      <path
-        d={`M${x + 18} ${y + 44}h-76l56 -94 58 94`}
-        fill="none"
-        stroke={l.hoop}
-        strokeWidth="9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    ),
-  },
-  69: {
-    name: 'Cabasa',
-    x: 890,
-    y: 292,
-    shape: (x, y, l, u) => (
-      <>
-        <rect x={x - 7} y={y + 30} width="14" height="62" rx="7" fill={l.shell} />
-        <rect x={x - 50} y={y - 40} width="100" height="74" rx="9" fill={`url(#${u}-metal)`} />
-        {[-24, -8, 8, 24].map((d) => (
-          <path key={d} d={`M${x - 50} ${y - 3 + d}h100`} stroke="#000" strokeOpacity="0.28" strokeWidth="2" strokeDasharray="5 4" />
-        ))}
-      </>
-    ),
-  },
-  70: {
-    name: 'Maracas',
-    x: 890,
-    y: 480,
-    shape: (x, y, l) => (
-      <>
-        <path d={`M${x - 30} ${y - 2}l-22 84M${x + 30} ${y - 2}l22 84`} stroke="#c9b28c" strokeWidth="9" strokeLinecap="round" />
-        <ellipse cx={x - 31} cy={y - 22} rx="28" ry="36" fill={l.shell} transform={`rotate(14 ${x - 31} ${y - 22})`} />
-        <ellipse cx={x + 31} cy={y - 22} rx="28" ry="36" fill="#a8452f" transform={`rotate(-14 ${x + 31} ${y - 22})`} />
-      </>
-    ),
-  },
-  39: {
-    name: 'Clap',
-    x: 110,
-    y: 480,
-    shape: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.metal} strokeWidth="3" />,
-  },
-  37: {
-    name: 'Side Stick',
-    x: 110,
-    y: 294,
-    shape: (x, y, l) => <rect x={x - 62} y={y - 42} width="124" height="84" rx="16" fill="#2b2826" stroke={l.hoop} strokeWidth="3" />,
-  },
+const SMALL: Record<number, { id: string; name: string; x: number; y: number }> = {
+  54: { id: 'tambourine', name: 'Tambourine', x: 120, y: 110 },
+  56: { id: 'cowbell', name: 'Cowbell', x: 312, y: 108 },
+  76: { id: 'woodblock', name: 'Woodblock', x: 500, y: 108 },
+  75: { id: 'clave', name: 'Clave', x: 688, y: 108 },
+  81: { id: 'triangle', name: 'Triangle', x: 878, y: 104 },
+  69: { id: 'cabasa', name: 'Cabasa', x: 890, y: 292 },
+  70: { id: 'maracas', name: 'Maracas', x: 890, y: 480 },
+  39: { id: 'clap', name: 'Clap', x: 110, y: 480 },
+  37: { id: 'sideStick', name: 'Side Stick', x: 110, y: 294 },
 };
-function Percussion({ part }: { part: (note: number) => PartProps }) {
+function Percussion({ part, has }: { part: (note: number) => PartProps; has: (note: number) => boolean }) {
   return (
     <>
-      <Drum {...part(64)} name="Conga ต่ำ" x={330} y={300} rx={92} ry={36} depth={196} />
-      <Drum {...part(63)} name="Conga สูง" x={545} y={300} rx={82} ry={32} depth={190} />
-      <Drum {...part(61)} name="Bongo ต่ำ" x={722} y={276} rx={66} ry={27} depth={72} />
-      <Drum {...part(60)} name="Bongo สูง" x={722} y={436} rx={58} ry={24} depth={62} />
-      <Hit note={36} name="Kick" selected={part(36).selected}>
-        <g data-part="drum">
-          <path d="M340 596l24 -52h196l24 52z" fill={part(36).look.shell} stroke="#000" strokeOpacity="0.3" strokeWidth="2" />
-          <path data-part="flash" d="M340 596l24 -52h196l24 52z" className={FLASH} />
-          {part(36).selected && <path d="M340 596l24 -52h196l24 52z" fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
-          <Label x={462} y={576} fs={part(36).fs} ink="#f3efe7" name={`Kick${part(36).letter ? ` · ${part(36).letter}` : ''}`} />
-        </g>
-      </Hit>
+      {has(64) && <Drum {...part(64)} name="Conga ต่ำ" x={330} y={300} rx={92} ry={36} depth={196} />}
+      {has(63) && <Drum {...part(63)} name="Conga สูง" x={545} y={300} rx={82} ry={32} depth={190} />}
+      {has(61) && <Drum {...part(61)} name="Bongo ต่ำ" x={722} y={276} rx={66} ry={27} depth={72} />}
+      {has(60) && <Drum {...part(60)} name="Bongo สูง" x={722} y={436} rx={58} ry={24} depth={62} />}
+      {has(36) && (
+        <Hit note={36} name="Kick" selected={part(36).selected}>
+          <g data-part="drum">
+            <path d="M340 596l24 -52h196l24 52z" fill={part(36).look.shell} stroke="#000" strokeOpacity="0.3" strokeWidth="2" />
+            <path data-part="flash" d="M340 596l24 -52h196l24 52z" className={FLASH} />
+            {part(36).selected && <path d="M340 596l24 -52h196l24 52z" fill="none" stroke="var(--color-ink)" strokeWidth="3" />}
+            <Label x={462} y={576} fs={part(36).fs} ink="#f3efe7" name={`Kick${part(36).letter ? ` · ${part(36).letter}` : ''}`} />
+          </g>
+        </Hit>
+      )}
       {Object.entries(SMALL).map(([k, s]) => {
+        if (!has(Number(k))) return null;
         const p = part(Number(k));
         const inside = k === '39' || k === '37';
         return (
@@ -581,7 +433,7 @@ function Percussion({ part }: { part: (note: number) => PartProps }) {
               stroke={p.selected ? 'var(--color-ink)' : 'none'}
               strokeWidth="2.5"
             />
-            <g data-part="small">{s.shape(s.x, s.y, p.look, p.uid)}</g>
+            <g data-part="small">{SHAPES[s.id](s.x, s.y, p.look, p.uid)}</g>
             <ellipse data-part="flash" cx={s.x} cy={s.y} rx="80" ry="58" className={FLASH} />
             <Label
               x={s.x}
@@ -595,6 +447,100 @@ function Percussion({ part }: { part: (note: number) => PartProps }) {
         );
       })}
     </>
+  );
+}
+
+/* ---- what was added to the set ---- */
+
+/** colours of the materials, by the name `uid` */
+const Paints = ({ uid, look }: { uid: string; look: Look }) => (
+  <>
+    <linearGradient id={`${uid}-shell`}>
+      <stop offset="0" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 45%, #000)` }} />
+      <stop offset="0.28" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 78%, #fff)` }} />
+      <stop offset="0.55" stopColor={look.shell} />
+      <stop offset="1" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 38%, #000)` }} />
+    </linearGradient>
+    <radialGradient id={`${uid}-head`} cx="0.42" cy="0.36" r="0.75">
+      <stop offset="0" stopColor={look.head} style={{ stopColor: `color-mix(in oklab, ${look.head} 86%, #fff)` }} />
+      <stop offset="1" stopColor={look.head} style={{ stopColor: `color-mix(in oklab, ${look.head} 84%, #000)` }} />
+    </radialGradient>
+    <linearGradient id={`${uid}-metal`} x2="1" y2="0.35">
+      <stop offset="0" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 62%, #000)` }} />
+      <stop offset="0.3" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 72%, #fff)` }} />
+      <stop offset="0.6" stopColor={look.metal} />
+      <stop offset="1" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 60%, #000)` }} />
+    </linearGradient>
+    <radialGradient id={`${uid}-bell`} cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 55%, #fff)` }} />
+      <stop offset="1" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 80%, #000)` }} />
+    </radialGradient>
+  </>
+);
+
+const CELL = { w: 196, h: 172 };
+/** where `n` more pieces go: beside the set or in front of it, whichever leaves everything larger */
+function around(n: number, base: { w: number; h: number }, w: number, h: number) {
+  const front = { left: 0, w: base.w, h: base.h + Math.ceil(n / Math.floor(base.w / CELL.w)) * CELL.h };
+  const rows = Math.floor(base.h / CELL.h);
+  const cols = Math.ceil(n / rows / 2);
+  // one column only when that is enough, else as many on the left as on the right
+  const one = n <= rows;
+  const side = { left: one ? 0 : cols * CELL.w, w: base.w + (one ? 1 : cols * 2) * CELL.w, h: base.h };
+  const size = (r: { w: number; h: number }): number => Math.min(w / r.w, h / r.h);
+  if (!n) return { left: 0, ...base, at: () => ({ x: 0, y: 0 }) };
+  if (size(front) >= size(side)) {
+    const per = Math.floor(base.w / CELL.w);
+    return {
+      ...front,
+      at: (i: number) => {
+        const row = Math.floor(i / per);
+        const inRow = Math.min(per, n - row * per);
+        const step = base.w / per;
+        return { x: base.w / 2 + (i - row * per - (inRow - 1) / 2) * step, y: base.h + (row + 0.5) * CELL.h };
+      },
+    };
+  }
+  return {
+    ...side,
+    at: (i: number) => {
+      const right = one || i % 2 === 1;
+      const k = one ? i : Math.floor(i / 2);
+      const many = one ? n : right ? Math.floor(n / 2) : Math.ceil(n / 2);
+      const col = Math.floor(k / rows);
+      const inCol = Math.min(rows, many - col * rows);
+      const x = (col + 0.5) * CELL.w;
+      return { x: right ? base.w + x : -x, y: base.h / 2 + ((k % rows) - (inCol - 1) / 2) * (base.h / rows) };
+    },
+  };
+}
+/** a cymbal or percussion that was added; everything around it counts as a hit, so that a finger cannot miss */
+function Extra({ x, y, id, ...p }: PartProps & { x: number; y: number; id: string }) {
+  const shape = ALONE[id] ?? SHAPES[id];
+  if (!shape) return null;
+  const label = `${p.name}${p.letter ? ` · ${p.letter}` : ''}`;
+  const plate = isPlate(id);
+  // rubber pads are nearly black; wood and brass next to them keep their own colours
+  const own = p.look.pads && !plate;
+  const look = own ? PERCUSSION : p.look;
+  const uid = own ? `${p.uid}x` : p.uid;
+  return (
+    <Hit note={p.note} name={p.name} selected={p.selected}>
+      <rect
+        x={x - CELL.w / 2 + 4}
+        y={y - CELL.h / 2 + 3}
+        width={CELL.w - 8}
+        height={CELL.h - 6}
+        rx="12"
+        fill="transparent"
+        stroke={p.selected ? 'var(--color-ink)' : 'none'}
+        strokeWidth="2.5"
+      />
+      {plate && <path d={`M${x} ${y - 20}V${y + 50}`} stroke="#8d897f" strokeWidth="5" strokeLinecap="round" opacity="0.55" />}
+      <g data-part={plate ? 'cymbal' : 'small'}>{shape(x, y - 18, look, uid)}</g>
+      <ellipse data-part="flash" cx={x} cy={y - 18} rx="86" ry="58" className={FLASH} />
+      <Label x={x} y={y + 74} fs={Math.min(p.fs, (CELL.w - 14) / (label.length * 0.54))} ink="var(--color-ink)" name={label} />
+    </Hit>
   );
 }
 
@@ -643,12 +589,15 @@ function moveHat(box: HTMLElement, open: number): void {
 /** A drum set drawn the way a drummer sees it. Every piece can be hit with the mouse, fingers, keys or MIDI pads. */
 export function DrumSet({
   preset,
+  gear,
   to,
   selected,
   onSelect,
   className,
   full = true,
 }: {
+  /** what was put on the set or taken away */
+  gear?: Gear;
   /** every piece; without it only the nine that a small screen has room for */
   full?: boolean;
   preset: InstrumentPreset;
@@ -659,7 +608,7 @@ export function DrumSet({
 }) {
   const [box, { w, h }] = useSize<HTMLDivElement>();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const kit = KITS[preset.source!];
+  const kit = kitOf(preset.source!, gear);
   const chosen = useSettings((s) => s.padKeys);
   const typing = useUi((s) => s.typing);
   const keys = useMemo(() => padKeyMap(kit, chosen), [kit, chosen]);
@@ -685,9 +634,11 @@ export function DrumSet({
   };
   const pointers = usePointers(find, to);
   const all = full && !perc;
-  const W = all ? 1240 : 1000;
-  const H = all ? 690 : 620;
-  const scale = Math.min(w / W, h / H) || 1;
+  const drawn = useMemo(() => drawnNotes(preset.source!, gear, full ? 'full' : 'small'), [preset.source, gear, full]);
+  const extras = extrasOf(preset.source!, gear, full ? 'full' : 'small');
+  const base = { w: all ? 1240 : 1000, h: all ? 690 : 620 };
+  const room = around(extras.length, base, w, h);
+  const scale = Math.min(w / room.w, h / room.h) || 1;
   const fs = Math.min(all ? 23 : 26, Math.max(15, 11.5 / scale));
   const part = (note: number, name = ''): PartProps => ({
     note,
@@ -699,103 +650,79 @@ export function DrumSet({
     uid,
   });
   const at = (p: Piece): PartProps => part(pieces[p] ?? -1, PIECE_NAME[p]);
+  const has = (p: Piece): boolean => drawn.has(pieces[p] ?? -1);
   return (
     <div ref={box} className={clsx('relative min-h-0 min-w-0 touch-none overflow-hidden select-none', className)} {...pointers}>
       <div className="absolute inset-0">
         <svg
-          viewBox={`0 0 ${W} ${H}`}
+          viewBox={`${-room.left} 0 ${room.w} ${room.h}`}
           role="group"
           aria-label={`ชุดกลอง ${preset.name}`}
           className="size-full [&_[data-part]]:[transform-box:fill-box] [&_[data-part]]:[transform-origin:center]"
         >
           <defs>
-            <linearGradient id={`${uid}-shell`}>
-              <stop offset="0" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 45%, #000)` }} />
-              <stop offset="0.28" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 78%, #fff)` }} />
-              <stop offset="0.55" stopColor={look.shell} />
-              <stop offset="1" stopColor={look.shell} style={{ stopColor: `color-mix(in oklab, ${look.shell} 38%, #000)` }} />
-            </linearGradient>
-            <radialGradient id={`${uid}-head`} cx="0.42" cy="0.36" r="0.75">
-              <stop offset="0" stopColor={look.head} style={{ stopColor: `color-mix(in oklab, ${look.head} 86%, #fff)` }} />
-              <stop offset="1" stopColor={look.head} style={{ stopColor: `color-mix(in oklab, ${look.head} 84%, #000)` }} />
-            </radialGradient>
-            <linearGradient id={`${uid}-metal`} x2="1" y2="0.35">
-              <stop offset="0" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 62%, #000)` }} />
-              <stop offset="0.3" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 72%, #fff)` }} />
-              <stop offset="0.6" stopColor={look.metal} />
-              <stop offset="1" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 60%, #000)` }} />
-            </linearGradient>
-            <radialGradient id={`${uid}-bell`} cx="0.4" cy="0.3" r="0.8">
-              <stop offset="0" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 55%, #fff)` }} />
-              <stop offset="1" stopColor={look.metal} style={{ stopColor: `color-mix(in oklab, ${look.metal} 80%, #000)` }} />
-            </radialGradient>
+            <Paints uid={uid} look={look} />
+            {look.pads && extras.length > 0 && <Paints uid={`${uid}x`} look={PERCUSSION} />}
           </defs>
-          <ellipse cx={W / 2} cy={H - 60} rx={W * 0.47} ry="54" fill="var(--color-well)" />
+          <ellipse cx={base.w / 2} cy={base.h - 60} rx={base.w * 0.47} ry="54" fill="var(--color-well)" />
           {perc ? (
-            <Percussion part={part} />
+            <Percussion part={part} has={(note) => drawn.has(note)} />
           ) : all ? (
             <>
               {(
                 [
-                  [140, 90, 40],
-                  [320, 170, 44],
-                  [470, 80, 30],
-                  [790, 90, 40],
-                  [975, 205, 46],
-                  [1108, 80, 46],
-                  [1128, 318, 34],
-                  [150, 340, 38],
+                  ['crash20', 140, 90, 40],
+                  ['crash', 320, 170, 44],
+                  ['splash', 470, 80, 30],
+                  ['crash18', 790, 90, 40],
+                  ['ride', 975, 205, 46],
+                  ['china', 1108, 80, 46],
+                  ['sizzle', 1128, 318, 34],
+                  ['hatClosed', 150, 340, 38],
                 ] as const
-              ).map(([x, from, spread]) => (
-                <Stand key={x} x={x} from={from} to={626} spread={spread} />
-              ))}
-              <Kick {...at('kick')} x={600} y={500} r={look.kick * 0.98} />
-              <Cymbal {...at('crash20')} x={142} y={84} rx={134} ry={44} tilt={-7} />
-              <Cymbal {...at('crash18')} x={800} y={82} rx={120} ry={38} tilt={5} />
-              <Cymbal {...at('splash')} x={476} y={76} rx={74} ry={27} tilt={-4} />
-              <Cymbal {...at('crash')} x={322} y={172} rx={108} ry={36} tilt={-8} />
-              <Cymbal {...at('stack')} x={634} y={132} rx={72} ry={27} tilt={3} curl />
-              <Cymbal {...at('china')} x={1108} y={78} rx={112} ry={38} tilt={9} curl />
-              <Drum {...at('tomHigh')} x={450} y={286} rx={78} ry={34} depth={60} />
-              <Drum {...at('tomMid')} x={618} y={272} rx={82} ry={35} depth={66} />
-              <Drum {...at('tomLow')} x={792} y={300} rx={88} ry={38} depth={76} />
-              <Drum {...at('tomFloor')} x={924} y={452} rx={112} ry={46} depth={126} legs />
-              <Cymbal {...at('ride')} x={978} y={212} rx={144} ry={50} tilt={7} low />
-              <Bell {...at('rideBell')} x={978} y={204} />
-              <Cymbal {...at('sizzle')} x={1130} y={326} rx={102} ry={36} tilt={6} rivets />
-              <Drum {...at('snare')} x={340} y={462} rx={106} ry={48} depth={52} />
-              <SideStick {...at('sideStick')} x={340} y={522} />
+              ).map(([p, x, from, spread]) => has(p) && <Stand key={x} x={x} from={from} to={626} spread={spread} />)}
+              {has('kick') && <Kick {...at('kick')} x={600} y={500} r={look.kick * 0.98} />}
+              {has('crash20') && <Cymbal {...at('crash20')} x={142} y={84} rx={134} ry={44} tilt={-7} />}
+              {has('crash18') && <Cymbal {...at('crash18')} x={800} y={82} rx={120} ry={38} tilt={5} />}
+              {has('splash') && <Cymbal {...at('splash')} x={476} y={76} rx={74} ry={27} tilt={-4} />}
+              {has('crash') && <Cymbal {...at('crash')} x={322} y={172} rx={108} ry={36} tilt={-8} />}
+              {has('stack') && <Cymbal {...at('stack')} x={634} y={132} rx={72} ry={27} tilt={3} curl />}
+              {has('china') && <Cymbal {...at('china')} x={1108} y={78} rx={112} ry={38} tilt={9} curl />}
+              {has('tomHigh') && <Drum {...at('tomHigh')} x={450} y={286} rx={78} ry={34} depth={60} />}
+              {has('tomMid') && <Drum {...at('tomMid')} x={618} y={272} rx={82} ry={35} depth={66} />}
+              {has('tomLow') && <Drum {...at('tomLow')} x={792} y={300} rx={88} ry={38} depth={76} />}
+              {has('tomFloor') && <Drum {...at('tomFloor')} x={924} y={452} rx={112} ry={46} depth={126} legs />}
+              {has('ride') && <Cymbal {...at('ride')} x={978} y={212} rx={144} ry={50} tilt={7} low />}
+              {has('rideBell') && <Bell {...at('rideBell')} x={978} y={204} />}
+              {has('sizzle') && <Cymbal {...at('sizzle')} x={1130} y={326} rx={102} ry={36} tilt={6} rivets />}
+              {has('snare') && <Drum {...at('snare')} x={340} y={462} rx={106} ry={48} depth={52} />}
+              {has('sideStick') && <SideStick {...at('sideStick')} x={340} y={522} />}
               <HiHat x={150} y={336} rx={122} ry={70} at={at} look={look} fs={fs} uid={uid} />
-              <Box {...at('hatPedal')} x={150} y={600} w={132} h={74} short="Pedal" foot />
-              <Box {...at('snareE')} x={1138} y={476} w={150} h={88} short="E-Snare" />
-              <Box {...at('kickE')} x={1138} y={590} w={150} h={88} short="E-Kick" />
+              {has('hatPedal') && <Box {...at('hatPedal')} x={150} y={600} w={132} h={74} short="Pedal" foot />}
+              {has('snareE') && <Box {...at('snareE')} x={1138} y={476} w={150} h={88} short="E-Snare" />}
+              {has('kickE') && <Box {...at('kickE')} x={1138} y={590} w={150} h={88} short="E-Kick" />}
             </>
           ) : (
             <>
-              <Stand x={262} from={130} to={560} />
-              <Stand x={772} from={150} to={560} />
+              {has('crash') && <Stand x={262} from={130} to={560} />}
+              {has('ride') && <Stand x={772} from={150} to={560} />}
               <Stand x={118} from={270} to={560} spread={38} />
-              <Kick {...at('kick')} x={500} y={440} r={look.kick} />
-              <Drum {...at('tomHigh')} x={404} y={218} rx={84} ry={36} depth={66} />
-              <Drum {...at('tomMid')} x={596} y={218} rx={90} ry={38} depth={74} />
-              <Drum {...at('tomFloor')} x={776} y={378} rx={114} ry={46} depth={128} legs />
+              {has('kick') && <Kick {...at('kick')} x={500} y={440} r={look.kick} />}
+              {has('tomHigh') && <Drum {...at('tomHigh')} x={404} y={218} rx={84} ry={36} depth={66} />}
+              {has('tomMid') && <Drum {...at('tomMid')} x={596} y={218} rx={90} ry={38} depth={74} />}
+              {has('tomFloor') && <Drum {...at('tomFloor')} x={776} y={378} rx={114} ry={46} depth={128} legs />}
               <Stand x={266} from={420} to={566} spread={40} />
-              <Drum {...at('snare')} x={266} y={402} rx={104} ry={42} depth={50} />
-              <Cymbal {...at('crash')} x={262} y={122} rx={132} ry={38} tilt={-9} />
-              <Cymbal {...at('ride')} x={772} y={138} rx={148} ry={44} tilt={8} />
+              {has('snare') && <Drum {...at('snare')} x={266} y={402} rx={104} ry={42} depth={50} />}
+              {has('crash') && <Cymbal {...at('crash')} x={262} y={122} rx={132} ry={38} tilt={-9} />}
+              {has('ride') && <Cymbal {...at('ride')} x={772} y={138} rx={148} ry={44} tilt={8} />}
               <HiHat x={118} y={284} rx={110} ry={66} at={at} look={look} fs={fs} uid={uid} />
             </>
           )}
+          {extras.map(({ id, pad }, i) => (
+            <Extra key={id} {...part(pad.note, PIECE_NAME[id as Piece])} id={id} {...room.at(i)} />
+          ))}
         </svg>
       </div>
     </div>
   );
 }
-const SMALL_SET: Piece[] = ['kick', 'snare', 'hatClosed', 'hatHalf', 'hatOpen', 'crash', 'ride', 'tomHigh', 'tomMid', 'tomFloor'];
-/** notes that have a place in the drawing; the rest of the kit is shown as small pads */
-export const drawnNotes = (preset: InstrumentPreset, full: boolean): Set<number> => {
-  const kit = KITS[preset.source!];
-  if (preset.id === 'kit-perc') return new Set(Object.keys(SMALL).map(Number).concat(64, 63, 61, 60, 36));
-  const pieces = piecesOf(kit);
-  return new Set(full ? Object.values(pieces) : SMALL_SET.map((p) => pieces[p]!));
-};

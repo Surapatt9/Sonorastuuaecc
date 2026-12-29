@@ -343,6 +343,7 @@ function Detail({
       {drum ? (
         <DrumPads
           preset={preset}
+          gear={state.gear}
           selected={note}
           onSelect={setNote}
           className="h-[clamp(9rem,34dvh,19rem)] shrink-0 overflow-y-auto bg-panel p-3 pt-1"

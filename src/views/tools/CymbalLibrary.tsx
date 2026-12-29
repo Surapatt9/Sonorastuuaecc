@@ -2,6 +2,7 @@
 import { clsx } from 'clsx';
 import { Check, Volume2 } from 'lucide-react';
 import { useState } from 'react';
+import { kitOf } from '@/audio/instruments/gear';
 import { KITS, type Piece } from '@/audio/instruments/kits';
 import { getPreset, instrumentFromPreset } from '@/audio/instruments/presets';
 import { engineNow, getEngine } from '@/studio/engine';
@@ -24,7 +25,7 @@ const NAME = Object.fromEntries(PIECES.map((p) => [p.id, p.name])) as Record<Pie
 export function CymbalLibrary({ src, onSelect }: { src: Source; onSelect: (note: number) => void }) {
   const [piece, setPiece] = useState<Piece>('crash');
   const { preset, state } = src;
-  const mine = KITS[preset.source!];
+  const mine = kitOf(preset.source!, state.gear);
   const place = piecesOf(mine)[piece];
   const from = place === undefined ? undefined : state.pads?.[place]?.from;
   const sounds = Object.values(KITS).flatMap((k) => {

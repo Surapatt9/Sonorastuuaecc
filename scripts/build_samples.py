@@ -223,6 +223,13 @@ DRUMS_EXTRA = {  # the second drum sprite: more cymbals and two electronic drums
  'crash-18': ((128, 48), 57, 3.4, 118), 'crash-20': ((128, 58), 72, 5.2, 90, 560), 'crash-half': ((128, 58), 74, 3.2, 118), 'crash-choke': ((128, 58), 79, 0.9, 118),
  'kick-electronic': ((128, 24), 36, 0.8, 118), 'snare-electronic': ((128, 24), 38, 0.8, 118),
 }
+DRUMS_GEAR = {  # cymbals and percussion that can be added to any kit, loaded only when somebody does
+ 'cym-smash': ((128, 58), 89, 3.6, 118), 'cym-zing': ((128, 58), 91, 2.0, 118), 'cym-roll': ((128, 58), 93, 4.6, 118), 'cym-bell': ((128, 58), 84, 2.6, 118),
+ 'cym-concert': ((128, 48), 59, 4.4, 118), 'cym-reverse': ((0, 119), 60, 3.0, 118),
+ 'agogo-high': ((128, 0), 67, 0.8), 'agogo-low': ((128, 0), 68, 0.8), 'timbale-high': ((128, 0), 65, 1.0), 'timbale-low': ((128, 0), 66, 1.0),
+ 'guiro-short': ((128, 0), 73, 0.4), 'guiro-long': ((128, 0), 74, 0.9), 'vibraslap': ((128, 0), 58, 1.8), 'shaker': ((128, 0), 82, 0.4), 'sleigh-bells': ((128, 0), 83, 1.0),
+ 'bell-tree': ((128, 0), 84, 3.4), 'castanets': ((128, 0), 85, 0.4), 'woodblock-low': ((128, 0), 77, 0.5), 'taiko': ((128, 0), 87, 1.8), 'gran-cassa': ((128, 48), 36, 2.4), 'whistle': ((128, 0), 72, 0.7),
+}
 def drums(spec):
     zones = []
     for name, ((b, p), key, mx, *v) in spec['sounds'].items():
@@ -303,6 +310,7 @@ SPECS = {
  'fretless-bass': dict(kind='pluck', body=(1.6, 2.6), kbps=96, preset=(0, 35), layers=[dict(vel=110, roots={28, 31, 34, 38, 44, 48, 62})]),
  'drums-acoustic': dict(kind='drums', kbps=128, sounds=DRUMS),
  'drums-extra': dict(kind='drums', kbps=128, sounds=DRUMS_EXTRA),
+ 'drums-gear': dict(kind='drums', kbps=128, sounds=DRUMS_GEAR),
 }
 TARGET = -20.0     # K-weighted level every melodic instrument is balanced to at velocity 127
 

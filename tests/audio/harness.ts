@@ -2,6 +2,7 @@
 import { Envelope } from '@/audio/instruments/envelope';
 import { createInstrument } from '@/audio/instruments/create';
 import { DRUM_SETS, KEYBOARD_SOUNDS, PRESETS, instrumentFromPreset, getPreset, presetTrim, resolveFx } from '@/audio/instruments/presets';
+import { GEAR, gearPad } from '@/audio/instruments/gear';
 import { KITS } from '@/audio/instruments/kits';
 import { EffectChain } from '@/audio/engine/chain';
 import { InstrumentUnit } from '@/audio/engine/unit';
@@ -41,6 +42,8 @@ const api = {
   EffectChain,
   InstrumentUnit,
   KITS,
+  GEAR,
+  gearPad,
   EFFECTS,
   createEffect,
   createEffectNode,

@@ -10,7 +10,7 @@
 - **Glass & Crystal Keys** Celesta, Glass Marimba, Glass Bell, Crystal Keys, Glockenspiel, Vibraphone, Music Box, Mallet Keys, Tubular Bells, Soft Bell Piano และพรีเซ็ตอีก 10 แบบ ปรับ Attack, Decay, Sustain, Release, Brightness, Resonance, Reverb, Chorus, Width ได้
 - **Virtual Bass** คอเบส 4 สาย 21 เฟรต คลิกหรือแตะดีดทีละสาย ลากนิ้วตามสายเพื่อ Slide หรือสลับเป็นคีย์บอร์ด มีเสียง Electric, Finger, Pick, Slap, Muted, Fretless, Acoustic และซินธ์เบส
 - **Virtual Guitar** คอกีตาร์ 6 สาย เล่นได้สามโหมด: Single Note, Chord (จับคอร์ดสำเร็จรูปหรือวางนิ้วเอง) และ Strum (ลากผ่านสายขึ้นลง ปรับความเร็วและน้ำหนัก หรือให้ตีแพตเทิร์นตาม BPM) มีเสียงโปร่งสายเหล็ก ไนลอน คลีน Crunch, Distortion, Jazz, Muted และ Ambient
-- **Virtual Drum** สลับได้ระหว่างชุดกลองวาดเหมือนชุดจริงกับ Drum Pad ใช้เสียงและแทร็กเดียวกัน 22 ชิ้น 8 ชุดเสียง (Studio, Rock, Pop, Jazz, Electronic, Hip-Hop, Vintage, Percussion) Cymbal Library สำหรับสลับฉาบข้ามชุด Drum Mixer แยกชิ้น (Volume, Pan, EQ, Compression, Reverb, Mute, Solo) กำหนดปุ่มคีย์บอร์ดและแพด MIDI เองได้ Step Sequencer 1–8 ห้อง ละเอียด 1/4–1/32 พร้อม Velocity และ Swing
+- **Virtual Drum** สลับได้ระหว่างชุดกลองวาดเหมือนชุดจริงกับ Drum Pad ใช้เสียงและแทร็กเดียวกัน 22 ชิ้น 8 ชุดเสียง (Studio, Rock, Pop, Jazz, Electronic, Hip-Hop, Vintage, Percussion) ปุ่ม “เพิ่มฉาบ/อุปกรณ์” สำหรับวาง ถอด และเปลี่ยนเสียงชิ้นบนชุดกลอง (ฉาบเสริม 12 แบบ เครื่องเคาะและกลองเสริม 29 ชิ้น) Cymbal Library สำหรับสลับฉาบข้ามชุด Drum Mixer แยกชิ้น (Volume, Pan, EQ, Compression, Reverb, Mute, Solo) กำหนดปุ่มคีย์บอร์ดและแพด MIDI เองได้ Step Sequencer 1–8 ห้อง ละเอียด 1/4–1/32 พร้อม Velocity และ Swing
 - **ควบคุมการเล่น** ความยาวโน้ตตาม BPM, Octave, Transpose, Velocity, Sustain, กำหนดปุ่มคีย์บอร์ดเองโดยไม่ชนคีย์ลัดของโปรแกรม และ MIDI Out ไปยังอุปกรณ์อื่น
 - **Pro Synth** 3 Oscillator (Sine, Triangle, Sawtooth, Square, Noise) Unison สูงสุด 7 เสียง Filter แบบ LP/BP/HP, Envelope สองชุด, LFO ที่ตาม BPM ได้, Mono/Portamento, Arpeggiator, เอฟเฟกต์ และพรีเซ็ต 34 เสียง
 - **Automation** วาดเส้นให้ Filter Cutoff, Resonance, Volume, LFO Rate, Reverb, Delay, Pitch และปุ่มอื่นทุกปุ่มของแทร็ก หรือกด "เขียน" แล้วหมุนปุ่มระหว่างเพลงเล่น
@@ -38,7 +38,7 @@
 - **Pro Synth** ไม่ใช่ wavetable แบบนำเข้าคลื่นเอง ใช้รูปคลื่นพื้นฐาน 5 แบบ เสียงซ้อนพร้อมกันได้สูงสุด 16 เสียงต่อแทร็ก กดเกินนั้นเสียงที่เบาหรือเก่าที่สุดจะถูกแทนที่
 - **Automation** อยู่กับ Timeline ไม่ย้ายตามเมื่อลากคลิป ไฟล์ MIDI เก็บได้เฉพาะเส้น Pitch, Mod Wheel, Volume, Pan, Cutoff และ Resonance ส่วนไฟล์เสียงมีครบทุกเส้น
 - **Harmonizer** เหมาะกับเสียงที่ร้องหรือเล่นทีละโน้ต ถ้าป้อนคอร์ดเข้าไป ทุกโน้ตจะขยับด้วยระยะเดียวกัน
-- **ฉาบบางชิ้น** (Crash 20", Stack, Sizzle, Half Open) อยู่นอกตารางกลองมาตรฐาน General MIDI ไฟล์ MIDI ที่ส่งออกจะเล่นเป็นเสียงอื่นในโปรแกรมอื่น
+- **ฉาบบางชิ้น** (Crash 20", Stack, Sizzle, Half Open และฉาบเสริม) อยู่นอกตารางกลองมาตรฐาน General MIDI ไฟล์ MIDI ที่ส่งออกจะเล่นเป็นเสียงอื่นในโปรแกรมอื่น
 - **Buffer Size** เป็นค่าที่ขอจากเบราว์เซอร์ แอปแสดงค่าที่ได้จริงไว้ข้างกัน
 - ใช้ปลั๊กอิน VST/AU ไม่ได้ เพราะเบราว์เซอร์ไม่อนุญาต
 

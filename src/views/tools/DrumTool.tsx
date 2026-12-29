@@ -1,8 +1,19 @@
 'use client';
 import { clsx } from 'clsx';
-import { CopyPlus, Download, FolderHeart, Keyboard as KeyboardIcon, ListMusic, PanelsTopLeft, Play, Plus, Square } from 'lucide-react';
+import {
+  CopyPlus,
+  Download,
+  FolderHeart,
+  Grid3x3,
+  Keyboard as KeyboardIcon,
+  ListMusic,
+  PanelsTopLeft,
+  Play,
+  Plus,
+  Square,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { KITS } from '@/audio/instruments/kits';
+import { drawnNotes, extrasOf, kitOf } from '@/audio/instruments/gear';
 import { DRUM_SETS, getPreset } from '@/audio/instruments/presets';
 import { GROOVES, grooveClip } from '@/library/grooves';
 import type { MidiClip, Project, Track } from '@/model/types';
@@ -33,7 +44,9 @@ import { useSteps, type StepGrid } from '../studio/editor/steps';
 import { InstrumentKnobs, MidiStatus, PadKnobs } from '../studio/panels/InstrumentPanel';
 import { CymbalLibrary } from './CymbalLibrary';
 import { DrumMixer, useDrumView } from './DrumMixer';
-import { DrumSet, drawnNotes, lookOf } from './DrumSet';
+import { DrumSet } from './DrumSet';
+import { lookOf } from './drumShapes';
+import { GearChooser } from './GearChooser';
 import { ResetSound, SoundStatus } from './KeyboardTool';
 import { SourceBar } from './SourceBar';
 
@@ -222,21 +235,24 @@ export function DrumTool({ page }: { page?: boolean }) {
   const [box, { w, h }] = useSize<HTMLDivElement>();
   const src = useSource('drums');
   const { preset, state, to } = src;
-  const kit = KITS[preset.source!];
+  const kit = kitOf(preset.source!, state.gear);
   const [picked, pick] = useState(38);
   const { view, lower } = useDrumView();
   const setView = (v: typeof view): void => useDrumView.setState(v === 'kit' ? { view: v } : { view: v, lower: v });
   const [learning, learn] = useState(false);
   const even = useSettings((s) => s.evenTouch);
   const own = useSettings((s) => Object.keys(s.padKeys).length + Object.keys(s.padNotes).length > 0);
-  const note = kit.pads.some((p) => p.note === picked) ? picked : kit.pads[0].note;
+  const note = kit.pads.some((p) => p.note === picked && !p.off) ? picked : kit.pads[0].note;
   const face = useFace('drums');
-  const hint = useDrumLearning(box, preset.source!, note, learning);
+  const hint = useDrumLearning(box, kit, note, learning);
   const both = h >= 690 && w >= 620;
   const wide = w >= 900;
   const full = w - (wide ? 336 : 0) >= 660;
-  const drawn = drawnNotes(preset, full);
-  const extra = kit.pads.filter((p) => !drawn.has(p.note)).map((p) => p.note);
+  const drawn = drawnNotes(preset.source!, state.gear, full ? 'full' : 'small');
+  const extra = kit.pads.filter((p) => !p.off && !drawn.has(p.note)).map((p) => p.note);
+  // on a small screen the set that was put together gets the room of the plain pads, until somebody asks for them
+  const crowded = !full && extra.length > 0 && extrasOf(preset.source!, state.gear, 'small').length > 0;
+  const [rest, showRest] = useState(false);
   const drag = useRef<{ y: number; h: number } | null>(null);
   const [split, setSplit] = useState(0.44);
   const setKnob = (k: string, v: string | number | boolean): void => src.set({ [k]: v });
@@ -278,6 +294,7 @@ export function DrumTool({ page }: { page?: boolean }) {
           </Select>
         )}
         {showKit && <DrumFace />}
+        {showKit && <GearChooser src={src} view={face === 'pads' ? 'pads' : full ? 'full' : 'small'} onSelect={pick} />}
         {!both && (
           <Segmented
             size="sm"
@@ -316,17 +333,28 @@ export function DrumTool({ page }: { page?: boolean }) {
               {face === 'pads' ? (
                 <DrumPads
                   preset={preset}
+                  gear={state.gear}
                   to={to}
                   selected={note}
                   onSelect={pick}
                   className="min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]! overflow-y-auto p-3"
                 />
               ) : (
-                <DrumSet key={preset.id} full={full} preset={preset} to={to} selected={note} onSelect={pick} className="flex-1" />
+                <DrumSet
+                  key={preset.id}
+                  full={full}
+                  preset={preset}
+                  gear={state.gear}
+                  to={to}
+                  selected={note}
+                  onSelect={pick}
+                  className="flex-1"
+                />
               )}
-              {face === 'kit' && extra.length > 0 && (
+              {face === 'kit' && extra.length > 0 && (!crowded || rest) && (
                 <DrumPads
                   preset={preset}
+                  gear={state.gear}
                   to={to}
                   notes={extra}
                   selected={note}
@@ -358,6 +386,11 @@ export function DrumTool({ page }: { page?: boolean }) {
                     }}
                   >
                     คืนปุ่มเดิมทั้งหมด
+                  </Button>
+                )}
+                {face === 'kit' && crowded && (
+                  <Button size="sm" aria-pressed={rest} icon={<Grid3x3 size={14} />} onClick={() => showRest(!rest)}>
+                    {rest ? 'ซ่อนแผ่นอื่น' : `แผ่นอื่น ${extra.length} ชิ้น`}
                   </Button>
                 )}
                 <More narrow={w < 640}>

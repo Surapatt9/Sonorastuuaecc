@@ -13,6 +13,7 @@ import {
 } from '@/audio/instruments/presets';
 import { n, num, type NumberParam } from '@/model/params';
 import type { EffectType, InstrumentState } from '@/model/types';
+import { kept } from '@/studio/actions/tracks';
 import { toggleFavorite, useFavorite } from '@/studio/presets';
 import { plays, useSource, type Source, type SourceKind } from '@/studio/sources';
 import { retrySound, useSoundState } from '@/studio/useSound';
@@ -78,9 +79,7 @@ export function ResetSound({ src }: { src: Source }) {
       look="quiet"
       className="h-[30px]!"
       icon={<RotateCcw size={13} />}
-      onClick={() =>
-        src.load({ ...instrumentFromPreset(src.preset.id), ...(src.state.arp ? { arp: src.state.arp } : {}) }, 'คืนค่าเดิมของเสียง')
-      }
+      onClick={() => src.load({ ...instrumentFromPreset(src.preset.id), ...kept(src.state, src.preset.id) }, 'คืนค่าเดิมของเสียง')}
     >
       คืนค่าเดิม
     </Button>
