@@ -6,6 +6,7 @@ import type { Project, Track } from '@/model/types';
 import { setSettings, useSettings } from '@/store/settings';
 import { openPanel, setUi, useUi, type Panel } from '@/store/ui';
 import { IconButton } from '@/ui/Button';
+import { trackTone } from '@/ui/tone';
 import { EditorPanel } from './editor/EditorPanel';
 import { AutomationPanel, WriteButton } from './panels/AutomationPanel';
 import { EffectsPanel } from './panels/EffectsPanel';
@@ -24,6 +25,11 @@ export const PANELS: { id: Panel; label: string; key: string; icon: React.ReactN
 export const panelLabel = (p: Panel, t: Track | undefined): string =>
   p === 'instrument' && t?.type === 'audio' ? 'ไมค์และอินพุต' : (PANELS.find((x) => x.id === p)?.label ?? '');
 
+/** what a panel shows of one track has the colour of that track */
+export function usePanelTone(panel: Panel, track: Track | undefined): ReturnType<typeof trackTone> {
+  const master = useUi((s) => s.effectsOf === 'master');
+  return trackTone(panel === 'mixer' || (panel === 'effects' && master) ? undefined : track);
+}
 export function PanelBody({
   panel,
   project,
@@ -67,6 +73,7 @@ const auto = (): number => Math.min(470, Math.max(300, Math.round(window.innerHe
 /** the lower half of the studio: tabs are always there, the panel opens above the bottom edge and can be pulled to size */
 export function Dock({ project, track }: { project: Project; track: Track | undefined }) {
   const panel = useUi((s) => s.panel);
+  const tone = usePanelTone(panel ?? 'mixer', track);
   const saved = useSettings((s) => s.panelHeight);
   const [live, setLive] = useState<number | null>(null);
   const height = limit(live ?? (saved || auto()));
@@ -171,7 +178,7 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
         )}
       </div>
       {panel && (
-        <div role="tabpanel" aria-label={panelLabel(panel, track)} className="flex min-h-0 flex-1 flex-col">
+        <div role="tabpanel" aria-label={panelLabel(panel, track)} {...tone} className="flex min-h-0 flex-1 flex-col">
           <PanelBody panel={panel} project={project} track={track} compact={false} />
         </div>
       )}

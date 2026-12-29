@@ -114,7 +114,7 @@ export function CurveEditor({
     const bar = barLength(ts);
     const barPx = bar * px;
     const step = barStep(barPx);
-    const tone = lane.enabled ? color('accent') : color('faint');
+    const tone = lane.enabled ? color('accent', 1, g.canvas) : color('faint');
     if (x0 > 0) {
       g.fillStyle = color('panel');
       g.fillRect(0, 0, x0, h);
@@ -165,7 +165,7 @@ export function CurveEditor({
       for (const [x, y] of path) g.lineTo(x, y);
       g.lineTo(path[path.length - 1][0], base);
       g.closePath();
-      g.fillStyle = lane.enabled ? color('accent', 0.13) : color('faint', 0.08);
+      g.fillStyle = lane.enabled ? color('accent', 0.13, g.canvas) : color('faint', 0.08);
       g.fill();
       g.beginPath();
       path.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -202,8 +202,8 @@ export function CurveEditor({
       g.lineWidth = 1;
     }
     if (d?.kind === 'box' && moved.current) {
-      g.fillStyle = color('accent', 0.12);
-      g.strokeStyle = color('accent');
+      g.fillStyle = color('accent', 0.12, g.canvas);
+      g.strokeStyle = color('accent', 1, g.canvas);
       const r: [number, number, number, number] = [
         Math.min(d.from.x, d.to.x) + 0.5,
         Math.min(d.from.y, d.to.y) + 0.5,

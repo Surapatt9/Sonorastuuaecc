@@ -53,7 +53,7 @@ export function presetItems(t: Track): MenuEntry[] {
     const Icon = CATEGORY_ICON[c.id];
     return {
       label: c.label,
-      icon: <Icon size={I} />,
+      icon: <Icon size={I} data-tone={c.id} className="text-accent" />,
       items: list.map((p) => ({ label: p.name, checked: t.instrument?.presetId === p.id, run: () => setInstrument(t.id, p.id) })),
     };
   });

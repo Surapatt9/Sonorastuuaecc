@@ -13,6 +13,7 @@ import { toast } from '@/store/toasts';
 import { Button, Segmented } from '@/ui/Button';
 import { Pop } from '@/ui/Overlay';
 import { PresetShelf } from '../../shared/PresetShelf';
+import { EFFECT_TONE } from './effectTone';
 
 type Owner = Id | 'master';
 
@@ -53,6 +54,7 @@ export function SignalFlow({ owner, effects }: { owner: Owner; effects: EffectIn
             <button
               type="button"
               data-chip={e.id}
+              data-tone={EFFECT_TONE[e.type]}
               aria-label={`ไปที่ ${EFFECTS[e.type].name}`}
               onPointerDown={(p) => {
                 if (p.button) return;
@@ -81,7 +83,7 @@ export function SignalFlow({ owner, effects }: { owner: Owner; effects: EffectIn
                 drag?.id === e.id
                   ? 'border-accent bg-accent-low text-ink'
                   : e.enabled
-                    ? 'border-edge bg-control text-ink hover:bg-hover'
+                    ? 'border-transparent bg-accent-low text-accent-high hover:border-accent'
                     : 'border-line text-faint line-through hover:bg-control',
               )}
             >

@@ -14,6 +14,7 @@ import { EditableText } from '@/ui/Fields';
 import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
 import { Menu, RightClick } from '@/ui/Menu';
 import { Meter } from '@/ui/Meter';
+import { trackTone } from '@/ui/tone';
 import { TrackFader, TrackPan } from '../../shared/TrackLevel';
 import { trackMenu } from '../menus';
 import { rowAt } from './pointer';
@@ -129,6 +130,7 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
     <RightClick items={() => trackMenu(track.id, () => rename(true))}>
       <div
         data-track={track.id}
+        data-tone="track"
         role="group"
         aria-label={`แทร็ก ${track.name}`}
         onPointerDown={select}
@@ -138,9 +140,9 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
         className={clsx(
           'sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-b border-line transition-colors duration-100',
           compact ? 'px-1.5' : 'px-2.5',
-          selected ? 'bg-control' : 'bg-panel',
+          selected ? 'bg-accent-low' : 'bg-panel',
         )}
-        style={{ width, height }}
+        style={{ width, height, ...trackTone(track).style }}
       >
         <div className="flex min-w-0 items-center gap-2">
           {icon}

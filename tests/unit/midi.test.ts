@@ -119,6 +119,24 @@ describe('documents', () => {
     for (let i = 0; i < 12; i++) used.push({ color: nextColor(used) });
     expect(new Set(used.map((x) => x.color)).size).toBe(TRACK_COLORS.length);
   });
+  it('gives a track the colour of its family, and another one when that is taken', () => {
+    const p = createProject();
+    for (const x of [
+      { type: 'drum' },
+      { type: 'instrument', presetId: 'finger-bass' },
+      { type: 'instrument', presetId: 'steel-guitar' },
+      { type: 'instrument' },
+      { type: 'audio' },
+      { type: 'instrument', presetId: 'steel-guitar' },
+      { type: 'midi' },
+    ] as const)
+      p.tracks.push(createTrack(p.tracks, x));
+    const colors = p.tracks.map((t) => t.color);
+    expect(colors.slice(0, 5)).toEqual(['#e79a55', '#6fc47c', '#d3ac3d', '#62b0ee', '#8f9ff5']);
+    expect(new Set(colors).size).toBe(7);
+    expect(colors.every((c) => (TRACK_COLORS as readonly string[]).includes(c))).toBe(true);
+    expect(createTrack(p.tracks, { type: 'drum', color: '#ffffff' }).color).toBe('#ffffff');
+  });
   it('routes', () => {
     for (const r of [{ page: 'projects' }, { page: 'studio', id: 'a-1' }, { page: 'library' }, { page: 'export', id: 'x' }] as const)
       expect(parseRoute(routeHash(r))).toEqual(r);

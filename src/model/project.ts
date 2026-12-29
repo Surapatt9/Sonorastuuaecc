@@ -1,5 +1,5 @@
 import { createEffect } from '@/audio/effects/defs';
-import { getPreset, instrumentFromPreset } from '@/audio/instruments/presets';
+import { getPreset, instrumentFromPreset, type InstrumentCategory } from '@/audio/instruments/presets';
 import { uid } from './id';
 import {
   PROJECT_VERSION,
@@ -48,6 +48,23 @@ export function nextColor(tracks: Pick<Track, 'color'>[]): string {
   }
   return TRACK_COLORS[best];
 }
+/** the colour of each family of instruments, one of TRACK_COLORS; the same hues are in globals.css */
+const FAMILY_COLOR: Record<InstrumentCategory, string> = {
+  keys: '#62b0ee',
+  glass: '#3dbfd0',
+  drums: '#e79a55',
+  bass: '#6fc47c',
+  guitar: '#d3ac3d',
+  synth: '#b590ee',
+  pro: '#d986d3',
+  strings: '#ea82a8',
+  more: '#a9ba4f',
+};
+/** a new track has the colour of its family, or another one when a track of the song has that already */
+function trackColor(tracks: Track[], type: TrackType, presetId?: string): string {
+  const own = presetId && type !== 'midi' ? FAMILY_COLOR[getPreset(presetId).category] : type === 'audio' ? '#8f9ff5' : null;
+  return own && !tracks.some((t) => t.color === own) ? own : nextColor(tracks);
+}
 export function uniqueName(base: string, taken: string[]): string {
   if (!taken.includes(base)) return base;
   let i = 2;
@@ -72,7 +89,7 @@ export function createTrack(tracks: Track[], o: NewTrack): Track {
       base,
       tracks.map((t) => t.name),
     ),
-    color: o.color ?? nextColor(tracks),
+    color: o.color ?? trackColor(tracks, o.type, presetId),
     volume: 0,
     pan: 0,
     mute: false,

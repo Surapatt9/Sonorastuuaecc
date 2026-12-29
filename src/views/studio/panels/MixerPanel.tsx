@@ -15,11 +15,13 @@ import { EditableText } from '@/ui/Fields';
 import { formatDb, METER_FLOOR } from '@/ui/level';
 import { Menu, RightClick } from '@/ui/Menu';
 import { Meter, PeakReadout } from '@/ui/Meter';
+import { trackTone } from '@/ui/tone';
 import { trackMenu } from '../menus';
 import { TrackDb, TrackFader, TrackPan } from '../../shared/TrackLevel';
 import { ArmButton, MuteSolo, TrackIcon } from '../timeline/TrackHeader';
 import { useDrumView } from '../../tools/DrumMixer';
 import { effectItems } from './EffectsPanel';
+import { EFFECT_TONE } from './effectTone';
 
 /** insert slots: click the name to edit, the dot to switch it off */
 function Slots({ owner, effects }: { owner: Id | 'master'; effects: EffectInstance[] }) {
@@ -39,7 +41,7 @@ function Slots({ owner, effects }: { owner: Id | 'master'; effects: EffectInstan
             onClick={() => toggleEffect(owner, e.id)}
             className="flex h-full w-5 items-center justify-center"
           >
-            <i className={clsx('size-1.5 rounded-full', e.enabled ? 'bg-accent' : 'bg-edge')} />
+            <i data-tone={EFFECT_TONE[e.type]} className={clsx('size-1.5 rounded-full', e.enabled ? 'bg-accent' : 'bg-edge')} />
           </button>
           <button
             type="button"
@@ -103,10 +105,11 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
       <div
         role="group"
         aria-label={`ช่อง ${track.name}`}
+        {...trackTone(track)}
         onPointerDown={pick}
         className={clsx(
           'flex h-full min-h-[15.5rem] w-[7.25rem] shrink-0 flex-col items-center gap-1.5 border-r border-line px-1.5 pt-1.5 pb-1.5 transition-colors',
-          selected ? 'bg-raised' : 'bg-panel',
+          selected ? 'bg-accent-low/55' : 'bg-panel',
         )}
       >
         <Slots owner={track.id} effects={track.effects} />

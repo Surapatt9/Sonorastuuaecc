@@ -22,19 +22,28 @@ const sounds = (c: InstrumentCategory): MenuEntry[] =>
 /** one kind of instrument; more than one group of sounds goes another level down */
 function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEntry {
   const Icon = CATEGORY_ICON[groups[0]];
-  return { label, note, icon: <Icon size={16} />, items: groups.length > 1 ? groups.map(group) : sounds(groups[0]) };
+  return {
+    label,
+    note,
+    icon: <Icon size={16} data-tone={groups[0]} className="text-accent" />,
+    items: groups.length > 1 ? groups.map(group) : sounds(groups[0]),
+  };
 }
 const group = (c: InstrumentCategory): MenuEntry => {
   const Icon = CATEGORY_ICON[c];
-  return { label: CATEGORIES.find((x) => x.id === c)!.label, icon: <Icon size={15} />, items: sounds(c) };
+  return {
+    label: CATEGORIES.find((x) => x.id === c)!.label,
+    icon: <Icon size={15} data-tone={c} className="text-accent" />,
+    items: sounds(c),
+  };
 };
 
 /** an instrument on the screen, ready to be played and recorded */
 const virtual = (kind: SourceKind, face?: () => void): MenuEntry => {
-  const { icon: Icon, label } = toolInfo(kind);
+  const { icon: Icon, label, tone } = toolInfo(kind);
   return {
     label,
-    icon: <Icon size={15} />,
+    icon: <Icon size={15} data-tone={tone} className="text-accent" />,
     run: () => {
       face?.();
       addToolTrack(kind);
@@ -51,7 +60,7 @@ export function addTrackItems(): MenuEntry[] {
     {
       label: 'Audio Track',
       note: 'อัดเสียงหรือวางไฟล์เสียง',
-      icon: <AudioIcon size={16} />,
+      icon: <AudioIcon size={16} data-tone="voice" className="text-accent" />,
       run: () => {
         addTrack({ type: 'audio' });
         openPanel('instrument');
@@ -65,7 +74,7 @@ export function addTrackItems(): MenuEntry[] {
     {
       label: 'Instrument Track',
       note: 'ทุกหมวด รวมเครื่องสายและเครื่องเป่า',
-      icon: <All size={16} />,
+      icon: <All size={16} data-tone="more" className="text-accent" />,
       items: [
         virtual('drums', () => setFace('drums', 'kit')),
         virtual('bass', () => setFace('bass', 'neck')),

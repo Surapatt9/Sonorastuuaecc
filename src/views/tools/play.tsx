@@ -244,7 +244,7 @@ export function ChordRow({ to, low }: { to: Target; low: number }) {
               if (e.key === 'Enter' || e.key === ' ') lift(i);
             }}
             onBlur={() => lift(i)}
-            className="flex h-11 min-w-0 touch-none flex-col items-center justify-center rounded-sm bg-control leading-tight transition-colors select-none hover:bg-hover active:bg-accent active:text-on-accent"
+            className="flex h-11 min-w-0 touch-none flex-col items-center justify-center rounded-sm bg-accent-low leading-tight transition select-none hover:brightness-125 active:bg-accent active:text-on-accent"
           >
             <span className="max-w-full truncate px-0.5 text-sm font-semibold max-sm:px-0 max-sm:text-xs">{c.name}</span>
             <span className="text-2xs opacity-65">{c.roman}</span>

@@ -62,7 +62,7 @@ export function SoundRow({ name, detail, playKey, onPlay, payload, onAdd, addLab
         <span
           className={clsx(
             'flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-            playing ? 'bg-accent text-on-accent' : 'text-dim group-hover:bg-hover group-hover:text-ink',
+            playing ? 'bg-accent text-on-accent' : 'text-accent group-hover:bg-accent-low',
           )}
         >
           {(busy && !playing) || loading ? (
@@ -127,10 +127,10 @@ export function PresetList({
     const Icon = CATEGORY_ICON[c.id];
     if (!mine.length) return null;
     return (
-      <section key={c.id} className="pb-3">
+      <section key={c.id} data-tone={c.id} className="pb-3">
         {category === 'all' && (
           <h3 className="flex items-center gap-2 px-1.5 pb-1 text-xs font-semibold text-dim">
-            <Icon size={15} />
+            <Icon size={15} className="text-accent" />
             {c.label}
           </h3>
         )}

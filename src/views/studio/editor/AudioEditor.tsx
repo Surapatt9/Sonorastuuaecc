@@ -76,7 +76,7 @@ export function AudioEditor({ clip, track, project }: { clip: AudioClip; track: 
     }
     if (range) {
       const [r0, r1] = [X(lead + Math.min(...range)), X(lead + Math.max(...range))];
-      g.fillStyle = color('accent', 0.2);
+      g.fillStyle = color('accent', 0.2, g.canvas);
       g.fillRect(r0, RULER, r1 - r0, body);
     }
     if (buffer) {

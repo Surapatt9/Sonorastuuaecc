@@ -11,6 +11,7 @@ import { Button, IconButton, Segmented } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
 import { Pop } from '@/ui/Overlay';
+import type { Tone } from '@/ui/tone';
 import { PianoKeys, PlayControls } from '../shared/Keyboard';
 import { PlayOptions, PlayRow } from '../play/PlayBar';
 import { ParamControl, type Auto } from '../shared/ParamControls';
@@ -30,6 +31,17 @@ interface Ctx {
   auto?: Auto;
 }
 
+/** oscillators keep the colour of the synth; what shapes, moves and finishes the sound has one colour each */
+const PART: Record<string, Tone> = {
+  filter: 'glass',
+  fenv: 'glass',
+  amp: 'guitar',
+  lfo1: 'bass',
+  lfo2: 'bass',
+  voice: 'synth',
+  arp: 'drums',
+  fx: 'keys',
+};
 function Card({
   id,
   title,
@@ -46,9 +58,14 @@ function Card({
   className?: string;
 }) {
   return (
-    <section data-part={id} aria-label={title} className={clsx('flex min-w-0 scroll-mt-2 flex-col rounded-md bg-panel', className)}>
+    <section
+      data-part={id}
+      data-tone={PART[id]}
+      aria-label={title}
+      className={clsx('flex min-w-0 scroll-mt-2 flex-col rounded-md bg-panel', className)}
+    >
       <header className="flex h-9 shrink-0 items-center gap-1.5 pr-1.5 pl-3">
-        <h3 className={clsx('flex-1 truncate text-xs font-semibold', off && 'text-faint')}>{title}</h3>
+        <h3 className={clsx('flex-1 truncate text-xs font-semibold', off ? 'text-faint' : 'text-accent-high')}>{title}</h3>
         {right}
       </header>
       <div className={clsx('flex min-h-0 flex-1 flex-col gap-2.5 px-3 pb-3 transition-opacity', off && 'opacity-55')}>{children}</div>

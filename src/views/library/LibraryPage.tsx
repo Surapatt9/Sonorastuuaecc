@@ -28,6 +28,7 @@ import { Button, Segmented } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
 import { useSize } from '@/ui/canvas';
 import { CATEGORY_ICON } from '@/ui/icons';
+import { usePageTone, type Tone } from '@/ui/tone';
 import { AppHeader } from '../shared/AppHeader';
 import { FileList } from '../shared/FileList';
 import { DrumPads, PianoKeys, PlayControls } from '../shared/Keyboard';
@@ -39,16 +40,17 @@ import { Wheels } from '../tools/play';
 import { SynthControls } from '../tools/SynthTool';
 
 type Section = InstrumentCategory | 'patterns' | 'samples' | 'files';
-const OTHER: { id: Section; label: string; icon: React.ReactNode }[] = [
-  { id: 'patterns', label: 'จังหวะและคอร์ด', icon: <ListMusic size={17} /> },
-  { id: 'samples', label: 'เสียงตัวอย่าง', icon: <AudioLines size={17} /> },
-  { id: 'files', label: 'ไฟล์ของฉัน', icon: <FolderOpen size={17} /> },
+const OTHER: { id: Exclude<Section, InstrumentCategory>; label: string; tone: Tone; icon: React.ReactNode }[] = [
+  { id: 'patterns', label: 'จังหวะและคอร์ด', tone: 'drums', icon: <ListMusic size={17} /> },
+  { id: 'samples', label: 'เสียงตัวอย่าง', tone: 'glass', icon: <AudioLines size={17} /> },
+  { id: 'files', label: 'ไฟล์ของฉัน', tone: 'voice', icon: <FolderOpen size={17} /> },
 ];
 const isInstrument = (s: Section): s is InstrumentCategory => CATEGORIES.some((c) => c.id === s);
 
 /** every sound in one place: listen, play, shape it, and take it into a song */
 export function LibraryPage() {
   const [section, setSection] = useState<Section>('keys');
+  usePageTone(OTHER.find((o) => o.id === section)?.tone ?? (section as InstrumentCategory));
   const [text, setText] = useState('');
   const query = useDeferredValue(text);
   const [id, setId] = useState('grand-piano');
@@ -73,10 +75,11 @@ export function LibraryPage() {
         .then(() => playSound(state))
         .catch(() => {});
   }, [state, section]);
-  const nav = (s: Section, label: string, icon: React.ReactNode, n?: number) => (
+  const nav = (s: Section, label: string, icon: React.ReactNode, tone: Tone, n?: number) => (
     <button
       key={s}
       type="button"
+      data-tone={tone}
       aria-current={section === s ? 'true' : undefined}
       onClick={() => {
         setSection(s);
@@ -86,10 +89,10 @@ export function LibraryPage() {
       }}
       className={clsx(
         'flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-sm transition-colors',
-        section === s ? 'bg-control font-semibold' : 'text-dim hover:bg-control/60 hover:text-ink',
+        section === s ? 'bg-accent-low font-semibold' : 'text-dim hover:bg-control/60 hover:text-ink',
       )}
     >
-      <span className={section === s ? 'text-accent' : ''}>{icon}</span>
+      <span className="text-accent">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {n !== undefined && <span className="text-2xs text-faint tabular-nums">{n}</span>}
     </button>
@@ -101,10 +104,10 @@ export function LibraryPage() {
         <nav aria-label="หมวดของคลัง" className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto bg-panel p-2.5 max-md:hidden">
           {CATEGORIES.map((c) => {
             const I = CATEGORY_ICON[c.id];
-            return nav(c.id, c.label, <I size={17} />, presetsIn(c.id).length);
+            return nav(c.id, c.label, <I size={17} />, c.id, presetsIn(c.id).length);
           })}
           <span aria-hidden className="mx-2 my-1.5 h-px bg-line" />
-          {OTHER.map((o) => nav(o.id, o.label, o.icon))}
+          {OTHER.map((o) => nav(o.id, o.label, o.icon, o.tone))}
         </nav>
         <div className="p-2 pb-0 md:hidden">
           <Select
@@ -191,7 +194,10 @@ function Preset({ p, on, onPick, state }: { p: InstrumentPreset; on: boolean; on
   const playing = useAudition() === `preset-${p.id}`;
   const loading = useSoundState(p.id) === 'loading';
   return (
-    <div className={clsx('flex items-center rounded-sm transition-colors', on ? 'bg-accent-low' : 'hover:bg-control/60')}>
+    <div
+      data-tone={p.category}
+      className={clsx('flex items-center rounded-sm transition-colors', on ? 'bg-accent-low' : 'hover:bg-control/60')}
+    >
       <button
         type="button"
         aria-label={playing ? `หยุด ${p.name}` : `ฟัง ${p.name}`}
@@ -201,7 +207,7 @@ function Preset({ p, on, onPick, state }: { p: InstrumentPreset; on: boolean; on
         }}
         className={clsx(
           'm-1 flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-          playing ? 'bg-accent text-on-accent' : 'text-dim hover:bg-hover hover:text-ink',
+          playing ? 'bg-accent text-on-accent' : 'text-accent hover:bg-accent-low',
         )}
       >
         {loading ? (

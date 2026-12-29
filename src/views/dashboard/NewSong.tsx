@@ -13,10 +13,13 @@ import { toast } from '@/store/toasts';
 import { Button, IconButton } from '@/ui/Button';
 import { NumberInput, Select } from '@/ui/Fields';
 import type { Icon } from '@/ui/icons';
+import type { Tone } from '@/ui/tone';
 import { Pop } from '@/ui/Overlay';
 import { KeyGrid } from '../studio/bar/KeyPicker';
 
 const ICON = { blank: Square, voice: Mic, beat: Drum, band: Guitar, edm: AudioWaveform } as unknown as Record<Starter['id'], Icon>;
+
+const TONE: Record<Starter['id'], Tone> = { blank: 'brand', voice: 'voice', beat: 'drums', band: 'guitar', edm: 'pro' };
 
 /** everything a song needs to begin: name, starting point, tempo, metre and key */
 export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () => void; onDemo?: () => void; titled?: boolean }) {
@@ -77,6 +80,7 @@ export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () 
             return (
               <button
                 key={s.id}
+                data-tone={TONE[s.id]}
                 type="button"
                 role="radio"
                 aria-checked={on}
@@ -92,10 +96,12 @@ export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () 
                 }}
                 className={clsx(
                   'flex h-11 items-center gap-2.5 rounded-sm px-3 text-left text-sm transition-colors',
-                  on ? 'bg-accent-low font-semibold' : 'bg-control/40 hover:bg-control',
+                  on
+                    ? 'bg-accent-low font-semibold outline-[1.5px] outline-accent outline-solid'
+                    : 'bg-accent-low/45 hover:bg-accent-low/80',
                 )}
               >
-                <I size={18} className={clsx('shrink-0', on ? 'text-accent-high' : 'text-dim')} />
+                <I size={18} className="shrink-0 text-accent" />
                 <span className="truncate">{s.name}</span>
               </button>
             );

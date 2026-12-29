@@ -13,6 +13,7 @@ import { Knob } from '@/ui/Knob';
 import { EffectPresets } from '../shared/EffectPresets';
 import { ParamControl } from '../shared/ParamControls';
 import { EFFECT_ICON } from '../studio/panels/EffectsPanel';
+import { EFFECT_TONE } from '../studio/panels/effectTone';
 import { EqGraph } from '../studio/panels/EqGraph';
 
 /** in the order in which the sound runs through them */
@@ -57,7 +58,11 @@ export function FxPanel({ src }: { src: Source }) {
           const I = EFFECT_ICON[t];
           const on = !!find(t)?.enabled;
           return (
-            <li key={t} className={clsx('flex items-center rounded-sm', open === t ? 'bg-control' : 'hover:bg-control/60')}>
+            <li
+              key={t}
+              data-tone={EFFECT_TONE[t]}
+              className={clsx('flex items-center rounded-sm', open === t ? 'bg-control' : 'hover:bg-control/60')}
+            >
               <IconButton label={on ? `ปิด ${EFFECTS[t].name}` : `เปิด ${EFFECTS[t].name}`} size={28} active={on} onClick={() => toggle(t)}>
                 <Power size={13} strokeWidth={2.4} />
               </IconButton>
@@ -68,7 +73,7 @@ export function FxPanel({ src }: { src: Source }) {
                 onClick={() => setOpen(t)}
                 className={clsx('flex h-7 min-w-0 flex-1 items-center gap-1.5 px-1.5 text-left text-xs', on ? 'font-medium' : 'text-dim')}
               >
-                <I size={13} className="shrink-0 text-dim" />
+                <I size={13} className="shrink-0 text-accent" />
                 <span className="flex-1 truncate">{EFFECTS[t].name}</span>
                 {open === t && <ChevronRight size={12} className="text-faint" />}
               </button>
@@ -76,7 +81,7 @@ export function FxPanel({ src }: { src: Source }) {
           );
         })}
       </ul>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div data-tone={EFFECT_TONE[open]} className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex h-7 items-center justify-between gap-2">
           <p className="truncate text-2xs text-dim">{def.about}</p>
           {e && (

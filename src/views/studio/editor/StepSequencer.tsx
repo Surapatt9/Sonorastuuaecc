@@ -20,6 +20,8 @@ import { useSize } from '@/ui/canvas';
 import { useFrame, useLatest } from '@/ui/frame';
 import { Knob } from '@/ui/Knob';
 import { Menu } from '@/ui/Menu';
+import type { Tone } from '@/ui/tone';
+import { padTone } from '../../tools/padTone';
 import { contentAt, regionOf } from './roll';
 import { stepBeats, useSteps } from './steps';
 
@@ -70,7 +72,10 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
   const pads = all.filter((p) => !p.off || rows.has(p.note));
   const known = new Set(pads.map((p) => p.note));
   const others = [...rows.keys()].filter((n) => !known.has(n)).sort((a, b) => a - b);
-  const list = [...pads.map((p) => ({ note: p.note, name: p.name })), ...others.map((note) => ({ note, name: `โน้ต ${note}` }))];
+  const list = [
+    ...pads.map((p) => ({ note: p.note, name: p.name, tone: padTone(p) })),
+    ...others.map((note) => ({ note, name: `โน้ต ${note}`, tone: 'synth' as const })),
+  ];
   const row = active ?? list[0]?.note ?? 36;
 
   const put = (note: number, i: number, v: number, stroke: string): void => {
@@ -211,12 +216,7 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
   });
   const width = head + steps * cell + 12;
   return (
-    <div
-      ref={box}
-      {...keys}
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-base"
-      style={{ '--tc': track.color } as React.CSSProperties}
-    >
+    <div ref={box} {...keys} className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-base">
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto" onPointerDown={down} onClick={click}>
         <div className="relative" style={{ width: Math.max(width, w) }}>
           <div aria-hidden className="sticky top-0 z-20 flex bg-raised" style={{ height: RULER }}>
@@ -248,6 +248,7 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
                 key={p.note}
                 note={p.note}
                 name={p.name}
+                tone={p.tone}
                 values={rows.get(p.note)?.join() ?? ''}
                 steps={steps}
                 cell={cell}
@@ -275,6 +276,7 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
             clip={clip}
             note={row}
             name={list.find((x) => x.note === row)?.name ?? ''}
+            tone={list.find((x) => x.note === row)?.tone}
             values={rows.get(row)}
             head={head}
             cell={cell}
@@ -291,6 +293,7 @@ export function StepSequencer({ clip, track, project, compact }: { clip: MidiCli
 interface RowProps {
   note: number;
   name: string;
+  tone: Tone;
   values: string;
   steps: number;
   cell: number;
@@ -308,6 +311,7 @@ interface RowProps {
 const Row = memo(function Row({
   note,
   name,
+  tone,
   values,
   steps,
   cell,
@@ -326,7 +330,7 @@ const Row = memo(function Row({
   const muted = !!pad?.mute;
   const beat = Math.max(1, Math.round(group));
   return (
-    <div role="row" aria-label={name} className={clsx('flex h-8', active ? 'bg-ink/5' : '')}>
+    <div role="row" aria-label={name} data-tone={tone} className={clsx('flex h-8', active ? 'bg-ink/5' : '')}>
       <div
         className={clsx(
           'sticky left-0 z-10 flex shrink-0 items-center gap-1 border-r border-line pr-1 pl-1.5',
@@ -425,7 +429,7 @@ const Row = memo(function Row({
               style={
                 x
                   ? {
-                      background: `color-mix(in oklab, var(--tc) ${Math.round(34 + 62 * (x / 127))}%, var(--color-well))`,
+                      background: `color-mix(in oklab, var(--color-accent) ${Math.round(34 + 62 * (x / 127))}%, var(--color-well))`,
                       opacity: muted ? 0.4 : 1,
                     }
                   : undefined
@@ -443,6 +447,7 @@ function VelocityLane({
   clip,
   note,
   name,
+  tone,
   values,
   head,
   cell,
@@ -453,6 +458,7 @@ function VelocityLane({
   clip: MidiClip;
   note: number;
   name: string;
+  tone?: Tone;
   values?: number[];
   head: number;
   cell: number;
@@ -478,7 +484,7 @@ function VelocityLane({
     );
   };
   return (
-    <div className="sticky bottom-0 z-15 flex border-t border-line bg-base" style={{ height: LANE }}>
+    <div data-tone={tone} className="sticky bottom-0 z-15 flex border-t border-line bg-base" style={{ height: LANE }}>
       <div
         className="sticky left-0 z-10 flex shrink-0 flex-col justify-center border-r border-line bg-panel px-2.5"
         style={{ width: head }}
@@ -520,7 +526,10 @@ function VelocityLane({
               {v > 0 && (
                 <span
                   className="w-full max-w-4 rounded-xs"
-                  style={{ height: `${(v / 127) * (LANE - 8)}px`, background: 'color-mix(in oklab, var(--tc) 85%, var(--color-well))' }}
+                  style={{
+                    height: `${(v / 127) * (LANE - 8)}px`,
+                    background: 'color-mix(in oklab, var(--color-accent) 85%, var(--color-well))',
+                  }}
                 />
               )}
             </span>

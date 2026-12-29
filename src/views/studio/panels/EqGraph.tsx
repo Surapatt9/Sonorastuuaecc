@@ -97,10 +97,10 @@ export function EqGraph({
     g.lineTo(w, y(0));
     g.lineTo(0, y(0));
     g.closePath();
-    g.fillStyle = color('accent', enabled ? 0.16 : 0.05);
+    g.fillStyle = color('accent', enabled ? 0.16 : 0.05, g.canvas);
     g.fill();
     path();
-    g.strokeStyle = enabled ? color('accent') : color('faint');
+    g.strokeStyle = enabled ? color('accent', 1, g.canvas) : color('faint');
     g.lineWidth = 2;
     g.stroke();
     for (const b of BANDS) {

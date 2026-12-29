@@ -20,6 +20,7 @@ import { Meter } from '@/ui/Meter';
 import { useDown } from '../shared/Keyboard';
 import { TrackDb, TrackFader, TrackPan } from '../shared/TrackLevel';
 import { MuteSolo } from '../studio/timeline/TrackHeader';
+import { padTone } from './padTone';
 
 /** what the drum tool shows; kept here so that the main mixer can open the drum mixer */
 export const useDrumView = create<{ view: 'kit' | 'steps' | 'mixer' | 'cymbals'; lower: 'steps' | 'mixer' | 'cymbals' }>(() => ({
@@ -111,6 +112,7 @@ function Strip({
     <div
       role="group"
       aria-label={`ช่อง ${def.name}`}
+      data-tone={padTone(def)}
       className={clsx(
         'flex w-[5.25rem] shrink-0 flex-col items-center gap-1 border-r border-line px-1 pt-1.5 pb-1.5',
         selected ? 'bg-raised' : 'bg-panel',
@@ -167,7 +169,7 @@ function Strip({
           play();
         }}
         onKeyUp={lift}
-        className="h-7 w-full truncate rounded-xs bg-control px-1 text-2xs font-medium transition-colors duration-75 hover:bg-hover data-down:bg-accent data-down:text-on-accent"
+        className="h-7 w-full truncate rounded-xs bg-accent-low px-1 text-2xs font-medium transition-colors duration-75 hover:brightness-125 data-down:bg-accent data-down:text-on-accent"
       >
         {def.name}
       </button>

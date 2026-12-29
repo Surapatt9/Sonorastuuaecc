@@ -93,9 +93,9 @@ export function WaveView({ params, i, className }: { params: Params; i: number; 
         if (table && voices > 1)
           for (let v = 0; v < voices; v++) {
             const k = (v / (voices - 1)) * 2 - 1;
-            if (k) line((k * detune) / 260, color('accent', on ? 0.24 : 0.1), 1);
+            if (k) line((k * detune) / 260, color('accent', on ? 0.24 : 0.1, g.canvas), 1);
           }
-        line(0, on ? color('accent') : color('edge'), 1.8, on ? color('accent', 0.13) : undefined);
+        line(0, on ? color('accent', 1, g.canvas) : color('edge'), 1.8, on ? color('accent', 0.13, g.canvas) : undefined);
       }}
     />
   );
@@ -217,12 +217,12 @@ export function EnvView({
           g.quadraticCurveTo(xa + (xd - xa) * 0.28, ys, xd, ys);
           g.lineTo(xs, ys);
           g.quadraticCurveTo(xs + (xr - xs) * 0.28, low, xr, low);
-          g.strokeStyle = color('accent');
+          g.strokeStyle = color('accent', 1, g.canvas);
           g.lineWidth = 2;
           g.lineJoin = 'round';
           g.stroke();
           g.closePath();
-          g.fillStyle = color('accent', 0.13);
+          g.fillStyle = color('accent', 0.13, g.canvas);
           g.fill();
         }}
       />
@@ -317,14 +317,14 @@ export function FilterView({
             g.setLineDash([]);
           }
           curve(cutoff);
-          g.strokeStyle = color('accent');
+          g.strokeStyle = color('accent', 1, g.canvas);
           g.lineWidth = 2;
           g.lineJoin = 'round';
           g.stroke();
           g.lineTo(w + 2, h + 4);
           g.lineTo(-2, h + 4);
           g.closePath();
-          g.fillStyle = color('accent', 0.13);
+          g.fillStyle = color('accent', 0.13, g.canvas);
           g.fill();
         }}
       />
@@ -391,7 +391,7 @@ export function LfoView({ params, i, bpm, className }: { params: Params; i: 1 | 
             if (x) g.lineTo(x, y);
             else g.moveTo(x, y);
           }
-          g.strokeStyle = on ? color('accent') : color('edge');
+          g.strokeStyle = on ? color('accent', 1, g.canvas) : color('edge');
           g.lineWidth = 1.8;
           g.lineJoin = 'round';
           g.stroke();

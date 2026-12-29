@@ -23,30 +23,32 @@ import { Button, IconButton } from '@/ui/Button';
 import { HostButtons } from '@/ui/Host';
 import { BassClef, Logo } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
+import type { Tone } from '@/ui/tone';
 
 type Plain = Exclude<Page, 'studio' | 'export' | 'setlist' | 'song' | 'stage'>;
 interface Link {
   page: Plain;
   label: string;
-  icon: (p: { size?: number }) => React.ReactNode;
+  icon: (p: { size?: number; className?: string }) => React.ReactNode;
+  tone: Tone;
   inside?: Page[];
 }
 const SONGS: Link[] = [
-  { page: 'projects', label: 'โปรเจกต์', icon: FolderOpen },
-  { page: 'setlists', label: 'เซตลิสต์', icon: ListOrdered, inside: ['setlist'] },
-  { page: 'songs', label: 'คลังเพลง', icon: Music, inside: ['song'] },
+  { page: 'projects', label: 'โปรเจกต์', icon: FolderOpen, tone: 'brand' },
+  { page: 'setlists', label: 'เซตลิสต์', icon: ListOrdered, tone: 'voice', inside: ['setlist'] },
+  { page: 'songs', label: 'คลังเพลง', icon: Music, tone: 'strings', inside: ['song'] },
 ];
 const PLAY: Link[] = [
-  { page: 'keys', label: 'คีย์บอร์ด', icon: Piano },
-  { page: 'glass', label: 'Glass Keys', icon: Gem },
-  { page: 'synth', label: 'Synth', icon: AudioLines },
-  { page: 'drums', label: 'กลอง', icon: Drum },
-  { page: 'bass', label: 'เบส', icon: BassClef },
-  { page: 'guitar', label: 'กีตาร์', icon: Guitar },
+  { page: 'keys', label: 'คีย์บอร์ด', icon: Piano, tone: 'keys' },
+  { page: 'glass', label: 'Glass Keys', icon: Gem, tone: 'glass' },
+  { page: 'synth', label: 'Synth', icon: AudioLines, tone: 'pro' },
+  { page: 'drums', label: 'กลอง', icon: Drum, tone: 'drums' },
+  { page: 'bass', label: 'เบส', icon: BassClef, tone: 'bass' },
+  { page: 'guitar', label: 'กีตาร์', icon: Guitar, tone: 'guitar' },
 ];
 const MORE: Link[] = [
-  { page: 'metronome', label: 'Metronome', icon: Metronome },
-  { page: 'library', label: 'คลังเครื่องดนตรี', icon: Library },
+  { page: 'metronome', label: 'Metronome', icon: Metronome, tone: 'brand' },
+  { page: 'library', label: 'คลังเครื่องดนตรี', icon: Library, tone: 'more' },
 ];
 const onResize = (l: () => void): (() => void) => {
   window.addEventListener('resize', l);
@@ -54,8 +56,16 @@ const onResize = (l: () => void): (() => void) => {
 };
 
 const TAB = 'flex h-8 items-center rounded-sm px-2.5 text-sm whitespace-nowrap transition-colors';
-const ON = 'bg-control font-semibold text-ink';
+const ON = 'bg-accent-low font-semibold text-accent-high';
 const OFF = 'text-dim hover:bg-control/60 hover:text-ink';
+
+const Colored = ({
+  icon: I,
+  tone,
+  tab,
+}: Link & { /** in a row of tabs, which has no room for icons in a narrow window */ tab?: boolean }) => (
+  <I size={15} data-tone={tone} className={clsx('text-accent', tab && 'max-[1100px]:hidden')} />
+);
 
 /** header of the pages around the studio */
 export function AppHeader() {
@@ -71,28 +81,39 @@ export function AppHeader() {
   const items = (list: Link[]): MenuEntry[] =>
     list.map((p) => ({
       label: p.label,
-      icon: <p.icon size={15} />,
+      icon: <Colored {...p} />,
       checked: p === here || undefined,
       run: () => go({ page: p.page }),
     }));
   const link = (p: Link): React.ReactNode => (
-    <a key={p.page} href={`#${p.page}`} aria-current={p === here ? 'page' : undefined} className={clsx(TAB, p === here ? ON : OFF)}>
+    <a
+      key={p.page}
+      href={`#${p.page}`}
+      aria-current={p === here ? 'page' : undefined}
+      className={clsx(TAB, 'gap-1.5', p === here ? ON : OFF)}
+    >
+      <Colored {...p} tab />
       {p.label}
     </a>
   );
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-1 bg-panel px-3 max-sm:px-2">
       <a href="#projects" className="mr-4 flex shrink-0 items-center gap-2 rounded-sm max-sm:mr-1">
-        <Logo size={26} className="text-accent" />
+        <Logo size={26} className="text-brand" />
         <span className="text-sm font-bold tracking-wide max-md:sr-only">SONORA STUDIO</span>
       </a>
       {wide ? (
-        <nav aria-label="หน้าหลัก" className="flex min-w-0 gap-1">
+        <nav aria-label="หน้าหลัก" className="flex shrink-0 gap-1">
           {SONGS.map(link)}
           <Menu items={() => items(PLAY)}>
-            <button type="button" aria-label={playing ? `เครื่องดนตรี: ${here.label}` : 'เครื่องดนตรี'} className={clsx(TAB, playing ? ON : OFF)}>
+            <button
+              type="button"
+              aria-label={playing ? `เครื่องดนตรี: ${here.label}` : 'เครื่องดนตรี'}
+              className={clsx(TAB, 'gap-1.5', playing ? ON : OFF)}
+            >
+              <Colored {...(playing ? here : PLAY[0])} tab />
               {playing ? here.label : 'เครื่องดนตรี'}
-              <ChevronDown size={14} className="ml-1 text-dim" />
+              <ChevronDown size={14} className="opacity-70" />
             </button>
           </Menu>
           {MORE.map(link)}
@@ -104,6 +125,7 @@ export function AppHeader() {
             aria-label={`หน้าหลัก: ${here.label}`}
             className="flex h-9 min-w-0 items-center gap-1.5 rounded-sm px-2 text-md font-semibold transition-colors hover:bg-control"
           >
+            <Colored {...here} />
             <span className="truncate">{here.label}</span>
             <ChevronDown size={14} className="text-dim" />
           </button>
@@ -113,7 +135,7 @@ export function AppHeader() {
       {song && page !== 'projects' && (
         <Button
           size="sm"
-          icon={<PanelsTopLeft size={15} />}
+          icon={<PanelsTopLeft size={15} className="shrink-0" />}
           aria-label={`เปิด ${song.name} ใน Studio`}
           data-tip="เปิดเพลงนี้ใน Studio"
           className="h-8! max-w-60 min-w-0 shrink!"

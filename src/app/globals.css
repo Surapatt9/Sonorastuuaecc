@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
-/* Warm graphite with one turquoise signal colour. Copper marks loop and solo, red marks recording. */
+/* Warm graphite with one signal colour at a time: turquoise around the song, and the colour of its family on the page
+   of an instrument (see [data-tone] below). Copper marks loop and solo, red marks recording. */
 @theme static {
   --color-*: initial;
   --color-well: oklch(0.158 0.004 75);
@@ -14,9 +15,10 @@
   --color-ink: oklch(0.925 0.008 85);
   --color-dim: oklch(0.775 0.01 80);
   --color-faint: oklch(0.675 0.01 80);
-  --color-accent: oklch(0.8 0.106 180);
-  --color-accent-high: oklch(0.875 0.088 180);
-  --color-accent-low: oklch(0.335 0.04 187);
+  --color-brand: oklch(0.81 0.122 180);
+  --color-accent: oklch(0.81 0.122 180);
+  --color-accent-high: oklch(0.875 0.09 180);
+  --color-accent-low: oklch(0.34 0.052 183);
   --color-on-accent: oklch(0.2 0.035 185);
   --color-copper: oklch(0.79 0.125 62);
   --color-copper-low: oklch(0.38 0.055 60);
@@ -120,7 +122,7 @@
     cursor: pointer;
   }
   ::selection {
-    background: oklch(0.8 0.106 180 / 0.35);
+    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
   }
   ::placeholder {
     color: var(--color-faint);
@@ -160,6 +162,99 @@
     &:not(:defined) {
       display: none;
     }
+  }
+}
+
+/* ---- colours of the instrument families ----
+   `data-tone` gives everything inside it one signal colour. Hues match TRACK_COLORS in model/types.ts, so a guitar has
+   the same colour in a menu, on its own page and on its track. Lightness is level, so no family looks more important.
+   Dark shades of gold turn green and those of pink turn red; `--dark-h` keeps them what they are. */
+@layer base {
+  [data-tone] {
+    --wash: 1;
+    --dark-h: var(--tone-h);
+    --color-accent: oklch(var(--tone-l) var(--tone-c) var(--tone-h));
+    --color-accent-high: oklch(0.885 0.075 var(--tone-h));
+    --color-accent-low: oklch(0.345 0.058 var(--dark-h));
+    --color-on-accent: oklch(0.2 0.035 var(--tone-h));
+  }
+  [data-tone='brand'] {
+    --tone-l: 0.81;
+    --tone-c: 0.122;
+    --tone-h: 180;
+    --dark-h: 190;
+    --wash: 0.6;
+  }
+  [data-tone='keys'] {
+    --tone-l: 0.765;
+    --tone-c: 0.128;
+    --tone-h: 245;
+  }
+  [data-tone='glass'] {
+    --tone-l: 0.81;
+    --tone-c: 0.122;
+    --tone-h: 210;
+  }
+  [data-tone='drums'] {
+    --tone-l: 0.785;
+    --tone-c: 0.14;
+    --tone-h: 58;
+  }
+  [data-tone='bass'] {
+    --tone-l: 0.79;
+    --tone-c: 0.15;
+    --tone-h: 150;
+  }
+  [data-tone='guitar'] {
+    --tone-l: 0.835;
+    --tone-c: 0.15;
+    --tone-h: 90;
+    --dark-h: 76;
+  }
+  [data-tone='synth'] {
+    --tone-l: 0.755;
+    --tone-c: 0.142;
+    --tone-h: 300;
+  }
+  [data-tone='pro'] {
+    --tone-l: 0.765;
+    --tone-c: 0.155;
+    --tone-h: 328;
+  }
+  [data-tone='strings'] {
+    --tone-l: 0.765;
+    --tone-c: 0.142;
+    --tone-h: 2;
+    --dark-h: 352;
+    --wash: 0.65;
+  }
+  [data-tone='more'] {
+    --tone-l: 0.83;
+    --tone-c: 0.155;
+    --tone-h: 118;
+  }
+  [data-tone='voice'] {
+    --tone-l: 0.755;
+    --tone-c: 0.122;
+    --tone-h: 278;
+  }
+  /* the colour that was chosen for a track, given as --track */
+  [data-tone='track'] {
+    --color-accent: var(--track);
+    --color-accent-high: color-mix(in oklab, var(--track) 58%, white);
+    --color-accent-low: color-mix(in oklab, var(--track) 27%, oklch(0.2 0.005 75));
+    --color-on-accent: oklch(0.2 0.01 75);
+  }
+  /* a breath of the same hue in the surfaces of a whole page; lightness stays, so contrast does too */
+  [data-wash] {
+    --color-well: oklch(0.158 calc(0.012 * var(--wash)) var(--dark-h));
+    --color-base: oklch(0.192 calc(0.016 * var(--wash)) var(--dark-h));
+    --color-panel: oklch(0.226 calc(0.02 * var(--wash)) var(--dark-h));
+    --color-raised: oklch(0.266 calc(0.023 * var(--wash)) var(--dark-h));
+    --color-control: oklch(0.312 calc(0.026 * var(--wash)) var(--dark-h));
+    --color-hover: oklch(0.362 calc(0.03 * var(--wash)) var(--dark-h));
+    --color-line: oklch(0.286 calc(0.022 * var(--wash)) var(--dark-h));
+    --color-edge: oklch(0.415 calc(0.03 * var(--wash)) var(--dark-h));
   }
 }
 

@@ -35,6 +35,7 @@ import { Menu, type MenuEntry } from '@/ui/Menu';
 import { EffectPresets } from '../../shared/EffectPresets';
 import { ParamControl } from '../../shared/ParamControls';
 import { ChainMenu, CompareSwitch, SignalFlow } from './ChainBar';
+import { EFFECT_TONE } from './effectTone';
 import { EqGraph } from './EqGraph';
 
 type Owner = Id | 'master';
@@ -58,7 +59,7 @@ export const effectItems = (owner: Owner): MenuEntry[] =>
     return {
       label: EFFECTS[t].name,
       note: EFFECTS[t].about,
-      icon: <I size={15} />,
+      icon: <I size={15} data-tone={EFFECT_TONE[t]} className="text-accent" />,
       run: () => {
         addEffect(owner, t);
       },
@@ -155,6 +156,7 @@ const Device = memo(function Device({
       ref={ref}
       tabIndex={-1}
       aria-label={def.name}
+      data-tone={EFFECT_TONE[effect.type]}
       className={clsx(
         'flex shrink-0 outline-none flex-col rounded-md border bg-panel transition-colors duration-300 max-md:w-full',
         shown ? 'border-accent' : 'border-line',
@@ -170,7 +172,7 @@ const Device = memo(function Device({
         >
           <Power size={14} strokeWidth={2.4} />
         </IconButton>
-        <I size={15} className="text-dim" />
+        <I size={15} className={effect.enabled ? 'text-accent' : 'text-faint'} />
         <h3 className={clsx('min-w-0 flex-1 truncate text-xs font-semibold', !effect.enabled && 'text-faint')}>{def.name}</h3>
         <EffectPresets
           type={effect.type}
@@ -285,7 +287,7 @@ export function EffectsPanel({ project }: { project: Project }) {
                 <Button
                   key={x}
                   size="sm"
-                  icon={<I size={14} />}
+                  icon={<I size={14} data-tone={EFFECT_TONE[x]} className="text-accent" />}
                   data-tip={EFFECTS[x].about}
                   onClick={() => {
                     addEffect(owner, x);

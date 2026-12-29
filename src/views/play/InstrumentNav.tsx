@@ -32,12 +32,13 @@ export function InstrumentNav({ project, track, large }: { project: Project; tra
       className={clsx('flex min-w-0', large ? 'flex-wrap justify-center gap-2' : 'gap-0.5')}
     >
       {KINDS.map(([kind, label]) => {
-        const { icon: Icon, label: full } = toolInfo(kind);
+        const { icon: Icon, label: full, tone } = toolInfo(kind);
         const on = !!now && kindOf(now.presetId) === kind;
         const has = project.tracks.some((t) => t.instrument && kindOf(t.instrument.presetId) === kind);
         return (
           <button
             key={kind}
+            data-tone={tone}
             type="button"
             aria-label={full}
             aria-pressed={on}
@@ -49,7 +50,7 @@ export function InstrumentNav({ project, track, large }: { project: Project; tra
               !large && (on ? 'bg-accent-low text-accent-high' : 'text-dim hover:bg-control/60 hover:text-ink'),
             )}
           >
-            <Icon size={large ? 26 : 15} />
+            <Icon size={large ? 26 : 15} className="text-accent" />
             <span className={clsx(!large && 'max-xl:hidden max-lg:inline max-sm:hidden')}>{label}</span>
           </button>
         );

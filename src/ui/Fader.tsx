@@ -109,6 +109,11 @@ export function Fader({ db, onChange, onEnd, label, vertical, className, childre
           <span aria-hidden className="absolute inset-y-3 left-1/2 w-1 -translate-x-1/2 rounded-full bg-well" />
           <span
             aria-hidden
+            className="absolute bottom-3 left-1/2 w-1 -translate-x-1/2 rounded-full opacity-80"
+            style={{ height: `calc((100% - 26px) * ${u})`, background: color }}
+          />
+          <span
+            aria-hidden
             className="absolute left-1/2 flex h-[26px] w-6 -translate-x-1/2 items-center rounded-xs border border-edge bg-hover shadow-[0_2px_5px_oklch(0.08_0_0/0.5)]"
             style={{ bottom: `calc((100% - 26px) * ${u})` }}
           >

@@ -259,11 +259,14 @@ function Welcome({ onDemo }: { onDemo: () => void }) {
       <p className="mt-1 max-w-prose text-sm text-dim">ตั้งชื่อแล้วกดสร้างเพลงได้เลย งานจะบันทึกอัตโนมัติในเบราว์เซอร์นี้</p>
       <ol className="mt-6 grid gap-5 sm:grid-cols-3">
         {steps.map(([a, b], i) => (
-          <li key={a} className="text-sm">
-            <span className="font-semibold tabular-nums">
-              {i + 1}. {a}
+          <li key={a} data-tone={(['keys', 'drums', 'pro'] as const)[i]} className="text-sm">
+            <span className="flex items-start gap-2 font-semibold">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-accent-low text-xs text-accent-high tabular-nums">
+                {i + 1}
+              </span>
+              <span className="pt-0.5">{a}</span>
             </span>
-            <span className="mt-0.5 block text-xs text-dim">{b}</span>
+            <span className="mt-1.5 block text-xs text-dim">{b}</span>
           </li>
         ))}
       </ol>

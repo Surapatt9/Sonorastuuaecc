@@ -350,7 +350,7 @@ function Empty({ left, width }: { left: number; width: number }) {
   const Keys = CATEGORY_ICON.keys;
   const starts = [
     {
-      icon: <Drums size={20} />,
+      icon: <Drums size={20} data-tone="drums" className="text-accent" />,
       title: 'วางจังหวะกลอง',
       text: 'เปิด Step Sequencer แล้วคลิกช่องเพื่อสร้างบีต',
       run: () => {
@@ -362,7 +362,7 @@ function Empty({ left, width }: { left: number; width: number }) {
       },
     },
     {
-      icon: <Keys size={20} />,
+      icon: <Keys size={20} data-tone="keys" className="text-accent" />,
       title: 'เล่นเปียโนหรือเครื่องดนตรี',
       text: 'เล่นด้วยเมาส์ คีย์บอร์ด หรือ MIDI แล้วบันทึกลงแทร็ก',
       run: () => {
@@ -371,7 +371,7 @@ function Empty({ left, width }: { left: number; width: number }) {
       },
     },
     {
-      icon: <AudioIcon size={20} />,
+      icon: <AudioIcon size={20} data-tone="voice" className="text-accent" />,
       title: 'อัดเสียงร้องหรือเครื่องดนตรีจริง',
       text: 'ใช้ไมโครโฟน หูฟังมีไมค์ หรือ Audio Interface',
       run: () => {
@@ -383,7 +383,7 @@ function Empty({ left, width }: { left: number; width: number }) {
       },
     },
     {
-      icon: <FileAudio size={20} />,
+      icon: <FileAudio size={20} data-tone="more" className="text-accent" />,
       title: 'นำเข้าไฟล์เสียงหรือ MIDI',
       text: 'WAV, MP3, OGG, M4A หรือ MID ลากมาวางตรงนี้ก็ได้',
       run: () => void pickFiles(IMPORT_ACCEPT).then((f) => importFiles(f, { trackId: null, beat: 0 })),
@@ -397,7 +397,7 @@ function Empty({ left, width }: { left: number; width: number }) {
           {starts.map((s) => (
             <li key={s.title}>
               <button type="button" onClick={s.run} className="row-hover group flex w-full items-center gap-3.5 px-4 py-3 text-left">
-                <span className="text-dim transition-colors group-hover:text-accent">{s.icon}</span>
+                <span className="shrink-0">{s.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{s.title}</span>
                   <span className="block text-xs text-dim">{s.text}</span>

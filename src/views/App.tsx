@@ -10,6 +10,7 @@ import { loadRepertoire } from '@/studio/songs';
 import { Tips } from '@/ui/Tips';
 import { Toasts } from '@/ui/Toasts';
 import { FONT } from '@/ui/theme';
+import { PAGE_TONE, usePageTone } from '@/ui/tone';
 import { Dashboard } from './dashboard/Dashboard';
 import { ExportPage } from './export/ExportPage';
 import { LibraryPage } from './library/LibraryPage';
@@ -64,6 +65,7 @@ const sounding = (p: Page): boolean => p === 'studio' || isToolPage(p);
 export default function App() {
   const route = useRoute();
   const fonts = useFonts();
+  usePageTone(PAGE_TONE[route.page]);
   useEffect(() => {
     startAutosave();
     startKeys();

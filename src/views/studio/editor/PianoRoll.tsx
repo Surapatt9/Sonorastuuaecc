@@ -122,7 +122,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
       g.fillStyle = color(inside ? 'panel' : 'base');
       g.fillRect(keyW, Y(p), gridW, row);
       if (!kit && pc === key.tonic) {
-        g.fillStyle = color('accent', 0.075);
+        g.fillStyle = color('accent', 0.075, g.canvas);
         g.fillRect(keyW, Y(p), gridW, row);
       }
       g.fillStyle = color('well', pc === 0 && !kit ? 0.9 : 0.42);
@@ -181,9 +181,9 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
       const m = marquee.current;
       const [mx, mw] = [X(Math.min(m.x0, m.x1)), Math.abs(m.x1 - m.x0) * px];
       const [my, mh] = [RULER + Math.min(m.y0, m.y1) - st, Math.abs(m.y1 - m.y0)];
-      g.fillStyle = color('accent', 0.13);
+      g.fillStyle = color('accent', 0.13, g.canvas);
       g.fillRect(mx, my, mw, mh);
-      g.strokeStyle = color('accent');
+      g.strokeStyle = color('accent', 1, g.canvas);
       g.lineWidth = 1;
       g.strokeRect(mx + 0.5, my + 0.5, mw, mh);
     }
@@ -208,16 +208,16 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
       const pressed = down?.has(p);
       if (kit) {
         const name = kit.get(p);
-        g.fillStyle = pressed ? color('accent') : color(name ? 'control' : 'raised');
+        g.fillStyle = pressed ? color('accent', 1, g.canvas) : color(name ? 'control' : 'raised');
         g.fillRect(0, y, keyW - 1, row - 1);
         if (name && row >= 12) {
-          g.fillStyle = pressed ? color('on-accent') : color('ink');
+          g.fillStyle = pressed ? color('on-accent', 1, g.canvas) : color('ink');
           g.font = `400 12px ${FONT}`;
           g.fillText(name, 5, y + row / 2, keyW - 8);
         }
         continue;
       }
-      g.fillStyle = pressed ? color('accent') : black ? '#1b1a18' : '#d9d5cd';
+      g.fillStyle = pressed ? color('accent', 1, g.canvas) : black ? '#1b1a18' : '#d9d5cd';
       g.fillRect(0, y, keyW - 1, row);
       if (black && !pressed) {
         g.fillStyle = '#d9d5cd';
@@ -236,7 +236,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
         g.fillText(noteName(p), keyW - 5, y + row / 2 + 0.5);
         g.textAlign = 'left';
       } else if (!black && pcs.has(p % 12) && row >= 15) {
-        g.fillStyle = pressed ? color('on-accent') : '#6b665d';
+        g.fillStyle = pressed ? color('on-accent', 1, g.canvas) : '#6b665d';
         g.font = `400 12px ${FONT}`;
         g.textAlign = 'right';
         g.fillText(noteName(p, flats).replace(/-?\d+$/, ''), keyW - 5, y + row / 2 + 0.5);

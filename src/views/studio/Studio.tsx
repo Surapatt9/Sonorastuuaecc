@@ -17,7 +17,7 @@ import { PhoneBar, TopBar } from './bar/TopBar';
 import { Clock, MetronomeControl, TransportButtons } from './bar/Transport';
 import { Browser } from './Browser';
 import { SongDialog } from './Dialogs';
-import { Dock, PanelBody } from './Dock';
+import { Dock, PanelBody, usePanelTone } from './Dock';
 import { Timeline } from './timeline/Timeline';
 
 /** opens the project named in the address, unless it is open already */
@@ -122,6 +122,7 @@ function Phone({ project }: { project: Project }) {
   const panel = useUi((s) => s.panel);
   const browser = useUi((s) => s.browser);
   const track = useTrack(project);
+  const tone = usePanelTone(panel ?? 'mixer', track);
   const here = panel ?? (browser ? 'browser' : 'timeline');
   const show = (id: (typeof NAV)[number]['id']): void =>
     setUi(
@@ -135,7 +136,7 @@ function Phone({ project }: { project: Project }) {
     <>
       <PhoneBar project={project} />
       {here === 'timeline' && <ToolBar />}
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main {...tone} className="flex min-h-0 flex-1 flex-col">
         {panel ? (
           <PanelBody panel={panel} project={project} track={track} compact />
         ) : browser ? (

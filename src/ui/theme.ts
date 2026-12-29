@@ -1,10 +1,14 @@
 const cache = new Map<string, string>();
-/** a palette colour for drawing on a canvas; the stylesheet stays the only place where colours are defined */
-export function color(name: string, alpha = 1): string {
-  const key = `${name}/${alpha}`;
+/**
+ * A palette colour for drawing on a canvas; the stylesheet stays the only place where colours are defined.
+ * `at` is the canvas itself, for colours that depend on the tone of the place where it stands.
+ */
+export function color(name: string, alpha = 1, at: HTMLElement = document.documentElement): string {
+  const place = at.closest<HTMLElement>('[data-tone]');
+  const key = `${name}/${alpha}/${place ? place.dataset.tone! + place.style.getPropertyValue('--track') : ''}`;
   let v = cache.get(key);
   if (!v) {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim() || '#888';
+    const raw = getComputedStyle(at).getPropertyValue(`--color-${name}`).trim() || '#888';
     v = alpha < 1 ? `color-mix(in oklab, ${raw} ${alpha * 100}%, transparent)` : raw;
     cache.set(key, v);
   }

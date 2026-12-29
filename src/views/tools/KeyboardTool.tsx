@@ -22,6 +22,7 @@ import { Button } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { useState } from 'react';
 import { Select } from '@/ui/Fields';
+import { CATEGORY_ICON } from '@/ui/icons';
 import { Knob } from '@/ui/Knob';
 import { ChordBar } from '../play/ChordBar';
 import { KeyLearning, PlayOptions, PlayRow } from '../play/PlayBar';
@@ -203,6 +204,7 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
   const touch = useTouch();
   const favorites = useSettings((s) => s.favorites);
   const { preset, params, track, to } = src;
+  const Icon = CATEGORY_ICON[preset.category];
   const wide = w >= 760;
   const narrow = w < 640;
   const auto: Auto | undefined = track ? { track, prefix: 'inst' } : undefined;
@@ -301,11 +303,16 @@ export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: P
           </div>
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-5 max-sm:gap-4 max-sm:p-3">
-          <header className={clsx('flex flex-wrap items-baseline gap-x-3', !wide && 'empty:hidden')}>
+          <header className={clsx('flex flex-wrap items-center gap-x-3', !wide && 'empty:hidden')}>
             {wide && (
               <>
-                <h2 className="text-xl font-semibold tracking-tight">{src.name}</h2>
-                <p className="min-w-0 flex-1 basis-60 text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
+                <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
+                  <Icon size={24} />
+                </span>
+                <div className="min-w-0 flex-1 basis-60">
+                  <h2 className="text-xl leading-tight font-semibold tracking-tight">{src.name}</h2>
+                  <p className="text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
+                </div>
               </>
             )}
             <SoundStatus id={preset.id} />

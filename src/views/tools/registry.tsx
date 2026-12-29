@@ -3,6 +3,7 @@ import { BassClef } from '@/ui/icons';
 import type { Page } from '@/studio/route';
 import type { SourceKind } from '@/studio/sources';
 import type { ToolId } from '@/store/windows';
+import type { Tone } from '@/ui/tone';
 
 export interface ToolInfo {
   id: ToolId;
@@ -10,31 +11,58 @@ export interface ToolInfo {
   about: string;
   page: Page;
   icon: (p: { size?: number; className?: string }) => React.ReactNode;
+  tone: Tone;
   /** the instrument it plays */
   source?: SourceKind;
 }
 export const TOOLS: ToolInfo[] = [
-  { id: 'keys', label: 'Virtual Keyboard', about: 'เปียโน ออร์แกน และคีย์บอร์ด 12 เสียง', page: 'keys', icon: Piano, source: 'keys' },
+  {
+    id: 'keys',
+    label: 'Virtual Keyboard',
+    about: 'เปียโน ออร์แกน และคีย์บอร์ด 12 เสียง',
+    page: 'keys',
+    icon: Piano,
+    tone: 'keys',
+    source: 'keys',
+  },
   {
     id: 'glass',
     label: 'Glass & Crystal Keys',
     about: 'เซเลสตา ระฆังแก้ว ไวบราโฟน และพรีเซ็ตคริสตัล',
     page: 'glass',
     icon: Gem,
+    tone: 'glass',
     source: 'glass',
   },
-  { id: 'synth', label: 'Pro Synth', about: 'สร้างเสียงเองจาก 3 Oscillator', page: 'synth', icon: AudioLines, source: 'synth' },
+  { id: 'synth', label: 'Pro Synth', about: 'สร้างเสียงเองจาก 3 Oscillator', page: 'synth', icon: AudioLines, tone: 'pro', source: 'synth' },
   {
     id: 'drums',
     label: 'Virtual Drum',
     about: 'Drum Kit 8 ชุด 22 ชิ้น Drum Mixer และ Step Sequencer',
     page: 'drums',
     icon: Drum,
+    tone: 'drums',
     source: 'drums',
   },
-  { id: 'bass', label: 'Virtual Bass', about: 'เบสไฟฟ้า อะคูสติก Fretless และซินธ์ บนคอ 4 สาย', page: 'bass', icon: BassClef, source: 'bass' },
-  { id: 'guitar', label: 'Virtual Guitar', about: 'กีตาร์โปร่ง คลีน แตก ไนลอน พร้อมตีคอร์ด', page: 'guitar', icon: Guitar, source: 'guitar' },
-  { id: 'metronome', label: 'Metronome', about: 'จังหวะเคาะ Tap Tempo และนับเข้าเพลง', page: 'metronome', icon: Metronome },
-  { id: 'setlist', label: 'Setlist', about: 'ลำดับเพลงของวง', page: 'setlists', icon: ListOrdered },
+  {
+    id: 'bass',
+    label: 'Virtual Bass',
+    about: 'เบสไฟฟ้า อะคูสติก Fretless และซินธ์ บนคอ 4 สาย',
+    page: 'bass',
+    icon: BassClef,
+    tone: 'bass',
+    source: 'bass',
+  },
+  {
+    id: 'guitar',
+    label: 'Virtual Guitar',
+    about: 'กีตาร์โปร่ง คลีน แตก ไนลอน พร้อมตีคอร์ด',
+    page: 'guitar',
+    icon: Guitar,
+    tone: 'guitar',
+    source: 'guitar',
+  },
+  { id: 'metronome', label: 'Metronome', about: 'จังหวะเคาะ Tap Tempo และนับเข้าเพลง', page: 'metronome', icon: Metronome, tone: 'brand' },
+  { id: 'setlist', label: 'Setlist', about: 'ลำดับเพลงของวง', page: 'setlists', icon: ListOrdered, tone: 'voice' },
 ];
 export const toolInfo = (id: ToolId): ToolInfo => TOOLS.find((t) => t.id === id)!;
