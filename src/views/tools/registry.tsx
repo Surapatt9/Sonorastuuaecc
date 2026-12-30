@@ -1,3 +1,4 @@
+import { DRUM_SETS, KEYBOARD_SOUNDS } from '@/audio/instruments/presets';
 import { AudioLines, Drum, Gem, Guitar, ListOrdered, Metronome, Piano } from 'lucide-react';
 import { BassClef } from '@/ui/icons';
 import type { Page } from '@/studio/route';
@@ -19,7 +20,7 @@ export const TOOLS: ToolInfo[] = [
   {
     id: 'keys',
     label: 'Virtual Keyboard',
-    about: 'เปียโน ออร์แกน และคีย์บอร์ด 12 เสียง',
+    about: `Keyboard Sound Library ${KEYBOARD_SOUNDS.length} เสียง ตั้งแต่เปียโนถึงคีย์แก้วและซินธ์`,
     page: 'keys',
     icon: Piano,
     tone: 'keys',
@@ -38,7 +39,7 @@ export const TOOLS: ToolInfo[] = [
   {
     id: 'drums',
     label: 'Virtual Drum',
-    about: 'Drum Kit 8 ชุด 22 ชิ้น Drum Mixer และ Step Sequencer',
+    about: `Drum Kit ${DRUM_SETS.length} ชุด 22 ชิ้น Drum Mixer และ Step Sequencer`,
     page: 'drums',
     icon: Drum,
     tone: 'drums',

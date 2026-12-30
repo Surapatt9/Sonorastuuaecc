@@ -3,24 +3,29 @@ import { n } from '@/model/params';
 import { write } from '../automate';
 import { unplug } from '../unplug';
 import { Envelope } from './envelope';
+import { Finish } from './finish';
+import { holdTime } from '../dsp/hold';
 import { PitchBus } from './pitchBus';
-import { loadSamples, type SampleSet, type Zone } from './sampleBank';
+import { borrowSamples, fadeOf, isStereo, type SampleSet, type Zone } from './sampleBank';
 import { ToneStage } from './toneStage';
 import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
 
 export interface SamplerOptions {
   trimDb: number;
   cabinet?: boolean;
-  mono?: boolean;
 }
+/** a sound that never fades by itself falls this fast, in dB per second, when its Decay is set to one half */
+const EVEN_FADE = 6;
 
 /** Plays multi-sampled acoustic and electric instruments. */
 export class SamplerInstrument implements Instrument {
   readonly ready: Promise<void>;
   private readonly stage: ToneStage;
+  private readonly finish: Finish;
   private readonly pool: VoicePool;
   private readonly lfo: OscillatorNode;
   private readonly pitch: PitchBus;
+  private readonly giveBack: () => void;
   private set: SampleSet | null = null;
   private p: Params = {};
   private disposed = false;
@@ -33,18 +38,26 @@ export class SamplerInstrument implements Instrument {
     opt: SamplerOptions,
   ) {
     this.stage = new ToneStage(ctx, opt.trimDb, !!opt.cabinet);
+    this.finish = new Finish(ctx, !isStereo(sampleId));
+    this.stage.output.connect(this.finish.input);
     this.pool = new VoicePool(ctx, 40);
     this.lfo = ctx.createOscillator();
     this.lfo.start();
     this.pitch = new PitchBus(ctx, this.lfo, (st) => Math.pow(2, st / 12) - 1);
-    this.ready = loadSamples(sampleId).then((s) => {
+    const { samples, giveBack } = borrowSamples(sampleId, ctx);
+    this.giveBack = giveBack;
+    this.ready = samples.then((s) => {
       this.set = s;
     });
     this.ready.catch(() => {});
   }
 
   get output(): AudioNode {
-    return this.stage.output;
+    return this.finish.output;
+  }
+  /** a second instrument that sounds together with this one can be led through the same tone stage */
+  get input(): AudioNode {
+    return this.stage.input;
   }
   get activeVoices(): number {
     return this.pool.size;
@@ -53,6 +66,13 @@ export class SamplerInstrument implements Instrument {
   setParams(p: Params): void {
     this.p = p;
     this.stage.set(p);
+    this.finish.set({
+      brightness: n(p, 'brightness', 50),
+      resonance: n(p, 'resonance'),
+      width: typeof p.width === 'number' ? p.width : undefined,
+      autopan: n(p, 'autopan'),
+      rate: n(p, 'lfoRate', 5),
+    });
     this.lfo.frequency.setValueAtTime(n(p, 'lfoRate', 5), this.ctx.currentTime);
   }
 
@@ -95,8 +115,9 @@ export class SamplerInstrument implements Instrument {
     }
     last.connect(amp).connect(this.stage.input);
     // below 100% the string is damped: it falls sooner and to a lower level than the recording does by itself
-    const hold = n(p, 'sustain', 100) / 100;
-    const env = new Envelope(amp.gain, at, Math.max(0.0008, attack), 0.26 + 1.6 * hold, peak * Math.pow(hold, 1.5), peak);
+    const level = n(p, 'sustain', 100) / 100;
+    const decay = Math.max(0.05, n(p, 'decay', 100) / 100);
+    const env = new Envelope(amp.gain, at, Math.max(0.0008, attack), (0.26 + 1.6 * level) * decay, peak * Math.pow(level, 1.5), peak);
     const glide = n(p, 'glide') / 1000;
     const from = this.last;
     // notes of a chord start together and do not slide into each other
@@ -129,6 +150,27 @@ export class SamplerInstrument implements Instrument {
       natural = from + tau * 9;
     }
 
+    // Decay and Sustain bend the way the recording fades by itself: `slope` is how much faster, in nepers a second
+    let bent: GainNode | null = null;
+    const hold = n(p, 'hold', 100) / 100;
+    let slope = hold < 1 ? 1 / holdTime(hold) : 0;
+    if (decay !== 1) {
+      const own = fadeOf(this.set, z) * rate;
+      slope += (((own || (decay < 1 ? EVEN_FADE : 0)) * Math.LN10) / 20) * (1 / decay - 1);
+    }
+    if (slope !== 0) {
+      bent = ctx.createGain();
+      const from = at + attack;
+      // a fade ends at −100 dB; one that is stretched is never lifted by more than 24
+      const until = slope > 0 ? from + 11.5 / slope : Math.min(natural, from - 2.76 / slope);
+      bent.gain.setValueAtTime(1, from);
+      if (until > from) bent.gain.exponentialRampToValueAtTime(Math.exp(-slope * (until - from)), until);
+      const end = fade ?? last;
+      end.disconnect();
+      end.connect(bent).connect(amp);
+      if (slope > 0) natural = Math.min(natural, until);
+    }
+
     let vib: GainNode | null = null;
     const depth = n(p, 'vibrato') / 100;
     if (depth > 0.005) {
@@ -159,6 +201,7 @@ export class SamplerInstrument implements Instrument {
       src.disconnect();
       lp?.disconnect();
       fade?.disconnect();
+      bent?.disconnect();
       amp.disconnect();
       if (vib) {
         unplug(this.lfo, vib);
@@ -199,10 +242,15 @@ export class SamplerInstrument implements Instrument {
   }
   param(key: string, value: number, at: number, jump: boolean): void {
     this.stage.param(key, value, at, jump);
-    if (key === 'lfoRate') write(this.lfo.frequency, value, at, jump);
+    if (key === 'brightness' || key === 'resonance' || key === 'width' || key === 'autopan') this.finish.param(key, value, at, jump);
+    if (key === 'lfoRate') {
+      write(this.lfo.frequency, value, at, jump);
+      this.finish.param('rate', value, at, jump);
+    }
   }
   cancelControl(at: number): void {
     this.stage.cancel(at);
+    this.finish.cancel(at);
     this.pitch.cancel(at);
     this.lfo.frequency.cancelScheduledValues(at);
   }
@@ -220,5 +268,7 @@ export class SamplerInstrument implements Instrument {
     this.lfo.stop();
     this.lfo.disconnect();
     this.stage.dispose();
+    this.finish.dispose();
+    this.giveBack();
   }
 }

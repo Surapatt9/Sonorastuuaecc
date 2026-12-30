@@ -104,6 +104,31 @@ test('drums: the kit and the pads are two faces of one instrument, on one track'
   await expect(page.getByRole('radio', { name: 'Drum Pad' }).first()).toBeChecked();
 });
 
+test('drums: the Jazz Brush Kit has its brushes below the set and on the pads, by hand and with the same keys', async ({ page }) => {
+  await tapOutput(page);
+  await tool(page, 'drums');
+  await page.getByRole('button', { name: 'Jazz Brush Kit', exact: true }).click();
+  await ready(page);
+  await typing(page);
+  for (const face of ['ชุดกลองจำลอง', 'Drum Pad']) {
+    await radio(page, face);
+    for (const [note, name, key] of [
+      [39, 'Brush Tap', 'KeyF'],
+      [40, 'Brush Swirl', 'KeyG'],
+      [41, 'Brush Slap', 'KeyH'],
+    ] as const) {
+      const pad = page.locator(`[data-key="${note}"]`);
+      await expect(pad).toContainText(name);
+      await silent(page, `${face}: quiet before ${name}`);
+      await press(page, pad);
+      await heard(page, `${face}: ${name}`);
+      await silent(page, `${face}: ${name} fades`);
+      await page.keyboard.press(key, { delay: 90 });
+      await heard(page, `${face}: ${name} with a key`);
+    }
+  }
+});
+
 test('drums: harder in the middle, or always the same; the hi-hat closes over the open one', async ({ page }) => {
   await settings(page, { countInBars: 0, instrumentRecord: 'midi' });
   await newSong(page, { bpm: 120 });

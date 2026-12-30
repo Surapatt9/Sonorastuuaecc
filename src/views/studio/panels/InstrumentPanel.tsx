@@ -3,11 +3,12 @@ import { clsx } from 'clsx';
 import { AppWindow, BookmarkPlus, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { kitOf } from '@/audio/instruments/gear';
+import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
 import {
   CATEGORIES,
-  ENGINE_PARAMS,
   getPreset,
   instrumentFromPreset,
+  paramDefs,
   presetsIn,
   resolveParams,
   SYNTH_GROUPS,
@@ -35,10 +36,12 @@ import { Pop } from '@/ui/Overlay';
 import { ChordBar } from '../../play/ChordBar';
 import { KeyLearning, PlayOptions, PlayRow } from '../../play/PlayBar';
 import { DrumFace, NeckBar, Surface, useFace, useNeckMode } from '../../play/Stage';
-import { DrumPads, PianoKeys, PlayControls } from '../../shared/Keyboard';
+import { DrumPads, PlayControls } from '../../shared/Keyboard';
 import { MoreKnobs } from '../../shared/MoreKnobs';
 import { ParamControl, type Auto } from '../../shared/ParamControls';
+import { PianoKeys } from '../../shared/Piano';
 import { PresetShelf } from '../../shared/PresetShelf';
+import { CARD_ROW, isKeyboard, SoundPanel } from '../../shared/SoundPanel';
 import { PadMuteSolo, STRIP_KNOBS } from '../../tools/DrumMixer';
 import { touched } from '../../tools/KeyboardTool';
 import { DrumSet } from '../../tools/DrumSet';
@@ -70,7 +73,7 @@ export function InstrumentKnobs({
   auto?: Auto;
 }) {
   const p = getPreset(state.presetId);
-  const defs = ENGINE_PARAMS[p.engine];
+  const defs = paramDefs(p);
   const params = resolveParams(state);
   const control = (d: ParamDef) => <ParamControl key={d.key} def={d} params={params} auto={auto} onChange={onChange} onEnd={onEnd} />;
   if (p.engine !== 'synth')
@@ -137,12 +140,24 @@ export function PadKnobs({
   );
 }
 
+interface Choice {
+  id: string;
+  label: string;
+  list: InstrumentPreset[];
+}
+/** what a track can play instead, by kind; keyboards are sorted like in their own library */
+const choices = (track: Track, now?: string): Choice[] =>
+  CATEGORIES.flatMap((c): Choice[] => {
+    const list = presetsIn(c.id).filter((p) => p.id === now || fitsPreset(track, p.id));
+    return c.id === 'keys'
+      ? KEYBOARD_LIBRARY.map((f) => ({ id: f.id, label: f.label, list: list.filter((p) => familyOf(p.id) === f) }))
+      : [{ id: c.id, label: c.label, list }];
+  }).filter((g) => g.list.length);
+
 /** name, kind and previous/next of the sound a track plays */
 function PresetPicker({ track, preset, name, compact }: { track: Track; preset: InstrumentPreset; name: string; compact?: boolean }) {
   const Icon = CATEGORY_ICON[preset.category];
-  const groups = CATEGORIES.map((c) => ({ c, list: presetsIn(c.id).filter((p) => fitsPreset(track, p.id) || p.id === preset.id) })).filter(
-    (g) => g.list.length,
-  );
+  const groups = choices(track, preset.id);
   const all = groups.flatMap((g) => g.list);
   const i = all.findIndex((p) => p.id === preset.id);
   const step = (d: number): void => setInstrument(track.id, all[(i + d + all.length) % all.length].id);
@@ -165,8 +180,8 @@ function PresetPicker({ track, preset, name, compact }: { track: Track; preset: 
           <ChevronLeft size={16} />
         </IconButton>
         <Select label="เลือกเสียง" value={preset.id} onChange={(e) => setInstrument(track.id, e.target.value)} className="min-w-0 flex-1">
-          {groups.map(({ c, list }) => (
-            <optgroup key={c.id} label={c.label}>
+          {groups.map(({ id, label, list }) => (
+            <optgroup key={id} label={label}>
               {list.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -309,7 +324,7 @@ const OpenWindow = ({ id, size = 30 }: { id: ToolId; size?: number }) => (
 
 /** the synth in the lower half of the studio: its own panel, with the choice of another instrument above it */
 function SynthPanel({ project, track, src }: { project: Project; track: Track; src: Source }) {
-  const groups = CATEGORIES.map((c) => ({ c, list: presetsIn(c.id).filter((p) => fitsPreset(track, p.id)) })).filter((g) => g.list.length);
+  const groups = choices(track);
   return (
     <SynthView
       src={src}
@@ -322,8 +337,8 @@ function SynthPanel({ project, track, src }: { project: Project; track: Track; s
           )}
           <Select label="เลือกเสียง" value="" onChange={(e) => src.pick(e.target.value)} className="h-[30px]! w-32">
             <option value="">เครื่องดนตรีอื่น…</option>
-            {groups.map(({ c, list }) => (
-              <optgroup key={c.id} label={c.label}>
+            {groups.map(({ id, label, list }) => (
+              <optgroup key={id} label={label}>
                 {list.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -362,11 +377,20 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
   const remote = track.type === 'midi' && track.midiOut?.type !== 'internal';
   if (preset.engine === 'pro' && !remote) return <SynthPanel project={project} track={track} src={src} />;
   const change = (k: string, v: ParamValue): void => src.set({ [k]: v });
-  const knobs = <InstrumentKnobs state={state} onChange={change} onEnd={endGesture} auto={{ track, prefix: 'inst' }} />;
+  // the keys take what the bar and one row of knobs leave; in a high panel the knobs may have more rows
+  const keysHeight = Math.min(256, Math.max(88, h - 192));
+  const rows = Math.floor((h - 66 - keysHeight + 8) / CARD_ROW);
+  const knobs = isKeyboard(preset) ? (
+    <SoundPanel src={src} rows={rows} />
+  ) : (
+    <InstrumentKnobs state={state} onChange={change} onEnd={endGesture} auto={{ track, prefix: 'inst' }} />
+  );
   const pads = drum ? kitOf(preset.source!, state.gear).pads : [];
   const note = pads.some((p) => p.note === pad && !p.off) ? pad! : (pads[0]?.note ?? 36);
   const full = w >= 900 && h >= 420;
-  const roomy = !fretted || compact || h >= (mode === 'single' ? 420 : 520);
+  // on a phone on its side there is only room for the keys or the knobs
+  const slim = !compact && !drum && !fretted && !remote && h > 0 && h < 250;
+  const roomy = !fretted ? !slim : compact || h >= (mode === 'single' ? 420 : 520);
   const showKnobs = remote || (tuning ?? roomy);
   const tight = compact || (w > 0 && w < 900 && !drum);
   const big = drum && face === 'kit';
@@ -461,7 +485,12 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
           </div>
         ) : (
           showKnobs && (
-            <div className={clsx('overflow-y-auto p-3 pt-2.5 max-md:order-last', fretted ? 'min-h-24 shrink' : 'min-h-0 flex-1')}>
+            <div
+              className={clsx(
+                'overflow-y-auto p-3 pt-2.5 max-md:order-last',
+                fretted ? 'min-h-24 shrink' : compact ? 'shrink-0' : 'min-h-0 flex-1',
+              )}
+            >
               {remote ? <p className="p-2 text-sm text-dim">แทร็กนี้ส่งโน้ตไปที่อื่น ปรับเสียงได้ที่แทร็กหรืออุปกรณ์ปลายทาง</p> : knobs}
             </div>
           )
@@ -469,7 +498,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
         {fretted && mode !== 'single' && (
           <ChordBar to={src.to} songKey={project.key} mode={mode} narrow={tight} className="shrink-0 bg-panel px-3 pb-2" />
         )}
-        {!drum && (
+        {!drum && !(slim && showKnobs) && (
           <div
             className={clsx(
               'flex',
@@ -477,16 +506,25 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
                 ? 'min-h-40 flex-[2_0_10rem] max-md:h-60 max-md:flex-none md:max-h-[26rem]'
                 : showKnobs
                   ? compact
-                    ? 'h-60 shrink-0'
-                    : 'h-[clamp(5.5rem,40%,11rem)] shrink-0'
+                    ? 'min-h-60 flex-1'
+                    : 'shrink-0'
                   : 'min-h-0 flex-1',
             )}
+            style={!fretted && showKnobs && !compact ? { height: keysHeight } : undefined}
           >
             {!remote && !(fretted && tight) && <Wheels to={src.to} />}
             {remote ? (
               <PianoKeys preset={preset} songKey={project.key} className="h-full min-w-0 flex-1" />
             ) : (
-              <Surface kind={fretted} preset={preset} songKey={project.key} to={src.to} velocity={touch} className="min-w-0 flex-1" />
+              <Surface
+                kind={fretted}
+                preset={preset}
+                songKey={project.key}
+                to={src.to}
+                velocity={touch}
+                range={h >= 300}
+                className="min-w-0 flex-1"
+              />
             )}
           </div>
         )}

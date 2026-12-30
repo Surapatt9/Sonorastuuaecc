@@ -1,6 +1,7 @@
 'use client';
 import type { ToolId } from '@/store/windows';
 import { DrumTool } from './DrumTool';
+import { FrettedTool } from './FrettedTool';
 import { KeyboardTool } from './KeyboardTool';
 import { MetronomeTool } from './MetronomeTool';
 import { SetlistTool } from './SetlistTool';
@@ -11,9 +12,10 @@ export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
   switch (id) {
     case 'keys':
     case 'glass':
+      return <KeyboardTool key={id} kind={id} page={page} />;
     case 'bass':
     case 'guitar':
-      return <KeyboardTool key={id} kind={id} page={page} />;
+      return <FrettedTool key={id} kind={id} page={page} />;
     case 'synth':
       return <SynthTool page={page} />;
     case 'drums':

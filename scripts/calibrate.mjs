@@ -14,7 +14,8 @@ async function measure([part, parts, only]) {
   const H = globalThis.H;
   const RATE = 48000;
   const TARGET = { chords: -20, melody: -20, bass: -19, drums: -16.5, fx: -20 };
-  const CHORDS = new Set(['Piano', 'Electric', 'Organ', 'Keys', 'Acoustic Guitar', 'Pad', 'Ambient', 'Ensemble', 'เสียงร้อง', 'Electronic']);
+  const KEYS = ['Piano', 'Electric', 'Organ', 'Keys', 'Synth Keys', 'Cinematic'];
+  const CHORDS = new Set([...KEYS, 'Acoustic Guitar', 'Pad', 'Ambient', 'Ensemble', 'เสียงร้อง', 'Electronic']);
   const out = [];
   for (const p of H.PRESETS.filter((p) => !only.length || only.includes(p.id)).filter((_, i) => i % parts === part)) {
     const style =
@@ -24,10 +25,10 @@ async function measure([part, parts, only]) {
           ? 'bass'
           : p.group === 'FX'
             ? 'fx'
-            : CHORDS.has(p.group) && p.id !== 'pizzicato' && p.id !== 'chip' && p.id !== 'fm-bell'
+            : CHORDS.has(p.group) && !['pizzicato', 'chip', 'fm-bell', 'synth-lead'].includes(p.id)
               ? 'chords'
               : 'melody';
-    const slow = ['Pad', 'Ambient', 'Ensemble', 'เสียงร้อง'].includes(p.group) && p.id !== 'pizzicato';
+    const slow = (['Pad', 'Ambient', 'Ensemble', 'เสียงร้อง'].includes(p.group) && p.id !== 'pizzicato') || p.id === 'synth-pad';
     const step = style === 'fx' ? 5 : slow ? 2 : 0.5;
     const n = style === 'fx' ? 1 : slow ? 3 : 8;
     const take = async (trim) => {

@@ -1,10 +1,10 @@
 'use client';
 import { clsx } from 'clsx';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ContextMenu, DropdownMenu } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { byKeyboard } from './focus';
-import { usePortal } from './portal';
+import { isSmall, usePortal } from './portal';
 
 export interface MenuItem {
   label: string;
@@ -27,9 +27,9 @@ export type MenuEntry =
   | undefined;
 
 const BOX =
-  'z-60 max-h-(--radix-popper-available-height) min-w-44 overflow-y-auto rounded-md border border-line bg-raised p-1 shadow-pop animate-pop';
+  'z-60 max-h-(--radix-popper-available-height) max-w-[calc(100vw-1rem)] min-w-44 overflow-y-auto rounded-md border border-line bg-raised p-1 shadow-pop animate-pop';
 const ROW =
-  'flex h-8 cursor-default items-center gap-2 rounded-sm px-2 text-xs outline-none select-none data-disabled:opacity-40 data-highlighted:bg-hover';
+  'flex h-8 cursor-default items-center gap-2 rounded-sm px-2 text-xs outline-none select-none data-disabled:opacity-40 data-highlighted:bg-hover pointer-coarse:h-10';
 
 /** a menu gives the focus back to its button for people who use Tab, unless what was chosen has just opened a field to type in */
 const keepField = (e: Event): void => {
@@ -38,7 +38,15 @@ const keepField = (e: Event): void => {
 
 /** dropdown and context menus share their entries and their looks */
 type Kit = typeof DropdownMenu | typeof ContextMenu;
-function Entries({ items, kit }: { items: MenuEntry[]; kit: Kit }) {
+function Entries({
+  items,
+  kit,
+  into,
+}: {
+  items: MenuEntry[];
+  kit: Kit;
+  /** opens a list in place of this one */ into?: (i: MenuItem) => void;
+}) {
   const K = kit as typeof DropdownMenu;
   const container = usePortal();
   const icons = items.some((i) => i && typeof i === 'object' && 'label' in i && (i.icon || i.checked !== undefined));
@@ -82,6 +90,22 @@ function Entries({ items, kit }: { items: MenuEntry[]; kit: Kit }) {
       </>
     );
     const tone = it.danger ? 'text-rec-high' : 'text-ink';
+    if (it.items && into)
+      return (
+        <K.Item
+          key={i}
+          disabled={it.disabled}
+          aria-haspopup="menu"
+          onSelect={(e) => {
+            e.preventDefault();
+            into(it);
+          }}
+          className={clsx(ROW, tone)}
+        >
+          {body}
+          <ChevronRight size={14} className="text-faint" />
+        </K.Item>
+      );
     if (it.items)
       return (
         <K.Sub key={i}>
@@ -151,6 +175,41 @@ export function RightClick({ items, children, disabled }: { items: () => MenuEnt
     </ContextMenu.Root>
   );
 }
-const Lazy = ({ items, kit }: { items: MenuEntry[] | (() => MenuEntry[]); kit: Kit }) => (
-  <Entries items={typeof items === 'function' ? items() : items} kit={kit} />
-);
+/** `items` runs when the menu opens. A phone has no room for a second list beside the first: there it takes the place of the first. */
+function Lazy({ items, kit }: { items: MenuEntry[] | (() => MenuEntry[]); kit: Kit }) {
+  const K = kit as typeof DropdownMenu;
+  const small = isSmall(usePortal());
+  const box = useRef<HTMLDivElement>(null);
+  const first = typeof items === 'function' ? items() : items;
+  const [path, setPath] = useState<MenuItem[]>([]);
+  const [width, setWidth] = useState(0);
+  const here = path.at(-1);
+  const go = (next: MenuItem[]): void => {
+    setWidth(box.current!.offsetWidth);
+    setPath(next);
+  };
+  useEffect(() => {
+    const menu = box.current?.closest<HTMLElement>('[role="menu"]');
+    if (!width || !menu) return;
+    menu.scrollTop = 0;
+    menu.focus({ preventScroll: true }); // the row that had the focus is gone
+  }, [path, width]);
+  if (!small) return <Entries items={first} kit={kit} />;
+  return (
+    <div ref={box} style={{ minWidth: width || undefined }}>
+      {here && (
+        <K.Item
+          onSelect={(e) => {
+            e.preventDefault();
+            go(path.slice(0, -1));
+          }}
+          className={clsx(ROW, 'mb-1 text-dim')}
+        >
+          <ChevronLeft size={15} />
+          {here.label}
+        </K.Item>
+      )}
+      <Entries items={here?.items ?? first} kit={kit} into={(it) => go([...path, it])} />
+    </div>
+  );
+}

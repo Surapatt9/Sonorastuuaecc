@@ -4,6 +4,7 @@ import type { Params } from '@/model/types';
 import { EV, PolySynth, type SynthEvent } from '../dsp/polysynth';
 import { hasWorklets, loadWorklet } from '../worklets/load';
 import type { SynthMessage, SynthOptions } from '../worklets/synth.worklet';
+import { Finish } from './finish';
 import { proSlot, proValue, proVector } from './proParams';
 import type { Instrument, Voice } from './types';
 
@@ -12,8 +13,10 @@ import type { Instrument, Voice } from './types';
  * sent right away while playing live, handed over in one piece for an export.
  */
 export class ProInstrument implements Instrument {
-  readonly output: GainNode;
+  readonly output: AudioNode;
   readonly ready: Promise<void>;
+  private readonly gain: GainNode;
+  private readonly finish: Finish;
   private readonly live: boolean;
   private node: AudioWorkletNode | null = null;
   /** without AudioWorklet the same synth runs on the page */
@@ -32,8 +35,11 @@ export class ProInstrument implements Instrument {
     private readonly ctx: BaseAudioContext,
     trimDb: number,
   ) {
-    this.output = ctx.createGain();
-    this.output.gain.value = dbToGain(trimDb);
+    this.gain = ctx.createGain();
+    this.gain.gain.value = dbToGain(trimDb);
+    this.finish = new Finish(ctx, true);
+    this.gain.connect(this.finish.input);
+    this.output = this.finish.output;
     this.live = !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext);
     if (!this.live) this.ready = loadWorklet(ctx, 'synth').then(() => {});
     else if (hasWorklets(ctx, 'synth')) {
@@ -57,7 +63,7 @@ export class ProInstrument implements Instrument {
       this.node.port.onmessage = (e: MessageEvent<number>) => {
         this.sounding = e.data;
       };
-      this.node.connect(this.output);
+      this.node.connect(this.gain);
       return;
     }
     const synth = new PolySynth(this.ctx.sampleRate);
@@ -73,14 +79,14 @@ export class ProInstrument implements Instrument {
       synth.render(l, r, Math.round(e.playbackTime * this.ctx.sampleRate), l.length);
       this.sounding = synth.active;
     };
-    node.connect(this.output);
+    node.connect(this.gain);
     this.local = { synth, node };
   }
   commit(): void {
     if (this.live || this.node || this.source) return;
     if (hasWorklets(this.ctx, 'synth')) {
       this.node = new AudioWorkletNode(this.ctx, 'sonora-synth', this.options());
-      this.node.connect(this.output);
+      this.node.connect(this.gain);
       return;
     }
     const { sampleRate: rate, length } = this.ctx as OfflineAudioContext;
@@ -91,7 +97,7 @@ export class ProInstrument implements Instrument {
     synth.render(buffer.getChannelData(0), buffer.getChannelData(1), 0, length);
     this.source = this.ctx.createBufferSource();
     this.source.buffer = buffer;
-    this.source.connect(this.output);
+    this.source.connect(this.gain);
     this.source.start(0);
   }
 
@@ -129,6 +135,7 @@ export class ProInstrument implements Instrument {
 
   setParams(p: Params): void {
     this.p = p;
+    this.finish.set({ tilt: n(p, 'tone', 50), width: n(p, 'wide') });
     this.update();
   }
   setTempo(bpm: number): void {
@@ -175,7 +182,8 @@ export class ProInstrument implements Instrument {
   wheel(value: number, at: number, slot: 0 | 1 = 0): void {
     this.push([this.frame(at), EV.wheel, value, slot, 0, 0]);
   }
-  param(key: string, value: number, at: number): void {
+  param(key: string, value: number, at: number, jump = false): void {
+    if (key === 'tone' || key === 'wide') return this.finish.param(key === 'tone' ? 'tilt' : 'width', value, at, jump);
     const slot = proSlot(key);
     const i = PolySynth.index(slot);
     if (i >= 0) this.push([this.frame(at), EV.param, i, proValue(slot, { [key]: value }, this.bpm), 0, 0]);
@@ -184,6 +192,7 @@ export class ProInstrument implements Instrument {
     this.flush();
     this.queue = this.queue.filter((e) => e[0] < this.frame(at) || (e[1] !== EV.param && e[1] !== EV.bend && e[1] !== EV.wheel));
     this.send({ type: 'cancelControl', time: this.frame(at) });
+    this.finish.cancel(at);
   }
 
   stopAll(t: number): void {
@@ -206,6 +215,7 @@ export class ProInstrument implements Instrument {
       this.local.node.disconnect();
     }
     this.source?.disconnect();
-    this.output.disconnect();
+    this.gain.disconnect();
+    this.finish.dispose();
   }
 }

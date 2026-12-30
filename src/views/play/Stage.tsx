@@ -6,7 +6,7 @@ import type { Fretted } from '@/model/fretting';
 import type { MusicalKey } from '@/model/types';
 import { setSettings, useSettings, type Faces } from '@/store/settings';
 import { Segmented, Switch } from '@/ui/Button';
-import { PianoKeys } from '../shared/Keyboard';
+import { PianoKeys } from '../shared/Piano';
 import { StrumSpeed } from './ChordBar';
 import { FRETS, Fretboard, type NeckMode } from '../tools/Fretboard';
 
@@ -134,6 +134,7 @@ export function Surface({
   songKey,
   to,
   velocity,
+  range,
   className,
 }: {
   kind: Fretted | null;
@@ -141,6 +142,8 @@ export function Surface({
   songKey: MusicalKey;
   to: Target;
   velocity?: number;
+  /** with the small keyboard for its size and range */
+  range?: boolean;
   className?: string;
 }) {
   const face = useSettings((s) => (kind ? s.faces[kind] : 'keys'));
@@ -148,6 +151,6 @@ export function Surface({
   return kind && face === 'neck' ? (
     <Fretboard key={kind} kind={kind} preset={preset} songKey={songKey} to={to} velocity={velocity} mode={mode} className={className} />
   ) : (
-    <PianoKeys preset={preset} songKey={songKey} to={to} velocity={velocity} className={className} />
+    <PianoKeys preset={preset} songKey={songKey} to={to} velocity={velocity} range={range} className={className} />
   );
 }

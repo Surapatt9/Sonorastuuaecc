@@ -1,20 +1,16 @@
 'use client';
 import { clsx } from 'clsx';
 import { ChevronLeft, ChevronRight, Keyboard as KeyboardIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { InstrumentPreset } from '@/audio/instruments/presets';
 import { targetKey, type Target } from '@/audio/engine/performer';
 import { kitOf, type Gear } from '@/audio/instruments/gear';
-import { isBlackKey, noteName, pitchClassName, scalePitchClasses, usesFlats } from '@/model/theory';
-import type { MusicalKey } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
 import { keyLetter, shiftOctave, shiftVelocity } from '@/studio/keys';
-import { noteKeyMap } from '@/studio/noteKeys';
 import { padKeyMap } from '@/studio/padKeys';
 import { useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
 import { BAR_BUTTON, IconButton } from '@/ui/Button';
-import { useSize } from '@/ui/canvas';
 import { mainTime } from '@/ui/focus';
 import { useLatest } from '@/ui/frame';
 import { padTone } from '../tools/padTone';
@@ -46,6 +42,14 @@ export function pressed(e: React.PointerEvent): number | null {
 /** fingers, mouse and pen: each pointer holds one key and may slide on to others */
 export function usePointers(find: (x: number, y: number) => { pitch: number; velocity: number } | null, to?: Target) {
   const held = useRef(new Map<number, number>());
+  // nothing rings on when the instrument goes away under a finger
+  useEffect(() => {
+    const keys = held.current;
+    return () => {
+      for (const [id, pitch] of keys) stop(pitch, `ptr${id}`, performance.now());
+      keys.clear();
+    };
+  }, []);
   const time = (e: React.PointerEvent): number => mainTime(e.timeStamp, e.currentTarget.ownerDocument.defaultView);
   const enter = (e: React.PointerEvent): void => {
     const k = find(e.clientX, e.clientY);
@@ -149,110 +153,6 @@ export function useHeld(to?: Target): number[] {
     };
   }, [key]);
   return held;
-}
-
-/** A piano that can be played with the mouse, several fingers or the computer keyboard. */
-export function PianoKeys({
-  preset,
-  songKey,
-  className,
-  to,
-  velocity,
-}: {
-  preset: InstrumentPreset;
-  songKey: MusicalKey;
-  className?: string;
-  to?: Target;
-  /** every key equally loud; otherwise the place where a key is hit decides */
-  velocity?: number;
-}) {
-  const [box, { w, h }] = useSize<HTMLDivElement>();
-  const inner = useRef<HTMLDivElement>(null);
-  const octave = useUi((s) => s.octave);
-  const typing = useUi((s) => s.typing);
-  const chosen = useSettings((s) => s.noteKeys);
-  const flats = usesFlats(songKey);
-  // the notes of the key are marked, unless they are simply all white keys
-  const pcs = useMemo(() => {
-    const scale = scalePitchClasses(songKey);
-    return [...scale].some(isBlackKey) ? scale : new Set<number>();
-  }, [songKey]);
-  const keys = useMemo(() => {
-    const lo = preset.low - (isBlackKey(preset.low) ? 1 : 0);
-    const hi = preset.high + (isBlackKey(preset.high) ? 1 : 0);
-    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-  }, [preset.low, preset.high]);
-  const white = keys.filter((p) => !isBlackKey(p));
-  const kw = Math.max(w < 640 ? 34 : 26, Math.min(44, w / white.length));
-  const base = (octave + 1) * 12;
-  const letters = noteKeyMap(chosen);
-  const letter = (p: number): string => (typing && letters.has(p - base) ? keyLetter(letters.get(p - base)!) : '');
-  useLayoutEffect(() => {
-    const b = box.current;
-    if (b && w) b.scrollLeft = white.filter((p) => p < base).length * kw - Math.max(0, (w - kw * 11) / 2);
-  }, [octave, preset.id, w, kw]); // eslint-disable-line react-hooks/exhaustive-deps
-  useDown(box, preset.id, to);
-  const find = (x: number, y: number): { pitch: number; velocity: number } | null => {
-    const el = box.current?.ownerDocument.elementFromPoint(x, y)?.closest<HTMLElement>('[data-key]');
-    if (!el || !box.current?.contains(el)) return null;
-    const b = el.getBoundingClientRect();
-    return {
-      pitch: Number(el.dataset.key),
-      velocity: velocity ?? Math.round(58 + 66 * Math.min(1, Math.max(0, (y - b.top) / b.height))),
-    };
-  };
-  const pointers = usePointers(find, to);
-  return (
-    <div ref={box} className={clsx('relative overflow-x-auto overflow-y-hidden overscroll-x-contain bg-well select-none', className)}>
-      <div
-        ref={inner}
-        role="group"
-        aria-label={`คีย์บอร์ด ${preset.name}`}
-        className="relative h-full touch-pan-x"
-        style={{ width: Math.max(w, white.length * kw), touchAction: 'none' }}
-        {...pointers}
-      >
-        {white.map((p, i) => {
-          const pc = p % 12;
-          return (
-            <div
-              key={p}
-              data-key={p}
-              aria-label={noteName(p)}
-              className="group/k absolute top-0 bottom-0 flex flex-col items-center justify-end gap-0.5 rounded-b-sm border-x border-b border-[#8d877d] bg-[#dedad2] pb-1 text-[#3b3732] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
-              style={{ left: i * kw, width: kw }}
-            >
-              {letter(p) && <span className="text-2xs leading-none font-semibold pointer-coarse:hidden">{letter(p)}</span>}
-              {h > 74 &&
-                (pc === 0 ? (
-                  <span className="text-2xs leading-none">{noteName(p)}</span>
-                ) : (
-                  <span className={clsx('mb-1 size-1.5 rounded-full', pcs.has(pc) ? 'bg-[#8d877d]' : 'bg-transparent')} />
-                ))}
-            </div>
-          );
-        })}
-        {keys.filter(isBlackKey).map((p) => {
-          const left = white.filter((x) => x < p).length * kw;
-          return (
-            <div
-              key={p}
-              data-key={p}
-              aria-label={noteName(p, flats)}
-              className="absolute top-0 z-1 flex h-[61%] items-end justify-center rounded-b-xs bg-[#1d1b19] pb-1 text-[#e9e5dd] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
-              style={{ left: left - kw * 0.31, width: kw * 0.62 }}
-            >
-              {letter(p) ? (
-                <span className="text-2xs leading-none font-semibold pointer-coarse:hidden">{letter(p)}</span>
-              ) : h > 110 && pcs.has(p % 12) ? (
-                <span className="text-2xs leading-none text-[#a8a196]">{pitchClassName(p, flats)}</span>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
 }
 
 /** the pads of a drum kit */

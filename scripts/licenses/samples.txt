@@ -1,13 +1,29 @@
-Four keyboards were made from recordings of their own:
+Seventeen keyboards were made from recordings of their own. Licences: CC0 1.0 is a dedication to the public domain
+(https://creativecommons.org/publicdomain/zero/1.0), CC BY 3.0 is https://creativecommons.org/licenses/by/3.0,
+CC BY 4.0 is https://creativecommons.org/licenses/by/4.0.
 
 upright-piano.mp3: "Upright Piano KW", FreePats project (http://freepats.zenvoid.org), recorded by Gonzalo and Roberto,
-  CC0 1.0 (public domain), https://github.com/freepats/upright-piano-KW
-rhodes-piano.mp3: "jRhodes3d" by Jeff Learman, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0),
+  CC0 1.0, https://github.com/freepats/upright-piano-KW
+concert-grand.mp3, bright-grand.mp3, felt-grand.mp3: "Salamander Grand Piano V3" (Yamaha C5) by Alexander Holm, licensed
+  under CC BY 3.0, https://archive.org/details/SalamanderGrandPianoV3. felt-grand was also filtered, and the noise of the
+  action was added to it.
+studio-grand.mp3: "YDP Grand Piano" by Zenph Studios and Roberto, FreePats project, licensed under CC BY 3.0
+vintage-piano.mp3: "Piano FB" by Piotr Barcz and Roberto, FreePats project, CC0 1.0
+rhodes-piano.mp3, suitcase-rhodes.mp3: "jRhodes3d" by Jeff Learman, licensed under CC BY 4.0,
   https://github.com/sfzinstruments/jlearman.jRhodes3d
 wurlitzer-piano.mp3: "Wurlitzer EP200 Electric Piano" by Greg Sullivan (http://www.sullivang.net), licensed under
-  CC BY 3.0 (https://creativecommons.org/licenses/by/3.0), https://github.com/sfzinstruments/GregSullivan.E-Pianos
+  CC BY 3.0, https://github.com/sfzinstruments/GregSullivan.E-Pianos
 stage-piano.mp3: "Yamaha CP80 Electric Grand Piano" by Greg Sullivan, CC BY 3.0, from the same collection
-Changes to all four: single notes were chosen, shortened, tuned, levelled and stored as MP3.
+pianet-piano.mp3: "Hohner Pianet T" by Greg Sullivan, CC BY 3.0, from the same collection
+dx-piano.mp3, fm-piano.mp3: "FM Piano 1" and "FM Piano 2" by Roberto, FreePats project, CC0 1.0
+jazz-organ.mp3: "Percussive Organ Emulation" and
+rock-organ.mp3: "Rock Organ Emulation", both played with setBfree, by the Strix SoundFont Team and Roberto, FreePats
+  project, CC0 1.0
+church-organ.mp3: "Church Organ Emulation", played with Aeolus, by Roberto, FreePats project, CC0 1.0
+cathedral-organ.mp3: a mix of the church organ of MuseScore_General (MIT, below), the church organ above an octave lower,
+  and pipes that were calculated for this app
+Changes to all of them: single notes were chosen, shortened, tuned, levelled, looped where the sound goes on, and stored
+as MP3.
 
 All other recorded instruments in public/samples were made from the MuseScore_General_HQ SoundFont
 (https://musescore.org, packaged by Debian/Ubuntu as musescore-general-soundfont-lossless).

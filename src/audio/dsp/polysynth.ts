@@ -1,3 +1,4 @@
+import { holdTime } from './hold';
 import { TABLE, tableLevel, waveTables, WAVES } from './wavetable';
 
 /**
@@ -12,7 +13,7 @@ export const SYNTH_KEYS = [
   ...[1, 2].flatMap((i) => LFO.map((k) => `lfo${i}${k}`)),
   ...['width', 'fm', 'fmEnv', 'filterType', 'slope', 'cutoff', 'resonance', 'drive', 'envAmount', 'keytrack'],
   ...['fAttack', 'fDecay', 'fSustain', 'fRelease', 'pitchEnv', 'attack', 'decay', 'sustain', 'release'],
-  ...['mode', 'glide', 'voices', 'dynamics', 'wheelTo', 'transpose', 'level'],
+  ...['mode', 'glide', 'voices', 'dynamics', 'wheelTo', 'transpose', 'level', 'hold'],
 ] as readonly string[];
 const K = Object.fromEntries(SYNTH_KEYS.map((k, i) => [k, i])) as Record<string, number>;
 /** controls that may move while a note sounds glide to their new value, so turning a knob never clicks */
@@ -66,18 +67,26 @@ class Env {
   v = 0;
   /** 0 off, 1 attack, 2 decay and sustain, 3 release, 4 fast fade */
   stage = 0;
-  step(dt: number, a: number, d: number, s: number, r: number): void {
+  /** what is left of a held note that was told to fade by itself */
+  private left = 1;
+  /** `fade` is the time after which a held note is down to a third by itself */
+  step(dt: number, a: number, d: number, s: number, r: number, fade = Infinity): void {
     switch (this.stage) {
       case 1:
+        this.left = 1;
         this.v += dt / Math.max(0.0008, a);
         if (this.v >= 1) {
           this.v = 1;
           this.stage = 2;
         }
         break;
-      case 2:
-        this.v = s + (this.v - s) * Math.exp((-dt * 3.5) / Math.max(0.002, d));
+      case 2: {
+        const g = fade === Infinity ? 1 : Math.exp(-dt / fade);
+        this.left *= g;
+        const to = s * this.left;
+        this.v = to + (this.v * g - to) * Math.exp((-dt * 3.5) / Math.max(0.002, d));
         break;
+      }
       case 3:
         this.v *= Math.exp((-dt * 5) / Math.max(0.004, r));
         if (this.v < 5e-5) this.end();
@@ -406,7 +415,7 @@ export class PolySynth {
     const { p, sr, L, R, M, wheel } = this;
     /* what moves the sound */
     v.age += dt;
-    v.amp.step(dt, p[K.attack], p[K.decay], p[K.sustain], p[K.release]);
+    v.amp.step(dt, p[K.attack], p[K.decay], p[K.sustain], p[K.release], holdTime(p[K.hold]));
     v.mod.step(dt, p[K.fAttack], p[K.fDecay], p[K.fSustain], p[K.fRelease]);
     const glide = p[K.glide];
     if (v.at !== v.pitch) {

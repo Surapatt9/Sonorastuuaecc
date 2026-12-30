@@ -1,5 +1,6 @@
 import manifest from './sample-manifest.json';
 import { assetUrl } from '../assets/url';
+import { bytesOf, shared, type Shared } from './shared';
 
 export interface Zone {
   /** seconds inside the buffer */
@@ -42,14 +43,16 @@ interface RawZone {
 interface RawSet {
   file: string;
   pulse: number;
+  stereo?: boolean;
   zones: RawZone[];
 }
 const SETS = manifest as unknown as Record<string, RawSet>;
+/** was this set recorded in stereo? */
+export const isStereo = (id: string): boolean => !!SETS[id]?.stereo;
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 const RATE = 44100;
 
-const cache = new Map<string, Promise<SampleSet>>();
 const states = new Map<string, LoadState>();
 const listeners = new Set<() => void>();
 /** also for sounds that are made from samples, under a name of their own */
@@ -123,23 +126,53 @@ async function fetchSet(id: string): Promise<SampleSet> {
   return { id, buffer, zones };
 }
 
-/** decoded once, shared by the live engine and every render */
-export function loadSamples(id: string): Promise<SampleSet> {
-  let p = cache.get(id);
-  if (!p) {
-    setState(id, 'loading');
-    p = fetchSet(id).then(
-      (s) => {
-        setState(id, 'ready');
-        return s;
-      },
-      (e: unknown) => {
-        cache.delete(id);
-        setState(id, 'error');
-        throw e;
-      },
-    );
-    cache.set(id, p);
+const setOf = (id: string): Shared<SampleSet> =>
+  shared(`samples:${id}`, {
+    make: () => {
+      setState(id, 'loading');
+      return fetchSet(id).then(
+        (x) => {
+          setState(id, 'ready');
+          return x;
+        },
+        (e: unknown) => {
+          setState(id, 'error');
+          throw e;
+        },
+      );
+    },
+    bytes: (x) => bytesOf(x.buffer),
+    gone: () => setState(id, 'idle'),
+  });
+/** decoded once, shared by the live engine and every render; `keep` when the caller holds on to its buffer for good */
+export function loadSamples(id: string, keep = false): Promise<SampleSet> {
+  const x = setOf(id);
+  if (keep) x.borrow();
+  return x.value;
+}
+/** the same for an instrument, which gives the set back when it is taken apart */
+export function borrowSamples(id: string, ctx: BaseAudioContext): { samples: Promise<SampleSet>; giveBack: () => void } {
+  const x = setOf(id);
+  return { samples: x.value, giveBack: x.borrow(ctx) };
+}
+
+const fades = new WeakMap<Zone, number>();
+/** how fast a held note of this zone fades by itself, in dB per second at its own pitch; 0 when it does not */
+export function fadeOf(set: SampleSet, z: Zone): number {
+  if (z.loop) return z.decay ?? 0;
+  let f = fades.get(z);
+  if (f === undefined) {
+    const d = set.buffer.getChannelData(0);
+    const loud = (sec: number): number => {
+      const from = Math.round((z.start + sec) * RATE);
+      let sum = 1e-9;
+      for (let i = from; i < Math.min(d.length, from + 4096); i++) sum += d[i] * d[i];
+      return 10 * Math.log10(sum);
+    };
+    const a = Math.min(0.15, z.duration * 0.1);
+    const b = Math.min(2.5, z.duration * 0.6);
+    f = Math.max(1.5, Math.min(80, (loud(a) - loud(b)) / (b - a)));
+    fades.set(z, f);
   }
-  return p;
+  return f;
 }

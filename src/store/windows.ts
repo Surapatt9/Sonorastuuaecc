@@ -10,8 +10,8 @@ export interface Frame {
   h: number;
 }
 export const LIMITS: Record<ToolId, { min: [number, number]; size: [number, number] }> = {
-  keys: { min: [420, 270], size: [880, 430] },
-  glass: { min: [420, 270], size: [920, 560] },
+  keys: { min: [420, 270], size: [1040, 640] },
+  glass: { min: [420, 270], size: [960, 600] },
   bass: { min: [420, 270], size: [920, 520] },
   guitar: { min: [420, 270], size: [920, 540] },
   synth: { min: [480, 340], size: [1080, 660] },

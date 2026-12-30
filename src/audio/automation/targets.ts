@@ -1,7 +1,8 @@
 import { num, type NumberParam } from '@/model/params';
 import type { EffectInstance, Track } from '@/model/types';
 import { AUTOMATABLE, EFFECTS } from '../effects/defs';
-import { ENGINE_PARAMS, getPreset, resolveFx } from '../instruments/presets';
+import { controlLabel } from '../instruments/keyControls';
+import { getPreset, paramDefs, resolveFx, resolveParams } from '../instruments/presets';
 
 /** Everything on a track that can follow a curve. */
 export interface Target {
@@ -19,10 +20,10 @@ const PITCH = num('pitch', 'Pitch', -PITCH_RANGE, PITCH_RANGE, 0, { unit: 'st', 
 const MOD = num('mod', 'Mod Wheel', 0, 100, 0, { unit: '%', step: 1 });
 
 const SOUND: Record<'sampler' | 'synth' | 'drum' | 'crystal', string[]> = {
-  sampler: ['tone', 'body', 'tremolo', 'lfoRate', 'level'],
+  sampler: ['brightness', 'tone', 'body', 'resonance', 'width', 'layer', 'tremolo', 'autopan', 'lfoRate', 'level'],
   synth: ['cutoff', 'resonance', 'lfoRate', 'lfoFilter', 'tone', 'body', 'tremolo', 'level'],
   drum: ['tone', 'body', 'tremolo', 'level'],
-  crystal: ['brightness', 'resonance', 'reverb', 'chorus', 'width', 'body', 'tremolo', 'lfoRate', 'level'],
+  crystal: ['brightness', 'tone', 'resonance', 'reverb', 'chorus', 'width', 'body', 'tremolo', 'lfoRate', 'level'],
 };
 /** settings that shape a note when it starts, or that only make sense in whole steps */
 const FIXED = /Unison|Phase|Detune|Fade|Octave|Semi|^voices$|^bendRange$|^transpose$|^width$|^dynamics$/;
@@ -62,9 +63,11 @@ export function targetsOf(t: Track): Target[] {
     if (p.engine !== 'drum')
       out.push({ id: 'pitch', label: 'Pitch', group: 'การเล่น', def: PITCH }, { id: 'mod', label: 'Mod Wheel', group: 'การเล่น', def: MOD });
     const engine = p.engine;
-    for (const d of ENGINE_PARAMS[engine]) {
+    // keyboards go by the names on their sound panel
+    const keys = p.category === 'keys' || p.category === 'glass';
+    for (const d of paramDefs(p)) {
       if (d.kind !== 'number' || (engine === 'pro' ? FIXED.test(d.key) : !SOUND[engine].includes(d.key))) continue;
-      out.push({ id: `inst:${d.key}`, label: paramLabel(d), group: p.name, def: d });
+      out.push({ id: `inst:${d.key}`, label: (keys && controlLabel(p, d.key)) || paramLabel(d), group: p.name, def: d });
     }
     out.push(...effectTargets(resolveFx(t.instrument), 'ifx', 'ในตัวเสียง: '));
   }
@@ -80,7 +83,7 @@ export function restValue(t: Track, id: string): number {
   const [kind, a, b] = id.split(':');
   const stored =
     kind === 'inst'
-      ? t.instrument?.params[a]
+      ? resolveParams(t.instrument!)[a]
       : kind === 'ifx'
         ? resolveFx(t.instrument!).find((e) => e.id === a)?.params[b]
         : kind === 'fx'

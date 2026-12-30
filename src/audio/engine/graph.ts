@@ -7,6 +7,7 @@ import type { Instrument } from '../instruments/types';
 import { loadWorklet } from '../worklets/load';
 import { Booth } from './booth';
 import { EffectChain } from './chain';
+import { Leaving } from './leaving';
 import { Meter } from './meter';
 import { InstrumentUnit } from './unit';
 
@@ -27,6 +28,7 @@ export class TrackChannel {
   readonly chain: EffectChain;
   readonly meter: Meter | null;
   private unit: InstrumentUnit | null = null;
+  private readonly leaving: Leaving;
   /** where the clips of an audio track come in */
   readonly clips: DelayNode;
   /** seconds that notes and curves of this track have to be scheduled later than the song says */
@@ -53,6 +55,7 @@ export class TrackChannel {
     this.changed = onLatency;
     this.input = ctx.createGain();
     this.chain = new EffectChain(ctx, live, onLatency);
+    this.leaving = new Leaving(ctx, live);
     this.clips = ctx.createDelay(MAX_COMP);
     this.clips.delayTime.value = 0;
     this.clips.connect(this.input);
@@ -123,9 +126,12 @@ export class TrackChannel {
     const old = this.unit;
     if (!old) return;
     this.unit = null;
-    old.instrument.stopAll(this.ctx.currentTime);
-    if (this.live) setTimeout(() => old.dispose(), 120);
-    else old.dispose();
+    this.leaving.add(old);
+  }
+  stopNotes(t: number): void {
+    this.instrument?.stopAll(t);
+    this.leaving.stopAll(t);
+    this.booth?.stopNotes(t);
   }
 
   /** curves that are gone or switched off hand their control back to the knob */
@@ -204,6 +210,7 @@ export class TrackChannel {
     const end = () => {
       this.booth?.dispose();
       this.unit?.dispose();
+      this.leaving.dispose();
       this.chain.dispose();
       this.meter?.dispose();
       for (const x of [this.input, this.clips, this.fader, this.pan, this.curve?.gain, this.curve?.pan]) x?.disconnect();
@@ -313,10 +320,7 @@ export class MixGraph {
   }
 
   stopNotes(t: number): void {
-    for (const c of this.channels.values()) {
-      c.instrument?.stopAll(t);
-      c.booth?.instrument.stopAll(t);
-    }
+    for (const c of this.channels.values()) c.stopNotes(t);
   }
   cancelCurves(t: number): void {
     for (const c of this.channels.values()) c.cancelCurves(t);

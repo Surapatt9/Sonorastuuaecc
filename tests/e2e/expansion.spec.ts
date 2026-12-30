@@ -1,4 +1,5 @@
-import { presetsIn } from '../../src/audio/instruments/presets';
+import { KEYBOARD_LIBRARY } from '../../src/audio/instruments/keyboardLibrary';
+import { DRUM_SETS, getPreset, presetsIn } from '../../src/audio/instruments/presets';
 import { presets } from './band';
 import { hasFfmpeg, pcm, probe, rms } from './media';
 import {
@@ -74,16 +75,29 @@ const sound = (page: Page, assetId: string): Promise<{ peak: number; rms: number
 const audioTracks = (p: Project): Track[] => p.tracks.filter((t) => t.type === 'audio');
 
 const KINDS: { hash: string; list: string | null; count: number; from: number; to: number; role: string }[] = [
-  { hash: 'keys', list: 'เสียงคีย์บอร์ด', count: 12, from: 0, to: 12, role: 'Keyboard Track' },
+  ...KEYBOARD_LIBRARY.map((f) => {
+    const ids = [...f.sounds, ...f.more];
+    const last = getPreset(ids[ids.length - 1]);
+    return {
+      hash: 'keys',
+      list: `เสียงคีย์บอร์ด ${f.label}`,
+      count: ids.length,
+      from: 0,
+      to: 99,
+      role: last.category === 'glass' ? 'Glass Keys Track' : 'Keyboard Track',
+    };
+  }),
   { hash: 'glass', list: 'เสียง Glass & Crystal', count: 20, from: 0, to: 10, role: 'Glass Keys Track' },
   { hash: 'glass', list: 'เสียง Glass & Crystal', count: 20, from: 10, to: 20, role: 'Glass Keys Track' },
   { hash: 'bass', list: 'เสียงเบส', count: presetsIn('bass').length, from: 0, to: 99, role: 'Bass Track' },
   { hash: 'guitar', list: 'เสียงกีตาร์', count: presetsIn('guitar').length, from: 0, to: 99, role: 'Guitar Track' },
-  { hash: 'drums', list: null, count: 8, from: 0, to: 8, role: 'Drum Track' },
+  { hash: 'drums', list: null, count: DRUM_SETS.length, from: 0, to: 99, role: 'Drum Track' },
 ];
 for (const k of KINDS)
-  test(`recording ${k.hash} ${k.from}: every sound as notes and as sound, both play back`, async ({ page }) => {
-    test.setTimeout(240_000);
+  test(`recording ${k.hash === 'keys' ? k.list : `${k.hash} ${k.from}`}: every sound as notes and as sound, both play back`, async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
     await settings(page, { countInBars: 0, instrumentRecord: 'midi' });
     await tapOutput(page);
     await newSong(page, { bpm: 200 });
@@ -263,7 +277,7 @@ test('Effects Rack: chains, presets of our own, dragging, before and after', asy
   test.setTimeout(120_000);
   await tapOutput(page);
   await newSong(page, { key: 'D', bpm: 120 });
-  await addTrack(page, 'Keyboard Track', 'เปียโนและคีย์บอร์ด', 'Drawbar Organ');
+  await addTrack(page, 'Keyboard Track', 'Organ', 'Drawbar Organ');
   const now = async () => (await saved(page)).tracks[0].effects;
   await page.getByRole('button', { name: 'เครื่องมือ', exact: true }).click();
   await page.getByRole('menuitem', { name: /^Pitch Effects/ }).click();

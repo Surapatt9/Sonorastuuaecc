@@ -18,6 +18,8 @@ export const songContext = (): SampleContext => {
   return { bpm: p?.bpm ?? 110, key: p?.key ?? { tonic: 0, mode: 'major' }, timeSignature: p?.timeSignature ?? { beats: 4, unit: 4 } };
 };
 
+/** they take their time to come up, so a quick run would not show them */
+const SLOW = new Set(['choir', 'synth-pad', 'ambient-keys']);
 /** a few notes that show what an instrument is good at, in the key of the song */
 function phraseFor(p: InstrumentPreset, key: MusicalKey): Phrase {
   if (p.engine === 'drum') {
@@ -39,7 +41,7 @@ function phraseFor(p: InstrumentPreset, key: MusicalKey): Phrase {
       [1.33, d(2), 90, 0.18],
       [1.52, d(0), 110, 0.7],
     ];
-  if (p.group === 'Pad' || p.group === 'Ambient' || p.id === 'choir') {
+  if (p.group === 'Pad' || p.group === 'Ambient' || SLOW.has(p.id)) {
     const c = diatonicChords(key);
     return [
       ...c[0].pitches.map((x): Phrase[number] => [0, x + 12, 92, 1.7]),
@@ -57,7 +59,15 @@ function phraseFor(p: InstrumentPreset, key: MusicalKey): Phrase {
       ]),
     );
   }
-  if (p.category === 'strings' || p.category === 'more' || p.group === 'Lead' || p.id === 'overdrive-guitar') {
+  if (p.group === 'Cinematic') {
+    // one note after the other, so that the long tails lie over each other
+    const c = diatonicChords(key)[0].pitches;
+    return [
+      [0, c[0] - 12, 82, 3],
+      ...[c[0], c[2], c[1] + 12, c[2] + 12].map((x, i): Phrase[number] => [0.08 + i * 0.3, x, 78 + i * 7, 2.9 - i * 0.3]),
+    ];
+  }
+  if (p.category === 'strings' || p.category === 'more' || p.group === 'Lead' || p.id === 'overdrive-guitar' || p.id === 'synth-lead') {
     const b = Math.max(p.home, p.low);
     const long = p.id === 'pizzicato' || p.id === 'marimba' || p.id === 'dulcimer' ? 0.2 : 0.42;
     return [
@@ -92,10 +102,8 @@ async function start(key: string, run: (e: Awaited<ReturnType<typeof getEngine>>
     failed();
   }
 }
-export const auditionPreset = (id: string, state?: InstrumentState): Promise<void> =>
-  start(`preset-${id}`, (e) =>
-    e.preview.phrase(state ?? instrumentFromPreset(id), phraseFor(getPreset(id), songContext().key), `preset-${id}`),
-  );
+export const auditionPreset = (id: string, state?: InstrumentState, key = `preset-${id}`): Promise<void> =>
+  start(key, (e) => e.preview.phrase(state ?? instrumentFromPreset(id), phraseFor(getPreset(id), songContext().key), key));
 export const auditionClip = (clip: MidiClip, presetId: string, key: string): Promise<void> =>
   start(key, (e) => {
     const { bpm } = songContext();

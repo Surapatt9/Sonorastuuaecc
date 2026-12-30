@@ -145,9 +145,14 @@ export class AudioEngine {
     if (p === this.project) return;
     const swap = p.id !== this.project.id;
     if (swap) this.transport.stop(0);
+    const sounds = new Map(this.project.tracks.map((t) => [t.id, this.stateOf({ track: t.id })?.presetId]));
     this.project = p;
     for (const id of assetIdsOf(p)) if (!this.assets.buffer(id) && !this.assets.missing(id)) void this.assets.load(id).catch(() => {});
     this.graph.sync(p);
+    for (const t of p.tracks) {
+      const was = sounds.get(t.id);
+      if (was && was !== this.stateOf({ track: t.id })?.presetId) this.performer.exchanged({ track: t.id });
+    }
     this.transport.setProject(p);
     if (swap) this.assets.keepOnly(assetIdsOf(p));
   }

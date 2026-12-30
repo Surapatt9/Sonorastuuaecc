@@ -1,8 +1,9 @@
 'use client';
 import { clsx } from 'clsx';
 import { produce } from 'immer';
-import { AudioLines, FolderOpen, ListMusic, LoaderCircle, Play, Plus, RotateCcw, Search, Square } from 'lucide-react';
+import { AudioLines, FolderOpen, ListMusic, Play, Plus, RotateCcw, Search, Square } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
+import { familyOf } from '@/audio/instruments/keyboardLibrary';
 import { KITS } from '@/audio/instruments/kits';
 import {
   CATEGORIES,
@@ -31,7 +32,10 @@ import { CATEGORY_ICON } from '@/ui/icons';
 import { usePageTone, type Tone } from '@/ui/tone';
 import { AppHeader } from '../shared/AppHeader';
 import { FileList } from '../shared/FileList';
-import { DrumPads, PianoKeys, PlayControls } from '../shared/Keyboard';
+import { DrumPads, PlayControls } from '../shared/Keyboard';
+import { PianoKeys } from '../shared/Piano';
+import { PreviewButton } from '../shared/PreviewButton';
+import { isKeyboard, SoundPanel } from '../shared/SoundPanel';
 import { GrooveList, HarmonyList, None, SampleList, searchPresets } from '../shared/SoundLists';
 import { MidiStatus } from '../play/PlayBar';
 import { InstrumentKnobs, PadKnobs } from '../studio/panels/InstrumentPanel';
@@ -45,6 +49,8 @@ const OTHER: { id: Exclude<Section, InstrumentCategory>; label: string; tone: To
   { id: 'samples', label: 'เสียงตัวอย่าง', tone: 'glass', icon: <AudioLines size={17} /> },
   { id: 'files', label: 'ไฟล์ของฉัน', tone: 'voice', icon: <FolderOpen size={17} /> },
 ];
+/** keyboards are sorted like in their own library */
+const titleOf = (p: InstrumentPreset): string => (p.category === 'keys' && familyOf(p.id)?.label) || p.group;
 const isInstrument = (s: Section): s is InstrumentCategory => CATEGORIES.some((c) => c.id === s);
 
 /** every sound in one place: listen, play, shape it, and take it into a song */
@@ -72,7 +78,7 @@ export function LibraryPage() {
   useEffect(() => {
     if (isInstrument(section))
       void getEngine()
-        .then(() => playSound(state))
+        .then(() => playSound(state, true))
         .catch(() => {});
   }, [state, section]);
   const nav = (s: Section, label: string, icon: React.ReactNode, tone: Tone, n?: number) => (
@@ -152,8 +158,8 @@ export function LibraryPage() {
                 <ul aria-label="เสียงในหมวดนี้" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                   {list.map((p, i) => (
                     <li key={p.id}>
-                      {(i === 0 || list[i - 1].group !== p.group || list[i - 1].category !== p.category) && (
-                        <h3 className="px-2 pt-2.5 pb-1 text-2xs font-semibold text-faint">{p.group}</h3>
+                      {(i === 0 || titleOf(list[i - 1]) !== titleOf(p) || list[i - 1].category !== p.category) && (
+                        <h3 className="px-2 pt-2.5 pb-1 text-2xs font-semibold text-faint">{titleOf(p)}</h3>
                       )}
                       <Preset p={p} on={p.id === id} onPick={() => setId(p.id)} state={tuned[p.id]} />
                     </li>
@@ -191,33 +197,12 @@ export function LibraryPage() {
 }
 
 function Preset({ p, on, onPick, state }: { p: InstrumentPreset; on: boolean; onPick: () => void; state?: InstrumentState }) {
-  const playing = useAudition() === `preset-${p.id}`;
-  const loading = useSoundState(p.id) === 'loading';
   return (
     <div
       data-tone={p.category}
       className={clsx('flex items-center rounded-sm transition-colors', on ? 'bg-accent-low' : 'hover:bg-control/60')}
     >
-      <button
-        type="button"
-        aria-label={playing ? `หยุด ${p.name}` : `ฟัง ${p.name}`}
-        onClick={() => {
-          onPick();
-          void auditionPreset(p.id, state);
-        }}
-        className={clsx(
-          'm-1 flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors',
-          playing ? 'bg-accent text-on-accent' : 'text-accent hover:bg-accent-low',
-        )}
-      >
-        {loading ? (
-          <LoaderCircle size={14} className="animate-spin" />
-        ) : playing ? (
-          <Square size={11} fill="currentColor" />
-        ) : (
-          <Play size={12} fill="currentColor" strokeLinejoin="round" />
-        )}
-      </button>
+      <PreviewButton id={p.id} name={p.name} state={state} size={28} onPress={onPick} className="m-1" />
       <button
         type="button"
         aria-pressed={on}
@@ -330,6 +315,8 @@ function Detail({
             <div ref={room} className="ml-2">
               <SynthControls src={src} columns={w >= 900 ? 3 : w >= 560 ? 2 : 1} />
             </div>
+          ) : isKeyboard(preset) ? (
+            <SoundPanel src={src} className="ml-2" />
           ) : (
             <InstrumentKnobs state={state} onChange={(k, v) => onChange({ ...state, params: { ...state.params, [k]: v } })} />
           )}
@@ -353,9 +340,9 @@ function Detail({
           className="h-[clamp(9rem,34dvh,19rem)] shrink-0 overflow-y-auto bg-panel p-3 pt-1"
         />
       ) : (
-        <div className="flex h-[clamp(7rem,26dvh,13rem)] shrink-0">
+        <div className="flex h-[clamp(8.5rem,29dvh,15rem)] shrink-0">
           <Wheels to={src.to} />
-          <PianoKeys preset={preset} songKey={key} className="h-full min-w-0 flex-1" />
+          <PianoKeys range preset={preset} songKey={key} className="h-full min-w-0 flex-1" />
         </div>
       )}
     </section>

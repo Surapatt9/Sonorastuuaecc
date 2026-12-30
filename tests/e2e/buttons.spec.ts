@@ -1,3 +1,5 @@
+import { KEYBOARD_LIBRARY } from '../../src/audio/instruments/keyboardLibrary';
+import { getPreset } from '../../src/audio/instruments/presets';
 import { audit, song } from './audit';
 import { addSetlist, addSong, dump, restore } from './band';
 import { clips, expect, home, inStudio, newSong, panel, saved, test, trackHead, type Page } from './studio';
@@ -176,6 +178,9 @@ studio('automation panel', '[role="tabpanel"]', async (page) => {
 });
 /** The neck has the same button a hundred times: the first frets of every string stand for the others. The open hi-hat: its middle lies under the closed hi-hat, as on a real one; its edge is played in tools.spec.ts */
 const LEAVE = /Hi-Hat Open|เฟรต ([3-9]|1\d) /;
+/** Sixty sounds with three buttons each: the first two of a family stand for the others here, and all of them have tests of their own */
+const others = KEYBOARD_LIBRARY.flatMap((c) => [...c.sounds, ...c.more].slice(2)).map((id) => getPreset(id).name);
+const SOUNDS = new RegExp(`${LEAVE.source}|\\|(ฟัง |เพิ่ม )?(${others.join('|')})( ในรายการโปรด)?$`);
 for (const [name, tool] of [
   ['Virtual Keyboard', /^Virtual Keyboard/],
   ['Pro Synth', /^Pro Synth/],
@@ -194,10 +199,10 @@ for (const [name, tool] of [
       await page.getByRole('menuitem', { name: tool }).click();
       await expect(page.getByRole('region', { name: `หน้าต่าง ${name}` })).toBeVisible();
     },
-    LEAVE,
+    name === 'Virtual Keyboard' ? SOUNDS : LEAVE,
   );
-for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
-  test(`page #${hash} without a song`, async ({ page }) => {
+const alone = (title: string, hash: string, scope: string, except: RegExp): void =>
+  test(title, async ({ page }) => {
     test.setTimeout(300_000);
     await home(page);
     const keep = await dump(page);
@@ -214,8 +219,11 @@ for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metron
       await page.goto(`./#${hash}`);
       await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
     };
-    await audit(page, 'body', reset, LEAVE);
+    await audit(page, scope, reset, except);
   });
+for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
+  alone(`page #${hash} without a song`, hash, 'body', hash === 'keys' ? SOUNDS : LEAVE);
+for (const c of KEYBOARD_LIBRARY) alone(`keyboard library, ${c.label}`, 'keys', `[aria-label="เสียงคีย์บอร์ด ${c.label}"]`, LEAVE);
 test('pages of the band, empty', async ({ page }) => {
   test.setTimeout(90_000);
   for (const hash of ['songs', 'setlists'])

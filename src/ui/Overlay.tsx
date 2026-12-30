@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { Dialog, Popover } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { IconButton } from './Button';
-import { usePortal } from './portal';
+import { isSmall, usePortal } from './portal';
 
 export function Modal({
   open,
@@ -76,17 +76,18 @@ export function Pop({
   onOpenChange?: (o: boolean) => void;
 }) {
   const container = usePortal();
+  const beside = side === 'left' || side === 'right';
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal container={container}>
         <Popover.Content
           align={align}
-          side={side}
+          side={beside && isSmall(container) ? 'bottom' : side}
           sideOffset={6}
           collisionPadding={8}
           className={clsx(
-            'z-60 max-h-(--radix-popper-available-height) overflow-y-auto rounded-md border border-line bg-raised p-3 shadow-pop outline-none animate-pop',
+            'z-60 max-h-(--radix-popper-available-height) max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-line bg-raised p-3 shadow-pop outline-none animate-pop',
             className,
           )}
         >

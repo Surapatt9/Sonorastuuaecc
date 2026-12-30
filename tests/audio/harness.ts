@@ -1,9 +1,22 @@
 // Exposes the audio engine to headless-browser checks. Bundled by the test scripts, never shipped with the app.
 import { Envelope } from '@/audio/instruments/envelope';
 import { createInstrument } from '@/audio/instruments/create';
-import { DRUM_SETS, KEYBOARD_SOUNDS, PRESETS, instrumentFromPreset, getPreset, presetTrim, resolveFx } from '@/audio/instruments/presets';
+import {
+  DRUM_SETS,
+  ENGINE_PARAMS,
+  KEYBOARD_SOUNDS,
+  PRESETS,
+  instrumentFromPreset,
+  getPreset,
+  presetTrim,
+  resolveFx,
+} from '@/audio/instruments/presets';
 import { GEAR, gearPad } from '@/audio/instruments/gear';
+import { KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
+import { controlTarget, KEY_CONTROLS } from '@/audio/instruments/keyControls';
 import { KITS } from '@/audio/instruments/kits';
+import { sampleState } from '@/audio/instruments/sampleBank';
+import { setRoom, sharedKeys } from '@/audio/instruments/shared';
 import { EffectChain } from '@/audio/engine/chain';
 import { InstrumentUnit } from '@/audio/engine/unit';
 import { EFFECTS, createEffect } from '@/audio/effects/defs';
@@ -33,12 +46,19 @@ const api = {
   createInstrument,
   Envelope,
   PRESETS,
+  ENGINE_PARAMS,
   instrumentFromPreset,
   getPreset,
   presetTrim,
   resolveFx,
   KEYBOARD_SOUNDS,
+  KEYBOARD_LIBRARY,
+  KEY_CONTROLS,
+  controlTarget,
   DRUM_SETS,
+  sampleState,
+  setRoom,
+  sharedKeys,
   EffectChain,
   InstrumentUnit,
   KITS,

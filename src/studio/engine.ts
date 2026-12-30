@@ -42,8 +42,11 @@ export function getEngine(): Promise<AudioEngine> {
   return starting;
 }
 
-/** what the keyboard plays while the library is open; null hands it back to the selected track */
-export function playSound(sound: InstrumentState | null): void {
+/**
+ * What the keyboard plays while no track is played; null hands it back to the selected track. `same` says that the hands
+ * stay on the same instrument and only its sound changes: keys that are down are not cut off then.
+ */
+export function playSound(sound: InstrumentState | null, same = false): void {
   const e = engineNow();
   if (!e) return;
   const { track } = useUi.getState();
@@ -54,7 +57,8 @@ export function playSound(sound: InstrumentState | null): void {
     e.performer.syncArp(e.target);
     return;
   }
-  e.performer.releaseAll();
+  if (same && sound && e.target && 'sound' in e.target) e.performer.leave(e.target);
+  else e.performer.releaseAll();
   e.target = sound ? { sound } : track ? { track } : null;
   // it is built and loads its samples now, or the first key would stay silent
   if (sound) e.preview.instrument(sound);

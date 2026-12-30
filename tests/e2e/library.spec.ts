@@ -11,15 +11,23 @@ const open = async (page: Page, category: string): Promise<void> => {
     .click();
 };
 
-for (const category of ['เปียโนและคีย์บอร์ด', 'Glass & Crystal Keys', 'ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'])
-  test(`every sound of “${category}” plays: its example, the mouse and the computer keyboard`, async ({ page }) => {
-    // twenty sounds, and bells take their time to fade
-    if (category.startsWith('Glass')) test.setTimeout(240_000);
+/** large categories are tried in parts, side by side */
+const PARTS: [category: string, part: number, of: number][] = [
+  ...[0, 1, 2, 3, 4].map((k): [string, number, number] => ['เปียโนและคีย์บอร์ด', k, 5]),
+  ...[0, 1, 2].map((k): [string, number, number] => ['Glass & Crystal Keys', k, 3]),
+  ...['ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'].map((c): [string, number, number] => [c, 0, 1]),
+];
+for (const [category, part, of] of PARTS)
+  test(`every sound of “${category}” plays: its example, the mouse and the computer keyboard${of > 1 ? `, ${part + 1}/${of}` : ''}`, async ({
+    page,
+  }) => {
+    // bells take their time to fade
+    test.setTimeout(120_000);
     await open(page, category);
     const list = page.getByRole('list', { name: 'เสียงในหมวดนี้' });
     const names = await list.getByRole('button', { pressed: undefined }).filter({ hasNotText: /^$/ }).allInnerTexts();
     expect(names.length).toBeGreaterThan(3);
-    for (const name of names) {
+    for (const name of names.filter((_, i) => i % of === part)) {
       await list.getByRole('button', { name: `ฟัง ${name}`, exact: true }).click();
       await heard(page, `${name}: example`);
       await list

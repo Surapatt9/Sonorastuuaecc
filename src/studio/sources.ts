@@ -2,6 +2,7 @@ import { produce, type Draft } from 'immer';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { Target } from '@/audio/engine/performer';
+import { familyOf } from '@/audio/instruments/keyboardLibrary';
 import { DRUM_SETS, getPreset, instrumentFromPreset, resolveFx, resolveParams, type InstrumentPreset } from '@/audio/instruments/presets';
 import { DEFAULT_ARP } from '@/model/userPresets';
 import type { ArpState, EffectInstance, Id, InstrumentState, PadState, Params, Project, Track } from '@/model/types';
@@ -152,27 +153,36 @@ export const kindOf = (presetId: string): SourceKind => {
   if (engine === 'pro' && category === 'pro') return 'synth';
   return category === 'glass' || category === 'bass' || category === 'guitar' ? category : 'keys';
 };
-/** can this virtual instrument play that sound? The keyboard plays everything that has pitches and no panel of its own */
+/**
+ * Can this virtual instrument play that sound? The keyboard plays its library and everything else that has pitches and
+ * no panel of its own; the synth opens every sound that is made by it, also those of the keyboard.
+ */
 export function plays(kind: SourceKind, presetId: string): boolean {
   const k = kindOf(presetId);
-  return k === kind || (kind === 'keys' && k !== 'drums' && k !== 'synth');
+  if (kind === 'synth') return getPreset(presetId).engine === 'pro';
+  return k === kind || (kind === 'keys' && k !== 'drums' && (k !== 'synth' || !!familyOf(presetId)));
 }
 export const useFree = create<Free>(() => (typeof window === 'undefined' ? ({} as Free) : read()));
 let timer: ReturnType<typeof setTimeout> | undefined;
+function keepFree(): void {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = undefined;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(useFree.getState()));
+  } catch {
+    /* private window */
+  }
+}
+if (typeof window !== 'undefined') window.addEventListener('pagehide', keepFree);
 function setFree(kind: SourceKind, s: InstrumentState): void {
   useFree.setState({ [kind]: s });
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(useFree.getState()));
-    } catch {
-      /* private window */
-    }
-  }, 400);
+  timer = setTimeout(keepFree, 400);
   // the instrument is told at once, so that a knob is heard while a note rings
   const e = engineNow();
   if (!e) return;
-  if (focused === kind) playSound(s);
+  if (focused === kind) playSound(s, true);
   else e.preview.instrument(s);
 }
 const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
@@ -187,6 +197,17 @@ const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
   );
 
 /* ---- which one a tool shows ---- */
+
+/** opens a sound of the keyboard library in the synth; false if a track of the song is in the way */
+export function intoSynth(src: Source): boolean {
+  if (src.track) {
+    setUi({ track: src.track.id, effectsOf: src.track.id });
+    return true;
+  }
+  if (trackFor('synth', useProject.getState().project, useUi.getState().track)) return false;
+  setFree('synth', structuredClone(src.state));
+  return true;
+}
 
 const own = (t: Track): boolean => !!t.instrument && (t.type !== 'midi' || !t.midiOut || t.midiOut.type === 'internal');
 export const fitsKind = (kind: SourceKind, t: Track | undefined): t is Track => !!t && own(t) && plays(kind, t.instrument!.presetId);
@@ -203,7 +224,8 @@ export function trackFor(kind: SourceKind, p: Project | null, selected: Id | nul
   }
   const old = find(last[kind]);
   if (fitsKind(kind, old)) return old;
-  return p.tracks.find((t) => fitsKind(kind, t) && (kind !== 'keys' || getPreset(t.instrument!.presetId).category === 'keys')) ?? null;
+  const obvious = { keys: 'keys', synth: 'pro' }[kind as string];
+  return p.tracks.find((t) => fitsKind(kind, t) && (!obvious || getPreset(t.instrument!.presetId).category === obvious)) ?? null;
 }
 export function useSource(kind: SourceKind): Source {
   const project = useProject((s) => s.project);
@@ -231,6 +253,13 @@ export function focusSource(kind: SourceKind): void {
       if (focused === kind) playSound(useFree.getState()[kind]);
     })
     .catch(() => {});
+}
+/** the instrument that a MIDI device plays right now, with everything that can be done to it */
+export function sourceInFocus(): Source | null {
+  if (focused) return freeSource(focused, useFree.getState()[focused]);
+  const { track } = useUi.getState();
+  const t = useProject.getState().project?.tracks.find((x) => x.id === track);
+  return t && own(t) ? trackSource(t) : null;
 }
 /** back to the selected track */
 export function dropFocus(): void {

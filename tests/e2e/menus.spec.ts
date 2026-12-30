@@ -303,3 +303,91 @@ for (const [name, n] of [
           .click(),
     );
   });
+
+test.describe('phone', () => {
+  const W = 390;
+  const H = 844;
+  test.use({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
+  test('a list below a menu opens in its place, on the screen and large enough for a finger', async ({ page }) => {
+    await newSong(page);
+    const menu = page.getByRole('menu');
+    const row = (name: string | RegExp): Locator => menu.getByRole('menuitem', { name, exact: typeof name === 'string' });
+    /** the names of the lists below the open one, once it is known to be all there */
+    const seen = async (what: string): Promise<string[]> => {
+      await expect(menu, what).toHaveCount(1);
+      await expect(async () => {
+        const b = (await menu.boundingBox())!;
+        expect(Math.min(b.x, b.y, W - b.x - b.width, H - b.y - b.height), `${what}: room to the edge of the screen`).toBeGreaterThanOrEqual(
+          0,
+        );
+      }).toPass({ timeout: 3000 });
+      expect(await menu.evaluate((m) => m.scrollTop), `${what}: begins at its top`).toBe(0);
+      const rows = await menu.evaluate((m) =>
+        [...m.querySelectorAll<HTMLElement>('[role^="menuitem"]')].map((x) => ({
+          name: x.querySelector('span.flex-1')?.firstChild?.textContent ?? '',
+          more: x.getAttribute('aria-haspopup') === 'menu',
+          h: x.offsetHeight,
+        })),
+      );
+      expect(Math.min(...rows.map((r) => r.h)), `${what}: height of a row`).toBeGreaterThanOrEqual(40);
+      return rows.filter((r) => r.more).map((r) => r.name);
+    };
+    const add = page.getByRole('button', { name: 'แทร็ก', exact: true }).first();
+    await add.tap();
+    const kinds = await seen('add a track');
+    expect(kinds).toContain('Keyboard Track');
+    for (const kind of kinds) {
+      await row(new RegExp(`^${kind}`)).tap();
+      for (const group of await seen(kind)) {
+        await row(group).tap();
+        await seen(`${kind} › ${group}`);
+        await row(group).first().tap();
+        await expect(row(kind)).toBeVisible();
+      }
+      await row(kind).tap();
+      await expect(row(new RegExp(`^${kind}`))).toBeVisible();
+    }
+    await row(/^Keyboard Track/).tap();
+    await row('Organ').tap();
+    await row('Jazz Organ').tap();
+    await expect(menu).toHaveCount(0);
+    expect((await saved(page)).tracks.at(-1)!.instrument!.presetId).toBe('jazz-organ');
+    // the same in the menu of the track, which a long press opens
+    await page.getByRole('button', { name: 'แทร็ก', exact: true }).last().tap();
+    await right(page, trackHead(page, 'Jazz Organ'));
+    await row('เปลี่ยนเสียง').tap();
+    await seen('change the sound');
+    await row('Glass & Crystal Keys').tap();
+    await seen('change the sound › Glass & Crystal Keys');
+    await menu.getByRole('menuitemcheckbox').first().tap();
+    await expect(menu).toHaveCount(0);
+    expect((await saved(page)).tracks.at(-1)!.instrument!.presetId).not.toBe('jazz-organ');
+  });
+  test('whatever a button of the studio opens is on the screen', async ({ page }) => {
+    test.setTimeout(120_000);
+    await newSong(page, { starter: 'บีต' });
+    const buttons = page.locator('button[aria-haspopup]:visible');
+    const opened = page.locator('[role="menu"], [role="dialog"], [role="listbox"]');
+    const off: string[] = [];
+    let n = 0;
+    for (const tab of ['แทร็ก', 'Editor', 'เล่น', 'เอฟเฟกต์', 'Mixer', 'Auto']) {
+      await page.getByRole('navigation').getByRole('button', { name: tab, exact: true }).tap();
+      await page.waitForTimeout(300);
+      for (let i = 0; i < (await buttons.count()); i++) {
+        const name = await buttons.nth(i).evaluate((b) => b.getAttribute('aria-label') ?? b.textContent);
+        await buttons.nth(i).tap();
+        await expect(opened.first(), `${tab}: ${name}`).toBeVisible();
+        await page.waitForTimeout(150);
+        for (const l of await opened.all()) {
+          const b = (await l.boundingBox())!;
+          if (Math.min(b.x, b.y, W - b.x - b.width, H - b.y - b.height) < -1) off.push(`${tab}: ${name}`);
+        }
+        await page.keyboard.press('Escape');
+        await expect(opened).toHaveCount(0);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(off).toEqual([]);
+  });
+});

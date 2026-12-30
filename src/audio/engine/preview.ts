@@ -1,5 +1,6 @@
 import type { InstrumentState } from '@/model/types';
 import type { Instrument } from '../instruments/types';
+import { Leaving } from './leaving';
 import { InstrumentUnit } from './unit';
 
 /** Auditions sounds outside the song: library instruments, samples and files that have not been added yet. */
@@ -12,6 +13,7 @@ export class Preview {
     null;
   private listeners = new Set<() => void>();
   private timers: ReturnType<typeof setTimeout>[] = [];
+  private readonly leaving: Leaving;
 
   constructor(
     private readonly ctx: AudioContext,
@@ -19,6 +21,7 @@ export class Preview {
   ) {
     this.output = ctx.createGain();
     this.output.connect(dest);
+    this.leaving = new Leaving(ctx, true);
   }
   on(l: () => void): () => void {
     this.listeners.add(l);
@@ -44,8 +47,7 @@ export class Preview {
     if (this.cache.size > 4) {
       const [k, old] = this.cache.entries().next().value!;
       this.cache.delete(k);
-      old.instrument.stopAll(this.ctx.currentTime);
-      setTimeout(() => old.dispose(), 200);
+      this.leaving.add(old);
     }
     return i.instrument;
   }

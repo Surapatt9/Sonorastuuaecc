@@ -7,10 +7,15 @@ app finds the pulse after decoding and measures every offset from it (see sample
 
 usage: build_samples.py <MuseScore_General_Full.sf2> <out-dir> <manifest.json> [instrument ...]
 
-Four keyboards come from recordings of their own instead. Clone these next to each other and name the folder in KEYS_SRC:
-  epianos  https://github.com/sfzinstruments/GregSullivan.E-Pianos   (CC BY 3.0)
-  rhodes   https://github.com/sfzinstruments/jlearman.jRhodes3d      (CC BY 4.0)
-  upright  https://github.com/freepats/upright-piano-KW              (CC0)
+Many keyboards come from recordings of their own instead. Put these next to each other and name the folder in KEYS_SRC:
+  epianos     https://github.com/sfzinstruments/GregSullivan.E-Pianos   (CC BY 3.0)
+  rhodes      https://github.com/sfzinstruments/jlearman.jRhodes3d      (CC BY 4.0)
+  upright     https://github.com/freepats/upright-piano-KW              (CC0)
+  salamander  one folder per velocity layer, v1, v3, v5, v10, v12, v15 and v16: the `audio` folders of the npm packages
+              @audio-samples/piano-velocity1, 3, 5 and so on            (CC BY 3.0)
+  sf1         one folder per SoundFont: the `instruments` folder of a version of the npm package @sf1/soundfonts
+              ydp-grand-piano 1.38.0 (CC BY 3.0); CC0: freepats-piano-fb 1.55.0, freepats-church-organ 1.59.0,
+              freepats-percussive-organ 1.61.0, freepats-rock-organ 1.62.0, freepats-fm-piano-1 1.64.0, freepats-fm-piano-2 1.65.0
 """
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -70,6 +75,11 @@ def pitch(x, root):
         best = mult * SR / (i + float(np.clip(d, -1, 1)))
     return best or f0
 
+def pitch_high(x, root):
+    """the same for the top keys, whose few periods are easier to read from the strongest line of the spectrum"""
+    m = x.mean(axis=1)[int(0.01 * SR):int(0.5 * SR)]; n = 1 << 19; F = np.abs(np.fft.rfft(m * np.hanning(len(m)), n)); f0 = 440 * 2 ** ((root - 69) / 12)
+    a, b = int(f0 * 2 ** (-60 / 1200) * n / SR), int(f0 * 2 ** (60 / 1200) * n / SR); return (a + int(np.argmax(F[a:b]))) * SR / n
+
 def preset_zones(bank, prog, vel=100, match=None):
     s = sf(); idx = next(i for b, p, n, i in s.presets() if (b, p) == (bank, prog))
     out, seen = [], set()
@@ -113,6 +123,30 @@ def read_audio(path, stereo):
     raw = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', path, '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, '<f4').reshape(-1, ch).astype(float)
 
+def sf1(lay):
+    """(root key, sample info) for every key of an sf1 instrument at the layer's velocity; two one-sided samples make one stereo note"""
+    folder = os.path.join(os.environ.get('KEYS_SRC', ''), 'sf1', os.path.dirname(lay['sf1'])); name = os.path.basename(lay['sf1'])
+    info = json.load(open(os.path.join(folder, name + '.json'))); vel = lay.get('vel', 100); notes = {}
+    for z in info['zones']:
+        if z['velocityRange'][0] <= vel <= z['velocityRange'][1]: notes.setdefault(z['rootKey'], []).append(z)
+    out = []
+    for root, zs in sorted(notes.items()):
+        if lay.get('roots') and root not in lay['roots']: continue
+        zs = sorted(zs, key=lambda z: z['generators'].get('pan', 0))[: (2 if len(zs) > 1 else 1)]; sm = info['samples'][zs[0]['sample']]
+        loop = (sm['loopStart'] / sm['sampleRate'], sm['loopEnd'] / sm['sampleRate']) if zs[0]['loop'] != 'none' else None
+        out.append((root, dict(root=root, corr=0, name=sm['name'], sf1=(os.path.join(folder, name + '.sf3'), [info['samples'][z['sample']] for z in zs]), loop=loop, tuned=lay.get('tuned', False))))
+    return out
+
+def read_sf1(sm, stereo):
+    path, parts = sm['sf1']; chans = []
+    with open(path, 'rb') as f:
+        for p in parts:
+            f.seek(p['offset']); raw = f.read(p['length'])
+            pcm = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', '-', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-'], input=raw, capture_output=True, check=True).stdout
+            chans.append(np.frombuffer(pcm, '<f4').astype(float))
+    n = min(map(len, chans)); x = np.stack([c[:n] for c in chans], 1)
+    return (x if stereo else x.mean(axis=1, keepdims=True)), sm['loop']
+
 def trim_onset(x, loop, db=-46, pre=0.0015):
     env = np.abs(x).max(axis=1); th = env.max() * 10 ** (db / 20); i = int(np.argmax(env > th)); i = max(0, i - int(pre * SR))
     x = x[i:].copy(); n = int(0.0012 * SR); x[:n] *= np.linspace(0, 1, n)[:, None]
@@ -151,21 +185,72 @@ def decay_rate(x, upto):
     s = len(e) // 3; y = 20 * np.log10(e[s:]); t = np.arange(len(y)) * h / SR
     return float(np.clip(-np.polyfit(t, y, 1)[0], 3.0, 40.0))
 
+def held(x, loop, ratio, secs):
+    """`secs` of a looped recording played `ratio` times as fast"""
+    up = resample_poly(x, 4, 1, axis=0); a, b = loop; t = np.arange(int(secs * SR)) * ratio / SR
+    pos = np.where(t < b, t, a + np.mod(t - a, b - a)) * SR * 4; i = np.clip(pos.astype(int), 0, len(up) - 2); f = (pos - i)[:, None]
+    return up[i] * (1 - f) + up[i + 1] * f
+
+def reed(key, secs):
+    """a rank of trumpet pipes: strong upper partials, a slow start and the small unrest of the wind; every ear hears its own pipe"""
+    f0 = 440 * 2 ** ((key - 69) / 12); n = int(secs * SR); t = np.arange(n) / SR; out = np.zeros((n, 2)); rng = np.random.default_rng(key)
+    for c, cents in enumerate((-3.5, 3.5)):
+        wander = np.interp(t, np.arange(0, secs + 1, 0.23), rng.normal(0, 0.9, len(np.arange(0, secs + 1, 0.23)))) + cents
+        phase = 2 * np.pi * np.cumsum(f0 * 2 ** (wander / 1200)) / SR
+        for h in range(1, int(min(48, 11000 / f0)) + 1):
+            f = f0 * h; amp = h ** -0.25 * np.exp(-f / 2300) * (1 + 0.9 * np.exp(-((f - 1350) / 600) ** 2))
+            start = 1 - np.exp(-t / (0.018 + 0.05 * min(1, h / 10)))
+            out[:, c] += amp * start * np.sin(h * phase + rng.uniform(0, 2 * np.pi))
+    return out
+
+def tutti(spec):
+    """the full organ of a cathedral: the recorded principal chorus, a second organ an octave below it, and reeds"""
+    level = lambda x, db: x * 10 ** ((db - loudness(x, 0.8, 1.0)) / 20)
+    pipes = {root: read_sf1(sm, True) for root, sm in sf1(dict(sf1='freepats-church-organ/church-organ-emulat'))}
+    chorus = {z.get('overridingRootKey') or sm['root']: (load(z, sm, False), -z.get('fineTune', 0) - sm['corr']) for z, sm in preset_zones(0, 19)}
+    near = lambda bank, key: min(bank, key=lambda r: (abs(r - key), r)); out = []; secs = 6.6
+    for root in spec['roots']:
+        def rank(key):
+            r = near(pipes, key); x, loop = pipes[r]; return held(x, loop, 2 ** ((key - r) / 12), secs)
+        def plenum(key):
+            r = near(chorus, key); (x, loop), cents = chorus[r]
+            return np.concatenate([held(x, loop, 2 ** ((key - r) / 12 - (cents + d) / 1200), secs) for d in (-4, 4)], 1)
+        x = level(plenum(root), 0) + level(rank(root - 12), -3) + level(rank(root), -5) + level(plenum(root + 12), -9)
+        x += level(reed(root, secs), -4) + level(reed(root - 12, secs), -8)
+        t = np.arange(len(x)) / SR; x *= np.minimum(1, t / 0.03)[:, None]
+        x, loop = xfade_loop(x, 2.2, 6.4, 1.1, True); x = np.concatenate([x, x[int(loop[0] * SR):int(loop[0] * SR) + int(0.05 * SR)]])
+        out.append(dict(root=root, x=x, loop=loop, ld=0.0, tune=0.0, name='tutti'))
+    return out
+
+def felt(x, root):
+    """a strip of felt between hammer and string: the upper partials are gone, and the action of the piano can be heard"""
+    f0 = 440 * 2 ** ((root - 69) / 12); peak = np.abs(x).max()
+    x = lfilter(*butter(2, min(6000, 900 + 3.2 * f0), fs=SR), x, axis=0); x *= peak / np.abs(x).max()
+    rng = np.random.default_rng(root); n = min(len(x), int(0.16 * SR)); t = np.arange(n) / SR; noise = rng.normal(size=n)
+    brush = lfilter(*butter(2, (500, 2600), 'bandpass', fs=SR), noise) * np.minimum(1, t / 0.004) * np.exp(-t / 0.028)
+    thump = np.sin(2 * np.pi * (74 + 26 * np.exp(-t / 0.02)) * t) * np.minimum(1, t / 0.003) * np.exp(-t / 0.035)
+    x[:n] += (0.05 * peak * brush / np.abs(brush).max() + 0.085 * peak * thump)[:, None]
+    return x
+
 def melodic(spec):
     layers = []
     for lay in spec['layers']:
         if 'files' in lay:
             zs = [(dict(overridingRootKey=root), dict(root=root, corr=0, name=os.path.basename(path), path=path)) for root, path in files(lay)]
+        elif 'sf1' in lay: zs = [(dict(overridingRootKey=root), sm) for root, sm in sf1(lay)]
+        elif spec['kind'] == 'tutti': zs = []
         else: zs = preset_zones(*lay.get('preset', spec.get('preset')), vel=lay.get('vel', 100), match=lay.get('match'))
         byroot = {}
         for z, sm in zs:
             root = z.get('overridingRootKey') or sm['root']
             if lay.get('roots') and root not in lay['roots']: continue
             byroot.setdefault(root, (z, sm))
-        roots = sorted(byroot); outz = []
+        roots = sorted(byroot); outz = tutti(spec) if spec['kind'] == 'tutti' else []
         for ri, root in enumerate(roots):
-            z, sm = byroot[root]; x, loop = (read_audio(sm['path'], spec.get('stereo', False)), None) if 'path' in sm else load(z, sm, spec.get('stereo', False))
+            z, sm = byroot[root]; stereo = spec.get('stereo', False)
+            x, loop = (read_audio(sm['path'], stereo), None) if 'path' in sm else read_sf1(sm, stereo) if 'sf1' in sm else load(z, sm, stereo)
             if spec.get('mode') != 'keepstart': x, loop = trim_onset(x, loop)
+            if spec.get('felt'): x = felt(x, root)
             kind = spec['kind']; ld = 0.0
             if kind == 'oneshot':
                 L = spec['length'](root); n = min(len(x), int(L * SR)); x = x[:n].copy(); f = int(min(spec.get('fade', 1.2), n / SR * 0.5) * SR)
@@ -191,8 +276,9 @@ def melodic(spec):
                     x, loop = xfade_loop(x, a, b2, spec.get('xf', 0.35), True); x = np.concatenate([x, x[int(loop[0] * SR):int(loop[0] * SR) + int(0.05 * SR)]])
                 else: x, loop = unroll(x, loop, spec.get('minloop', 0.6))
             tune = -(sm['corr'] + z.get('fineTune', 0) + 100 * z.get('coarseTune', 0))   # the SoundFont's own correction (checked against pitch())
-            if 'path' in sm: tune = 1200 * np.log2(pitch(x, root) / (440 * 2 ** ((root - 69) / 12))) if root < 98 else 0.0   # as played: recordings carry no correction
-            if 'path' in sm and root < 45: tune = float(np.clip(tune, -12, 12))                # stiff bass strings mislead the measurement
+            own = 'path' in sm or 'sf1' in sm and not sm['tuned']
+            if own: tune = 1200 * np.log2((pitch if root < 90 else pitch_high)(x, root) / (440 * 2 ** ((root - 69) / 12)))   # as played: recordings carry no correction
+            if own and root < 45: tune = float(np.clip(tune, -12, 12))                # stiff bass strings mislead the measurement
             outz.append(dict(root=root, x=x, loop=loop, ld=ld, tune=float(tune), name=sm['name']))
         for i, o in enumerate(outz):
             o['lo'] = 0 if i == 0 else (outz[i - 1]['root'] + o['root']) // 2 + 1
@@ -202,7 +288,7 @@ def melodic(spec):
     zones = [o for l in layers for o in l]
     # level: even out keys (keep a little of the natural slope), store hot audio + make-up gain
     for lay in layers:
-        lv = np.array([loudness(o['x'], 0.0 if spec['kind'] != 'sustain' else 0.25, 0.5) for o in lay]); r = np.array([o['root'] for o in lay])
+        lv = np.array([loudness(o['x'], 0.25 if spec['kind'] in ('sustain', 'tutti') else 0.0, 0.5) for o in lay]); r = np.array([o['root'] for o in lay])
         trend = np.polyval(np.polyfit(r, lv, 1), r) if len(r) > 2 else lv
         for o, l, t in zip(lay, lv, trend): o['want'] = float(np.clip(0.35 * (l - lv.mean()) * 0 + 0.25 * (t - trend.mean()), -3, 3)); o['level'] = float(l)
     return zones
@@ -252,7 +338,11 @@ def named_wurli(*vels):
         return NOTES[m[1].upper()] - (m[2] == 'b') + 12 * (int(m[3]) + 1) if m and m[4] in vels else None
     return f
 def named_cp80(vel): return lambda n: int(n[:3]) if re.match(r'\d{3}-.*-' + vel + r'\.', n) else None
-def named_rhodes(vel): return lambda n: int(n[2:5]) if re.match(r'A_\d{3}__.*_' + vel + r'\.', n) else None
+def named_rhodes(vel): return lambda n: int(n[2:5]) if re.match(r'A_\d{3}__.*_' + vel + r'(-ST)?\.', n) else None
+def named_pianet(vel): return lambda n: int(n[:2]) if re.match(r'\d\d_.*_' + vel + r'\.', n) else None
+def named_salamander(n):                                  # D#3v10.ogg
+    m = re.match(r'([A-G])(#?)(\d)v\d+\.', n)
+    return NOTES[m[1]] + (m[2] == '#') + 12 * (int(m[3]) + 1) if m else None
 
 CP = {27, 34, 35, 42, 46, 50, 57, 60, 65, 72, 76, 82, 88, 95, 102}
 
@@ -312,6 +402,41 @@ SPECS = {
  'drums-extra': dict(kind='drums', kbps=128, sounds=DRUMS_EXTRA),
  'drums-gear': dict(kind='drums', kbps=128, sounds=DRUMS_GEAR),
 }
+STEPS = lambda first, step: set(range(first, 109, step))
+SPECS.update({  # the second set of keyboards
+ 'concert-grand': dict(kind='oneshot', stereo=True, kbps=128, length=P(7.0, 2.2), fade=1.8, layers=[
+    dict(files='salamander/v5', named=named_salamander, range=(0, 62), roots=STEPS(21, 6)),
+    dict(files='salamander/v10', named=named_salamander, range=(63, 104), roots=STEPS(24, 6)),
+    dict(files='salamander/v15', named=named_salamander, range=(105, 127), roots={27, 36, 45, 54, 63, 72, 81, 90, 102}) ]),
+ 'bright-grand': dict(kind='oneshot', stereo=True, kbps=128, length=P(5.2, 1.7), fade=1.4, layers=[
+    dict(files='salamander/v12', named=named_salamander, range=(0, 92), roots=STEPS(21, 6)),
+    dict(files='salamander/v16', named=named_salamander, range=(93, 127), roots=STEPS(24, 6)) ]),
+ 'felt-grand': dict(kind='oneshot', felt=True, kbps=96, length=P(6.0, 2.0), fade=1.8, layers=[
+    dict(files='salamander/v1', named=named_salamander, range=(0, 76), roots=STEPS(21, 6)),
+    dict(files='salamander/v3', named=named_salamander, range=(77, 127), roots=STEPS(24, 6)) ]),
+ 'studio-grand': dict(kind='oneshot', kbps=112, length=P(7.4, 2.2), fade=1.8, layers=[
+    dict(sf1='ydp-grand-piano/grand-piano', vel=40, range=(0, 66), roots=STEPS(21, 6)),
+    dict(sf1='ydp-grand-piano/grand-piano', vel=92, range=(67, 106), roots=STEPS(24, 6)),
+    dict(sf1='ydp-grand-piano/grand-piano', vel=120, range=(107, 127), roots={27, 36, 45, 54, 63, 72, 81, 90, 102}) ]),
+ 'vintage-piano': dict(kind='oneshot', stereo=True, kbps=128, length=P(6.4, 1.9), fade=1.4, layers=[
+    dict(sf1='freepats-piano-fb/piano-fb', roots={21, 27, 31, 36, 40, 45, 49, 53, 56, 60, 64, 67, 71, 75, 79, 84, 88, 93, 98, 103, 107}) ]),
+ 'suitcase-rhodes': dict(kind='oneshot', stereo=True, kbps=128, length=P(5.6, 2.3), fade=2.0, layers=[
+    dict(files='rhodes/jRhodes3d-st', named=named_rhodes('2'), range=(0, 48), roots={29, 40, 50, 59, 65, 76, 86, 96}),
+    dict(files='rhodes/jRhodes3d-st', named=named_rhodes('4'), range=(49, 84)),
+    dict(files='rhodes/jRhodes3d-st', named=named_rhodes('5'), range=(85, 127)) ]),
+ 'dx-piano': dict(kind='oneshot', kbps=96, length=P(6.6, 2.8), fade=2.0, layers=[
+    dict(sf1='freepats-fm-piano-1/fm-piano-1', vel=60, range=(0, 66)),
+    dict(sf1='freepats-fm-piano-1/fm-piano-1', vel=80, range=(67, 104)),
+    dict(sf1='freepats-fm-piano-1/fm-piano-1', vel=120, range=(105, 127)) ]),
+ 'fm-piano': dict(kind='oneshot', kbps=112, length=P(7.0, 3.0), fade=2.2, layers=[dict(sf1='freepats-fm-piano-2/fm-piano-2')]),
+ 'pianet-piano': dict(kind='oneshot', kbps=96, length=P(5.2, 2.0), fade=1.4, layers=[
+    dict(files='epianos/Pianet T/Samples', named=named_pianet('P'), range=(0, 82)),
+    dict(files='epianos/Pianet T/Samples', named=named_pianet('FF'), range=(83, 127)) ]),
+ 'jazz-organ': dict(kind='sustain', stereo=True, kbps=112, layers=[dict(sf1='freepats-percussive-organ/instrument', tuned=True)]),
+ 'rock-organ': dict(kind='sustain', stereo=True, kbps=112, layers=[dict(sf1='freepats-rock-organ/instrument', tuned=True)]),
+ 'church-organ': dict(kind='sustain', stereo=True, kbps=128, layers=[dict(sf1='freepats-church-organ/church-organ-emulat', tuned=True)]),
+ 'cathedral-organ': dict(kind='tutti', stereo=True, kbps=128, roots=range(36, 97, 6), layers=[dict()]),
+})
 TARGET = -20.0     # K-weighted level every melodic instrument is balanced to at velocity 127
 
 def build(args):
@@ -335,7 +460,7 @@ def build(args):
     path = os.path.join(out, iid + '.mp3')
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f"{spec['kbps']}k", '-map_metadata', '-1', path], input=pcm.tobytes(), check=True)
     tunes = [round(o['tune'], 1) for o in zones]
-    return iid, dict(file=iid + '.mp3', pulse=PULSE, zones=meta), os.path.getsize(path), pos / SR, tunes, [round(o['level'], 1) for o in zones]
+    return iid, dict(file=iid + '.mp3', pulse=PULSE, **({'stereo': True} if ch == 2 else {}), zones=meta), os.path.getsize(path), pos / SR, tunes, [round(o['level'], 1) for o in zones]
 
 if __name__ == '__main__':
     out, manifest = sys.argv[2], sys.argv[3]; ids = sys.argv[4:] or list(SPECS); os.makedirs(out, exist_ok=True)

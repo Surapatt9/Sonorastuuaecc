@@ -9,7 +9,7 @@ const NONE: string[] = [];
 function filesOf(presetId: string | undefined): string[] {
   if (!presetId) return NONE;
   const p = getPreset(presetId);
-  if (p.engine === 'sampler') return [p.source!];
+  if (p.engine === 'sampler') return [...new Set([p.source!, ...(p.layers ?? []).map((l) => l.source)])];
   if (p.engine === 'drum') return [kitKey(p.source!)];
   const s = p.engine === 'crystal' ? CRYSTAL_TONES.get(p.source!)?.sample : undefined;
   return s ? [s.set] : NONE;

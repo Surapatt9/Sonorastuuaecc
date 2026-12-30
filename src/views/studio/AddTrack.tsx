@@ -1,5 +1,13 @@
 import { AudioLines, FileAudio } from 'lucide-react';
-import { CATEGORIES, presetsIn, type InstrumentCategory } from '@/audio/instruments/presets';
+import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
+import {
+  CATEGORIES,
+  getPreset,
+  KEYBOARD_SOUNDS,
+  presetsIn,
+  type InstrumentCategory,
+  type InstrumentPreset,
+} from '@/audio/instruments/presets';
 import { addTrack } from '@/studio/actions/tracks';
 import { pickFiles } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
@@ -11,14 +19,21 @@ import type { MenuEntry } from '@/ui/Menu';
 import { setFace } from '../play/Stage';
 import { toolInfo } from '../tools/registry';
 
+const sound = (x: InstrumentPreset): MenuEntry => ({
+  label: x.name,
+  run: () => {
+    addTrack({ type: x.engine === 'drum' ? 'drum' : 'instrument', presetId: x.id });
+    openPanel('instrument');
+  },
+});
 const sounds = (c: InstrumentCategory): MenuEntry[] =>
-  presetsIn(c).map((x) => ({
-    label: x.name,
-    run: () => {
-      addTrack({ type: c === 'drums' ? 'drum' : 'instrument', presetId: x.id });
-      openPanel('instrument');
-    },
-  }));
+  c === 'keys'
+    ? // the longest list gets a heading for every family
+      KEYBOARD_LIBRARY.flatMap((f) => {
+        const mine = presetsIn(c).filter((p) => familyOf(p.id) === f);
+        return mine.length ? [{ heading: f.label }, ...mine.map(sound)] : [];
+      })
+    : presetsIn(c).map(sound);
 /** one kind of instrument; more than one group of sounds goes another level down */
 function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEntry {
   const Icon = CATEGORY_ICON[groups[0]];
@@ -56,6 +71,7 @@ const virtual = (kind: SourceKind, face?: () => void): MenuEntry => {
 /** the types of track, with their sounds one level down */
 export function addTrackItems(): MenuEntry[] {
   const All = CATEGORY_ICON.more;
+  const Keys = CATEGORY_ICON.keys;
   return [
     {
       label: 'Audio Track',
@@ -67,7 +83,12 @@ export function addTrackItems(): MenuEntry[] {
       },
     },
     kind('Drum Track', 'ชุดกลอง ฉาบ และ Step Sequencer', ['drums']),
-    kind('Keyboard Track', 'เปียโน ออร์แกน Glass & Crystal Keys', ['keys', 'glass']),
+    {
+      label: 'Keyboard Track',
+      note: `${KEYBOARD_SOUNDS.length} เสียง ตั้งแต่เปียโนถึงคีย์แก้วและซินธ์`,
+      icon: <Keys size={16} data-tone="keys" className="text-accent" />,
+      items: KEYBOARD_LIBRARY.map((f) => ({ label: f.label, items: [...f.sounds, ...f.more].map((id) => sound(getPreset(id))) })),
+    },
     kind('Bass Track', 'เบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส', ['bass']),
     kind('Guitar Track', 'กีตาร์โปร่ง ไฟฟ้า คลีน แตก ไนลอน', ['guitar']),
     kind('Synth Track', 'Lead, Pad, Pluck, Ambient และ Pro Synth', ['synth', 'pro']),

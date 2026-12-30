@@ -49,7 +49,7 @@ export function loadKit(id: string): Promise<Map<number, PadSound>> {
       const kit = kitToLoad(id);
       if (!kit) throw new Error(`unknown kit ${id}`);
       const out = new Map<number, PadSound>();
-      const sets = await Promise.all(filesOf(kit).map(loadSamples));
+      const sets = await Promise.all(filesOf(kit).map((f) => loadSamples(f, true)));
       const zone = (name: string) => {
         for (const { zones, buffer } of sets) {
           const z = zones.find((q) => q.name === name);

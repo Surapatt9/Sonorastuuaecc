@@ -1,8 +1,10 @@
 import type { Params } from '@/model/types';
 import { b, n, s } from '@/model/params';
 import { write } from '../automate';
+import { holdTime } from '../dsp/hold';
 import { unplug } from '../unplug';
 import { Envelope } from './envelope';
+import { Finish } from './finish';
 import { PitchBus } from './pitchBus';
 import { ToneStage } from './toneStage';
 import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
@@ -56,6 +58,7 @@ export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
 export class SynthInstrument implements Instrument {
   readonly ready = Promise.resolve();
   private readonly stage: ToneStage;
+  private readonly finish: Finish;
   private readonly pool: VoicePool;
   private readonly lfo: OscillatorNode;
   private readonly lfoFilter: GainNode;
@@ -79,6 +82,8 @@ export class SynthInstrument implements Instrument {
     trimDb: number,
   ) {
     this.stage = new ToneStage(ctx, trimDb, false);
+    this.finish = new Finish(ctx, true);
+    this.stage.output.connect(this.finish.input);
     this.pool = new VoicePool(ctx, 20);
     this.lfo = ctx.createOscillator();
     this.lfoFilter = ctx.createGain();
@@ -100,7 +105,7 @@ export class SynthInstrument implements Instrument {
   }
 
   get output(): AudioNode {
-    return this.stage.output;
+    return this.finish.output;
   }
   get activeVoices(): number {
     return this.pool.size;
@@ -109,6 +114,8 @@ export class SynthInstrument implements Instrument {
   setParams(p: Params): void {
     this.p = p;
     this.stage.set(p);
+    // unison copies stand apart by themselves, a single one is spread out here
+    this.finish.set({ width: n(p, 'unison', 1) > 1 ? 0 : n(p, 'width') });
     const t = this.ctx.currentTime;
     this.lfo.frequency.setValueAtTime(n(p, 'lfoRate', 5), t);
     this.lfoFilter.gain.setTargetAtTime(n(p, 'lfoFilter') * 24, t, 0.02);
@@ -139,8 +146,16 @@ export class SynthInstrument implements Instrument {
     filter.frequency.value = Math.min(ctx.sampleRate * 0.45, n(p, 'cutoff', 4000));
     filter.Q.value = filter.type === 'lowpass' || filter.type === 'highpass' ? n(p, 'resonance') * 0.24 : 0.5 + n(p, 'resonance') * 0.12;
     const amp = ctx.createGain();
-    filter.connect(amp).connect(this.stage.input);
     nodes.push(filter, amp);
+    const hold = n(p, 'hold', 100) / 100;
+    if (hold < 1) {
+      // a held note that is told not to ring for ever
+      const fall = ctx.createGain();
+      fall.gain.setValueAtTime(1, at);
+      fall.gain.setTargetAtTime(0, at + n(p, 'attack', 2) / 1000, holdTime(hold));
+      filter.connect(fall).connect(amp).connect(this.stage.input);
+      nodes.push(fall);
+    } else filter.connect(amp).connect(this.stage.input);
     this.filterBus.connect(filter.detune);
     this.filters.add(filter);
     if (this.resonant) this.resShift.connect(filter.Q);
@@ -323,12 +338,15 @@ export class SynthInstrument implements Instrument {
         for (const f of this.filters) this.resShift.connect(f.Q);
       }
       write(this.resShift.offset, (value - n(p, 'resonance')) * (s(p, 'filterType', 'lowpass') === 'bandpass' ? 0.12 : 0.24), at, jump);
+    } else if (key === 'width') {
+      if (n(p, 'unison', 1) <= 1) this.finish.param('width', value, at, jump);
     } else if (key === 'lfoFilter') write(this.lfoFilter.gain, value * 24, at, jump);
     else if (key === 'lfoRate') write(this.lfo.frequency, value, at, jump);
     this.stage.param(key, value, at, jump);
   }
   cancelControl(at: number): void {
     this.stage.cancel(at);
+    this.finish.cancel(at);
     this.pitch.cancel(at);
     for (const a of [this.cutShift.offset, this.resShift.offset, this.lfoFilter.gain, this.lfo.frequency]) a.cancelScheduledValues(at);
   }
@@ -346,5 +364,6 @@ export class SynthInstrument implements Instrument {
     for (const x of [this.lfo, this.cutShift, this.resShift]) x.stop();
     for (const x of [this.lfo, this.lfoFilter, this.lfoPitch, this.filterBus, this.cutShift, this.resShift]) x.disconnect();
     this.stage.dispose();
+    this.finish.dispose();
   }
 }

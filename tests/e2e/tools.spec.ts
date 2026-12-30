@@ -1,3 +1,4 @@
+import { KEYBOARD_LIBRARY } from '../../src/audio/instruments/keyboardLibrary';
 import { DRUM_SETS, getPreset, presetsIn } from '../../src/audio/instruments/presets';
 import { presets, midi, plugController } from './band';
 import { hasFfmpeg, pcm, probe, rms } from './media';
@@ -37,18 +38,20 @@ const recStop = (page: Page): Locator => strip(page).getByRole('button', { name:
 const ready = (page: Page): Promise<void> => expect(page.getByText(/กำลังโหลดเสียง/)).toHaveCount(0, { timeout: 15_000 });
 const midiClips = (p: Project): MidiClip[] => p.tracks.flatMap((t) => t.clips).filter((c): c is MidiClip => c.kind === 'midi');
 
-test('Virtual Keyboard: twelve sounds, chords, what is held, and a take in the Piano Roll', async ({ page }) => {
+test('Virtual Keyboard: every piano, chords, what is held, and a take in the Piano Roll', async ({ page }) => {
   test.setTimeout(120_000);
   await tapOutput(page);
   await newSong(page, { name: 'คีย์บอร์ด', bpm: 120 });
   const id = songId(page);
   await tool(page, 'keys');
   await page.getByRole('button', { name: 'เพิ่มลงเพลง' }).click();
-  const list = page.getByRole('list', { name: 'เสียงคีย์บอร์ด' }).getByRole('listitem');
-  await expect(list).toHaveCount(12);
+  const [pianos] = KEYBOARD_LIBRARY;
+  const count = pianos.sounds.length + pianos.more.length;
+  const list = page.getByRole('list', { name: `เสียงคีย์บอร์ด ${pianos.label}` }).getByRole('listitem');
+  await expect(list).toHaveCount(count);
   const playing = page.locator('[data-playing]').first();
   const used = new Set<string>();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < count; i++) {
     await list.nth(i).getByRole('button').first().click();
     await ready(page);
     await silent(page, `sound ${i + 1}: quiet before`);
@@ -59,7 +62,7 @@ test('Virtual Keyboard: twelve sounds, chords, what is held, and a take in the P
     expect(t, 'the sound changes, the track stays').toHaveLength(1);
     used.add(t[0].instrument!.presetId);
   }
-  expect(used.size).toBe(12);
+  expect(used.size).toBe(count);
 
   await test.step('several keys at once are named', async () => {
     for (const k of ['KeyA', 'KeyD', 'KeyG']) await page.keyboard.down(k);
@@ -148,8 +151,8 @@ test('Virtual Drum: every piece and kit is heard and moves, keys can be chosen, 
     expect(await moves, `${piece} moves`).toBe(true);
   }
   const kits = page.getByRole('group', { name: 'ชุดกลอง', exact: true }).getByRole('button');
-  await expect(kits).toHaveCount(8);
-  for (let i = 0; i < 8; i++) {
+  await expect(kits).toHaveCount(DRUM_SETS.length);
+  for (let i = 0; i < DRUM_SETS.length; i++) {
     await kits.nth(i).click();
     await ready(page);
     await silent(page, 'quiet before the next kit');

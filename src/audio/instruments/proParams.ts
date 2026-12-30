@@ -41,6 +41,9 @@ export const SYNC_DIVISIONS: [string, string, number][] = [
 ];
 export const divisionBeats = (d: string, fallback = 1): number => SYNC_DIVISIONS.find(([v]) => v === d)?.[2] ?? fallback;
 
+/** says the same on every kind of instrument */
+export const HOLD_HINT = 'โน้ตที่กดค้างดังอยู่นานแค่ไหน 100% คือดังตามธรรมชาติของเสียง';
+
 const osc = (i: number, on: boolean, wave: string, level: number): ParamDef[] => [
   toggle(`osc${i}On`, `เปิด OSC ${i}`, on),
   select(`osc${i}Wave`, 'Waveform', wave, PRO_WAVES),
@@ -123,6 +126,9 @@ export const proDefs: ParamDef[] = [
   ]),
   num('dynamics', 'น้ำหนักมือ', 0, 150, 70, { unit: '%', step: 1 }),
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
+  num('hold', 'Hold', 0, 100, 100, { unit: '%', step: 1, hint: HOLD_HINT }),
+  num('tone', 'Tone', 0, 100, 50, { origin: 50, step: 1, hint: 'ซ้ายทุ้มนุ่ม ขวาใสคม' }),
+  num('wide', 'Widen', 0, 150, 0, { unit: '%', step: 1, hint: 'แผ่เสียงออกซ้ายขวา รวมเป็นโมโนแล้วยังเหมือนเดิม' }),
 ];
 
 const defOf = new Map(proDefs.map((d) => [d.key, d]));

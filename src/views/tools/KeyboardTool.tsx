@@ -1,87 +1,42 @@
 'use client';
 import { clsx } from 'clsx';
-import { LoaderCircle, RotateCcw } from 'lucide-react';
-import { createEffect, EFFECTS } from '@/audio/effects/defs';
-import {
-  CATEGORIES,
-  ENGINE_PARAMS,
-  getPreset,
-  instrumentFromPreset,
-  KEYBOARD_SOUNDS,
-  presetsIn,
-  type InstrumentPreset,
-} from '@/audio/instruments/presets';
-import { n, num, type NumberParam } from '@/model/params';
-import type { EffectType, InstrumentState } from '@/model/types';
-import { kept } from '@/studio/actions/tracks';
-import { toggleFavorite, useFavorite } from '@/studio/presets';
-import { plays, useSource, type Source, type SourceKind } from '@/studio/sources';
-import { retrySound, useSoundState } from '@/studio/useSound';
-import { useSettings } from '@/store/settings';
-import { Button } from '@/ui/Button';
-import { useSize } from '@/ui/canvas';
+import { AudioLines, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import { Select } from '@/ui/Fields';
+import { familyOf } from '@/audio/instruments/keyboardLibrary';
+import { instrumentFromPreset } from '@/audio/instruments/presets';
+import type { InstrumentState } from '@/model/types';
+import { kept } from '@/studio/actions/tracks';
+import { go } from '@/studio/route';
+import { intoSynth, useSource, type Source } from '@/studio/sources';
+import { openTool } from '@/studio/tools';
+import { retrySound, useSoundState } from '@/studio/useSound';
+import { toast } from '@/store/toasts';
+import { Button, IconButton } from '@/ui/Button';
+import { useSize } from '@/ui/canvas';
 import { CATEGORY_ICON } from '@/ui/icons';
-import { Knob } from '@/ui/Knob';
-import { ChordBar } from '../play/ChordBar';
 import { KeyLearning, PlayOptions, PlayRow } from '../play/PlayBar';
-import { NeckBar, Surface, useFace, useNeckMode } from '../play/Stage';
 import { PlayControls } from '../shared/Keyboard';
-import { MoreKnobs } from '../shared/MoreKnobs';
-import { ParamKnob, type Auto } from '../shared/ParamControls';
-import { PresetShelf, StarButton } from '../shared/PresetShelf';
+import { PianoKeys } from '../shared/Piano';
+import { CARD_ROW, SoundPanel } from '../shared/SoundPanel';
+import { FavoriteRow, LibraryButton, LibraryColumn, SaveKeyboard, SoundButtons, useKeyboardLibrary } from './KeyboardLibrary';
 import { ChordRow, KeyChoice, Playing, SustainButton, useKey, useTouch, Wheels } from './play';
-import { useLowOctave } from './Fretboard';
+import { SoundColumn, SoundSelect, SoundShelf } from './SoundColumn';
 import { SourceBar } from './SourceBar';
 
-const def = (p: InstrumentPreset, key: string): NumberParam | undefined =>
-  ENGINE_PARAMS[p.engine].find((d): d is NumberParam => d.kind === 'number' && d.key === key);
-const MIX = (type: EffectType): NumberParam => num(`${type}Mix`, EFFECTS[type].name, 0, 100, 0, { unit: '%', step: 1 });
-
-/** how much of one effect is in the sound; the first turn brings the effect along */
-export function MixKnob({ src, type }: { src: Source; type: EffectType }) {
-  const e = src.fx.find((x) => x.type === type);
-  const base = EFFECTS[type].params.find((d) => d.key === 'mix');
-  const value = e?.enabled ? n(e.params, 'mix', base?.kind === 'number' ? base.default : 0) : 0;
-  return (
-    <Knob
-      def={MIX(type)}
-      value={value}
-      onChange={(v) =>
-        src.setFx(
-          `ปรับ ${EFFECTS[type].name}`,
-          (fx) => {
-            let x = fx.find((k) => k.type === type);
-            if (!x) {
-              x = { ...createEffect(type), id: `own-${type}` };
-              fx.push(x);
-            }
-            x.enabled = v > 0;
-            if (v > 0) x.params.mix = v;
-          },
-          `mix.${type}`,
-        )
-      }
-      onEnd={src.end}
-    />
-  );
-}
 /** has anything been changed since the sound was chosen? */
 export function touched(s: InstrumentState): boolean {
   const base = instrumentFromPreset(s.presetId);
   return !!s.fx || (!!s.pads && Object.keys(s.pads).length > 0) || Object.entries(base.params).some(([k, v]) => (s.params[k] ?? v) !== v);
 }
-export function ResetSound({ src }: { src: Source }) {
+export function ResetSound({ src, small }: { src: Source; /** without its name, where a row must not grow */ small?: boolean }) {
   if (!touched(src.state)) return null;
-  return (
-    <Button
-      size="sm"
-      look="quiet"
-      className="h-[30px]!"
-      icon={<RotateCcw size={13} />}
-      onClick={() => src.load({ ...instrumentFromPreset(src.preset.id), ...kept(src.state, src.preset.id) }, 'คืนค่าเดิมของเสียง')}
-    >
+  const run = (): void => src.load({ ...instrumentFromPreset(src.preset.id), ...kept(src.state, src.preset.id) }, 'คืนค่าเดิมของเสียง');
+  return small ? (
+    <IconButton label="คืนค่าเดิม" onClick={run}>
+      <RotateCcw size={15} />
+    </IconButton>
+  ) : (
+    <Button size="sm" look="quiet" className="h-[30px]!" icon={<RotateCcw size={13} />} onClick={run}>
       คืนค่าเดิม
     </Button>
   );
@@ -101,260 +56,145 @@ export function SoundStatus({ id }: { id: string }) {
     </Button>
   ) : null;
 }
-
-function Sound({ id, active, onPick }: { id: string; active: boolean; onPick: (id: string) => void }) {
-  const p = getPreset(id);
-  const star = useFavorite(id);
+/** the sound that is played and what it is */
+export function SoundHeader({ src, tile = true, children }: { src: Source; tile?: boolean; children?: React.ReactNode }) {
+  const { preset, state } = src;
+  const Icon = CATEGORY_ICON[preset.category];
+  const family = children ? familyOf(preset.id) : undefined;
   return (
-    <li className={clsx('group flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
-      <button
-        type="button"
-        aria-pressed={active}
-        data-tip={p.about}
-        onClick={() => onPick(id)}
-        className={clsx('h-8 min-w-0 flex-1 truncate rounded-sm px-2 text-left text-sm', active && 'font-semibold text-ink')}
-      >
-        {p.name}
-      </button>
-      <StarButton on={star} name={p.name} onClick={() => toggleFavorite(id)} size={26} calm />
-    </li>
-  );
-}
-/** instruments of every other kind that is played with keys */
-function Others({ value, onPick }: { value: string; onPick: (id: string) => void }) {
-  const groups = CATEGORIES.filter((c) => !['drums', 'pro'].includes(c.id)).map((c) => ({
-    ...c,
-    list: presetsIn(c.id).filter((p) => !KEYBOARD_SOUNDS.includes(p.id)),
-  }));
-  const own = groups.some((g) => g.list.some((p) => p.id === value));
-  return (
-    <Select label="เครื่องดนตรีอื่น" value={own ? value : ''} onChange={(e) => onPick(e.target.value)} className="h-[30px]! w-full">
-      <option value="" disabled>
-        เครื่องดนตรีอื่น…
-      </option>
-      {groups
-        .filter((g) => g.list.length)
-        .map((g) => (
-          <optgroup key={g.id} label={g.label}>
-            {g.list.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-    </Select>
+    <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+      {tile && (
+        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
+          <Icon size={24} />
+        </span>
+      )}
+      <div className="min-h-11 min-w-0 flex-1 basis-40">
+        <h2 className="truncate text-xl leading-tight font-semibold tracking-tight">{src.name}</h2>
+        <p className="truncate text-xs text-dim" data-tip={preset.about}>
+          {state.label ? preset.name : family ? `${family.label} · ${preset.about}` : preset.about}
+        </p>
+      </div>
+      <SoundStatus id={preset.id} />
+      {children ?? <ResetSound src={src} />}
+    </header>
   );
 }
 
-type Pitched = Exclude<SourceKind, 'synth' | 'drums'>;
-interface Face {
-  /** name of the list of sounds */
-  list: string;
-  sounds: () => string[];
-  shelf: string;
-  /** controls that are always in view, after the volume; `fx.` is the amount of an effect */
-  main: string[];
-  /** the others, in the order they are shown */
-  knobs: string[];
-}
-const USUAL = ['cutoff', 'body', 'drive', 'tremolo', 'dynamics'];
-const FACES: Record<Pitched, Face> = {
-  keys: {
-    list: 'เสียงคีย์บอร์ด',
-    sounds: () => [...KEYBOARD_SOUNDS],
-    shelf: 'Piano Preset ของฉัน',
-    main: ['attack', 'release', 'tone', 'fx.reverb', 'fx.chorus'],
-    knobs: USUAL,
-  },
-  glass: {
-    list: 'เสียง Glass & Crystal',
-    sounds: () => presetsIn('glass').map((p) => p.id),
-    shelf: 'Glass Preset ของฉัน',
-    main: ['attack', 'decay', 'sustain', 'release', 'brightness', 'reverb'],
-    knobs: ['resonance', 'space', 'chorus', 'width', 'dynamics', 'tremolo', 'lfoRate', 'body', 'transpose'],
-  },
-  bass: {
-    list: 'เสียงเบส',
-    sounds: () => presetsIn('bass').map((p) => p.id),
-    shelf: 'Bass Preset ของฉัน',
-    main: ['attack', 'sustain', 'release', 'tone', 'fx.reverb', 'fx.chorus', 'fx.delay'],
-    knobs: ['cutoff', 'resonance', 'body', 'drive', 'vibrato', 'glide', 'dynamics'],
-  },
-  guitar: {
-    list: 'เสียงกีตาร์',
-    sounds: () => presetsIn('guitar').map((p) => p.id),
-    shelf: 'Guitar Preset ของฉัน',
-    main: ['attack', 'sustain', 'release', 'drive', 'fx.reverb', 'fx.chorus', 'fx.delay'],
-    knobs: ['tone', 'body', 'vibrato', 'tremolo', 'lfoRate', 'glide', 'dynamics'],
-  },
-};
+const clamp = (v: number, lo: number, hi: number): number => Math.round(Math.min(hi, Math.max(lo, v)));
 
-/** Every instrument that is played with pitches: a list of sounds, their controls, and a keyboard or a neck to play them. */
-export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: Pitched }) {
+/**
+ * The Virtual Keyboard with its sound library, and the glass keys: sounds to choose from, everything that shapes them,
+ * chords, and a keyboard as large as the window allows.
+ */
+export function KeyboardTool({ page, kind = 'keys' }: { page?: boolean; kind?: 'keys' | 'glass' }) {
   const [box, { w, h }] = useSize<HTMLDivElement>();
+  const [middle, { h: room }] = useSize<HTMLDivElement>();
+  const [rest, { h: free }] = useSize<HTMLDivElement>();
   const src = useSource(kind);
-  const face = FACES[kind];
-  const fretted = kind === 'bass' || kind === 'guitar' ? kind : null;
-  useLowOctave(fretted);
-  const mode = useNeckMode(fretted);
-  const neck = useFace(fretted ?? 'bass');
+  const lib = useKeyboardLibrary(src);
+  const library = kind === 'keys';
   const [learning, learn] = useState(false);
   const key = useKey();
   const touch = useTouch();
-  const favorites = useSettings((s) => s.favorites);
-  const { preset, params, track, to } = src;
-  const Icon = CATEGORY_ICON[preset.category];
-  const wide = w >= 760;
-  const narrow = w < 640;
-  const auto: Auto | undefined = track ? { track, prefix: 'inst' } : undefined;
-  const offered = face.sounds();
-  const groups = kind === 'keys' ? [''] : [...new Set(offered.map((id) => getPreset(id).group))];
-  const sounds = (group: string): string[] =>
-    offered
-      .filter((id) => !group || getPreset(id).group === group)
-      .sort((a, b) => Number(favorites.includes(b)) - Number(favorites.includes(a)));
-  const knob = (k: string) => {
-    if (k.startsWith('fx.')) return <MixKnob key={k} src={src} type={k.slice(3) as EffectType} />;
-    const d = def(preset, k);
-    const label = k === 'level' ? 'Volume' : k === 'release' ? 'Release' : k === 'drive' && kind === 'guitar' ? 'Gain' : undefined;
-    return (
-      d && (
-        <ParamKnob
-          key={k}
-          auto={auto}
-          def={label ? { ...d, label } : d}
-          value={n(params, k, d.default)}
-          onChange={(v) => src.set({ [k]: v })}
-          onEnd={src.end}
-        />
-      )
-    );
-  };
-  const shelf = (
-    <PresetShelf
-      kind="sound"
-      title={face.shelf}
-      name={src.name}
-      current={() => src.state}
-      filter={(p) => plays(kind, p.data.presetId)}
-      detail={(p) => getPreset(p.data.presetId).name}
-      active={(p) => src.state.label === p.name && src.state.presetId === p.data.presetId}
-      onLoad={(p) => src.load({ ...p.data, label: p.name })}
-      empty="ปรับเสียงจนถูกใจแล้วกดบันทึก เรียกใช้ได้ในทุกเพลง"
-    />
-  );
-  const chords = !fretted && (
-    <div className="flex items-center gap-2">
+  const { preset, to } = src;
+  // the list of sounds stands beside the controls, or behind the name of the sound where it would only be a few lines
+  const wide = w >= 760 && h >= 480;
+  // a phone on its side: everything that is not played has one row
+  const flat = h > 0 && h < 420 && w >= 640;
+  const chords = (
+    <div className="flex shrink-0 items-center gap-2">
       <KeyChoice tall />
       <ChordRow to={to} low={Math.max(48, preset.low)} />
     </div>
   );
-  // the instrument itself comes first: half of the window, and more where there is little of it
-  const share = fretted ? (narrow ? 0.44 : h < 560 || mode !== 'single' ? 0.44 : 0.5) : h > 620 ? (narrow ? 0.4 : 0.37) : 0.31;
+  const choice = library ? (
+    <>
+      <LibraryButton lib={lib} src={src} className="min-w-32 flex-1" />
+      <SoundButtons lib={lib} src={src} size={40} />
+    </>
+  ) : (
+    <SoundSelect kind="glass" src={src} />
+  );
+  // the keys come first; what is left decides how many of the controls are in view at once
+  const tall = clamp(h * (flat ? 0.5 : w < 640 || h <= 620 ? 0.4 : 0.365), 140, 320);
+  const snug = room < 440;
+  const rows = wide ? Math.floor((room - (snug ? 152 : 168) + 8) / CARD_ROW) : 0;
   // the notes that sound are named in the middle of the page where it has the room, or else beside the controls
-  const shown = h > 620 && wide;
-  const tall = Math.round(Math.min(fretted ? 420 : 300, Math.max(fretted ? 150 : 112, h * share)));
+  const shown = free >= 72;
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col bg-base">
       <SourceBar kind={kind} src={src} page={page}>
-        {!wide && (
-          <Select
-            label="เลือกเสียง"
-            value={offered.includes(preset.id) ? preset.id : ''}
-            onChange={(e) => src.pick(e.target.value)}
-            className="h-9! w-56 text-sm! max-sm:w-auto max-sm:flex-1"
-          >
-            {!offered.includes(preset.id) && <option value="">{preset.name}</option>}
-            {groups.map((g) => {
-              const list = offered
-                .filter((id) => !g || getPreset(id).group === g)
-                .map((id) => (
-                  <option key={id} value={id}>
-                    {getPreset(id).name}
-                  </option>
-                ));
-              return g ? (
-                <optgroup key={g} label={g}>
-                  {list}
-                </optgroup>
-              ) : (
-                list
-              );
-            })}
-          </Select>
-        )}
+        {!wide && !flat && choice}
       </SourceBar>
       <div className="flex min-h-0 flex-1">
-        {wide && (
-          <div className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto bg-panel p-2.5 pt-1">
-            {groups.map((g) => (
-              <section key={g}>
-                {g && <h3 className="px-2 pb-1 text-xs font-semibold text-dim">{g}</h3>}
-                <ul aria-label={g ? `${face.list} ${g}` : face.list}>
-                  {sounds(g).map((id) => (
-                    <Sound key={id} id={id} active={preset.id === id} onPick={src.pick} />
-                  ))}
-                </ul>
-              </section>
-            ))}
-            {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
-            <div className="border-t border-line pt-3">{shelf}</div>
-          </div>
-        )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-5 max-sm:gap-4 max-sm:p-3">
-          <header className={clsx('flex flex-wrap items-center gap-x-3', !wide && 'empty:hidden')}>
-            {wide && (
-              <>
-                <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
-                  <Icon size={24} />
-                </span>
-                <div className="min-w-0 flex-1 basis-60">
-                  <h2 className="text-xl leading-tight font-semibold tracking-tight">{src.name}</h2>
-                  <p className="text-xs text-dim">{src.state.label ? preset.name : preset.about}</p>
-                </div>
-              </>
-            )}
-            <SoundStatus id={preset.id} />
-            <ResetSound src={src} />
-          </header>
+        {wide && (library ? <LibraryColumn lib={lib} src={src} low={room < 560} /> : <SoundColumn kind="glass" src={src} />)}
+        <div
+          ref={middle}
+          className={clsx('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto', !wide ? 'gap-4 p-3' : snug ? 'gap-4 p-4' : 'gap-5 p-5')}
+        >
+          {wide && (
+            <SoundHeader src={src} tile={w >= 1000}>
+              {library && (
+                <>
+                  <ResetSound src={src} small />
+                  <SoundButtons lib={lib} src={src} />
+                  <SaveKeyboard src={src} />
+                </>
+              )}
+            </SoundHeader>
+          )}
+          {!wide && library && <FavoriteRow lib={lib} src={src} />}
           {!wide && chords}
-          <div role="group" aria-label="ปรับเสียง" className="-ml-2 flex flex-wrap gap-y-3">
-            {['level', ...face.main].map(knob)}
-            <MoreKnobs id={kind}>{face.knobs.map(knob).filter(Boolean)}</MoreKnobs>
-          </div>
+          <SoundPanel
+            src={src}
+            rows={rows}
+            extra={
+              preset.engine === 'pro' && (
+                <Button
+                  size="sm"
+                  className="mx-2 self-center"
+                  icon={<AudioLines size={14} />}
+                  data-tip="ปรับ Oscillator ฟิลเตอร์ และ LFO ของเสียงนี้"
+                  onClick={() => {
+                    if (!intoSynth(src)) toast('info', 'เพลงนี้มีแทร็กของ Pro Synth อยู่แล้ว เพิ่มเสียงนี้ลงเพลงก่อน จึงจะเปิดใน Pro Synth ได้');
+                    else if (page) go({ page: 'synth' });
+                    else openTool('synth');
+                  }}
+                >
+                  แก้ใน Pro Synth
+                </Button>
+              )
+            }
+          />
           {wide && chords}
-          {shown && <Playing to={to} big className="min-h-24 flex-1" />}
+          <div ref={rest} className="min-h-0 flex-1">
+            {shown && <Playing to={to} big className="h-full" />}
+          </div>
           {!wide && (
-            <div className="flex flex-col gap-3">
-              {kind === 'keys' && <Others value={preset.id} onPick={src.pick} />}
-              {shelf}
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <SoundStatus id={preset.id} />
+              <ResetSound src={src} />
+              {library && <SaveKeyboard src={src} />}
             </div>
           )}
+          {!wide && !library && <SoundShelf kind="glass" src={src} />}
         </div>
       </div>
       <PlayRow>
-        {fretted && (
-          <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between max-sm:gap-x-1.5">
-            <NeckBar kind={fretted} />
-          </div>
-        )}
-        {fretted && <KeyChoice />}
         <PlayControls drum={false} plain />
         <SustainButton />
         {learning ? (
           <KeyLearning box={box} to={to} onDone={() => learn(false)} />
+        ) : flat ? (
+          choice
         ) : (
           <span className="flex min-w-0 flex-1 justify-end">{!shown && <Playing to={to} className="justify-end" />}</span>
         )}
-        <PlayOptions src={src} neck={fretted && neck === 'neck' ? fretted : null} onLearn={() => learn(true)} />
+        <PlayOptions src={src} onLearn={() => learn(true)} />
       </PlayRow>
-      {mode !== 'single' && (
-        <ChordBar to={to} songKey={key} mode={mode} narrow={narrow} className="shrink-0 bg-panel px-3 pb-2 max-sm:px-2" />
-      )}
       <div className="flex shrink-0" style={{ height: tall }}>
-        {!(fretted && narrow) && <Wheels to={to} />}
-        <Surface kind={fretted} preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
+        <Wheels to={to} />
+        <PianoKeys range preset={preset} songKey={key} to={to} velocity={touch} className="h-full min-w-0 flex-1" />
       </div>
     </div>
   );

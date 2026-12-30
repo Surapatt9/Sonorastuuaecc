@@ -1,5 +1,5 @@
 import { EFFECTS, EFFECT_ORDER } from '../../src/audio/effects/defs';
-import { ENGINE_PARAMS, getPreset } from '../../src/audio/instruments/presets';
+import { ENGINE_PARAMS, getPreset, paramDefs } from '../../src/audio/instruments/presets';
 import { defaults, type ParamDef } from '../../src/model/params';
 import type { Params } from '../../src/model/types';
 import {
@@ -36,6 +36,25 @@ async function turnAll(page: Page, box: Locator, defs: ParamDef[], now: Params):
       await s.selectOption(v);
     } else await box.getByRole('switch', { name: d.label, exact: true }).click();
   }
+}
+/** the same for a keyboard, whose panel shows its knobs in groups */
+async function turnGroups(page: Page, box: Locator): Promise<string[]> {
+  const names: string[] = [];
+  const more = box.getByRole('button', { name: /^ปุ่มปรับเสียงเพิ่มเติม/ });
+  if (await more.count()) await more.click();
+  // where there is little room they are shown one group at a time
+  const tabs = await box.getByRole('radiogroup', { name: 'กลุ่มของปุ่มปรับเสียง' }).getByRole('radio').all();
+  for (const tab of tabs.length ? tabs : [null]) {
+    await tab?.click();
+    for (const k of await box.getByRole('group', { name: 'ปรับเสียง' }).getByRole('slider').all()) {
+      names.push((await k.getAttribute('aria-label'))!);
+      const at = async (a: string): Promise<number> => Number(await k.getAttribute(a));
+      const low = (await at('aria-valuenow')) <= (await at('aria-valuemin'));
+      await k.focus();
+      await page.keyboard.press(low ? 'End' : 'Home');
+    }
+  }
+  return names;
 }
 const moved = (defs: ParamDef[], before: Params, after: Params): string[] =>
   defs.filter((d) => before[d.key] === after[d.key]).map((d) => d.key);
@@ -162,12 +181,20 @@ for (const [category, name, id] of [
     await addTrack(page, 'Instrument Track', category, name);
     const box = await panel(page, 'เครื่องดนตรี');
     const now = async () => (await saved(page)).tracks[0].instrument!;
-    const defs = ENGINE_PARAMS[getPreset(id).engine];
-    const before = (await now()).params;
-    await turnAll(page, box, defs, before);
+    const defs = paramDefs(getPreset(id));
+    const was = await now();
+    const before = was.params;
+    if (id === 'grand-piano') {
+      const names = await turnGroups(page, box);
+      expect(new Set(names).size, 'no knob twice').toBe(names.length);
+      // three of the knobs add an effect to the sound
+      const fx = (await now()).fx ?? [];
+      expect(fx.filter((f) => f.enabled).map((f) => f.type)).toEqual(expect.arrayContaining(['reverb', 'chorus', 'delay']));
+    } else await turnAll(page, box, defs, before);
     expect(moved(defs, before, (await now()).params), 'controls without effect').toEqual([]);
     await box.getByRole('button', { name: /^คืนค่าเดิม/ }).click();
     expect((await now()).params).toEqual(before);
+    expect((await now()).fx).toEqual(was.fx);
     await box.getByRole('button', { name: 'เสียงถัดไป' }).click();
     expect((await now()).presetId).not.toBe(id);
     await box.getByRole('button', { name: 'เสียงก่อนหน้า' }).click();

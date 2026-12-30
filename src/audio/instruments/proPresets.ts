@@ -13,28 +13,28 @@ export interface ProPreset {
   fx?: [EffectType, Params][];
 }
 /** osc(1, 'sawtooth', 80, { Octave: -1 }) */
-const osc = (i: 1 | 2 | 3, wave: string, level: number, x: Record<string, number> = {}): Params => ({
+export const osc = (i: 1 | 2 | 3, wave: string, level: number, x: Record<string, number> = {}): Params => ({
   [`osc${i}On`]: true,
   [`osc${i}Wave`]: wave,
   [`osc${i}Level`]: level,
   ...Object.fromEntries(Object.entries(x).map(([k, v]) => [`osc${i}${k}`, v])),
 });
-const lfo = (i: 1 | 2, to: string, rate: number, depth: number, x: Params = {}): Params => ({
+export const lfo = (i: 1 | 2, to: string, rate: number, depth: number, x: Params = {}): Params => ({
   [`lfo${i}To`]: to,
   [`lfo${i}Rate`]: rate,
   [`lfo${i}Depth`]: depth,
   ...Object.fromEntries(Object.entries(x).map(([k, v]) => [`lfo${i}${k}`, v])),
 });
-const amp = (attack: number, decay: number, sustain: number, release: number): Params => ({ attack, decay, sustain, release });
-const env = (envAmount: number, fAttack: number, fDecay: number, fSustain: number, fRelease = 300): Params => ({
+export const amp = (attack: number, decay: number, sustain: number, release: number): Params => ({ attack, decay, sustain, release });
+export const env = (envAmount: number, fAttack: number, fDecay: number, fSustain: number, fRelease = 300): Params => ({
   envAmount,
   fAttack,
   fDecay,
   fSustain,
   fRelease,
 });
-const hall = (mix: number, decay = 2.4, x: Params = {}): [EffectType, Params] => ['reverb', { space: 'hall', decay, mix, ...x }];
-const echo = (mix: number, division = '1/8D', feedback = 35, x: Params = {}): [EffectType, Params] => [
+export const hall = (mix: number, decay = 2.4, x: Params = {}): [EffectType, Params] => ['reverb', { space: 'hall', decay, mix, ...x }];
+export const echo = (mix: number, division = '1/8D', feedback = 35, x: Params = {}): [EffectType, Params] => [
   'delay',
   { division, feedback, mix, pingpong: true, ...x },
 ];

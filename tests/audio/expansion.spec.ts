@@ -377,7 +377,7 @@ test.describe('drum kits', () => {
       }
       return out;
     });
-    expect(r).toHaveLength(8);
+    expect(r).toHaveLength(9);
     for (const k of r) expect(k).toEqual({ id: k.id, quiet: [], hot: [], same: [], dull: [] });
   });
 

@@ -1,13 +1,17 @@
 import { n } from '@/model/params';
 import type { Params } from '@/model/types';
 import { write } from '../automate';
-import { ringTime, strike, strikeWide, sympathetic } from '../dsp/modal';
+import { ringTime, strike, strikeWide } from '../dsp/modal';
 import { createEffectNode, type EffectNode } from '../effects/nodes';
 import { unplug } from '../unplug';
 import { CRYSTAL_TONES, type CrystalTone } from './crystalTones';
 import { Envelope } from './envelope';
+import { Finish } from './finish';
+import { holdTime } from '../dsp/hold';
 import { PitchBus } from './pitchBus';
-import { loadSamples, type SampleSet } from './sampleBank';
+import { rack, RACK_TAIL, resonanceSend } from './resonator';
+import { borrowSamples, type SampleSet } from './sampleBank';
+import { bytesOf, shared, type Shared } from './shared';
 import { ToneStage } from './toneStage';
 import { velocityGain, VoicePool, type Instrument, type Voice } from './types';
 
@@ -52,23 +56,8 @@ async function ring(t: CrystalTone): Promise<Ringing[]> {
   }
   return out;
 }
-const rung = new Map<string, Promise<Ringing[]>>();
-const ringOf = (t: CrystalTone): Promise<Ringing[]> => {
-  let p = rung.get(t.id);
-  if (!p) rung.set(t.id, (p = ring(t)));
-  return p;
-};
-const racks = new Map<number, AudioBuffer>();
-function rack(sr: number): AudioBuffer {
-  let b = racks.get(sr);
-  if (!b) {
-    const data = sympathetic(sr, 2.8);
-    b = new AudioBuffer({ length: data[0].length, numberOfChannels: 2, sampleRate: sr });
-    for (const c of [0, 1]) b.copyToChannel(data[c], c);
-    racks.set(sr, b);
-  }
-  return b;
-}
+const ringOf = (t: CrystalTone): Shared<Ringing[]> =>
+  shared(`glass:${t.id}`, { make: () => ring(t), bytes: (all) => all.reduce((sum, r) => sum + bytesOf(r.body) + bytesOf(r.spark), 0) });
 const reverbParams = (space: number): Params => ({
   space: space > 5 ? 'cathedral' : 'hall',
   decay: space,
@@ -81,7 +70,6 @@ const reverbParams = (space: number): Params => ({
 });
 const CHORUS: Params = { rate: 0.55, depth: 46, delay: 13, feedback: 0, width: 100, mix: 100 };
 const sendOf = (percent: number, most: number): number => (percent / 100) ** 1.5 * most;
-const RESONANCE = 0.55;
 const REVERB = 1.1;
 const CHORUS_SEND = 0.8;
 
@@ -91,7 +79,7 @@ const CHORUS_SEND = 0.8;
  * along, a chorus, a reverb and a stereo width control.
  */
 export class CrystalInstrument implements Instrument {
-  readonly output: GainNode;
+  readonly output: AudioNode;
   readonly ready: Promise<void>;
   private readonly tone: CrystalTone;
   private readonly stage: ToneStage;
@@ -104,6 +92,8 @@ export class CrystalInstrument implements Instrument {
   private readonly split: ChannelSplitterNode;
   private readonly merge: ChannelMergerNode;
   private readonly sends: Record<'resonance' | 'chorus' | 'reverb', GainNode>;
+  private readonly finish: Finish;
+  private readonly giveBack: (() => void)[];
   private glasses: ConvolverNode | null = null;
   private chorus: EffectNode | null = null;
   private reverb: EffectNode | null = null;
@@ -126,7 +116,8 @@ export class CrystalInstrument implements Instrument {
     this.mix = ctx.createGain();
     this.mix.channelCount = 2;
     this.mix.channelCountMode = 'explicit';
-    this.output = ctx.createGain();
+    this.finish = new Finish(ctx, false);
+    this.output = this.finish.output;
     const send = (): GainNode => {
       const g = ctx.createGain();
       g.gain.value = 0;
@@ -142,8 +133,11 @@ export class CrystalInstrument implements Instrument {
       this.split.connect(g, i >> 1);
       g.connect(this.merge, 0, i & 1);
     });
-    this.merge.connect(this.output);
-    this.ready = Promise.all([ringOf(this.tone), this.tone.sample ? loadSamples(this.tone.sample.set) : null]).then(([r, s]) => {
+    this.merge.connect(this.finish.input);
+    const glass = ringOf(this.tone);
+    const strike = this.tone.sample ? borrowSamples(this.tone.sample.set, ctx) : null;
+    this.giveBack = [glass.borrow(ctx), ...(strike ? [strike.giveBack] : [])];
+    this.ready = Promise.all([glass.value, strike?.samples ?? null]).then(([r, s]) => {
       this.notes = r;
       this.set = s;
     });
@@ -176,7 +170,7 @@ export class CrystalInstrument implements Instrument {
     }
   }
   private static level(key: string, v: number): number {
-    return sendOf(v, key === 'resonance' ? RESONANCE : key === 'chorus' ? CHORUS_SEND : REVERB);
+    return key === 'resonance' ? resonanceSend(v) : sendOf(v, key === 'chorus' ? CHORUS_SEND : REVERB);
   }
   private static sides(width: number): [same: number, other: number] {
     const w = width / 100;
@@ -200,6 +194,7 @@ export class CrystalInstrument implements Instrument {
     if (this.reverb && n(before, 'space', 2.6) !== n(p, 'space', 2.6)) this.reverb.set(reverbParams(n(p, 'space', 2.6)), 120);
     const [same, other] = CrystalInstrument.sides(n(p, 'width', 100));
     this.cross.forEach((g, i) => to(g.gain, i === 0 || i === 3 ? same : other));
+    this.finish.set({ tilt: n(p, 'tone', 50) });
   }
 
   play(pitch: number, velocity: number, when: number, duration: number | null): Voice | null {
@@ -214,7 +209,15 @@ export class CrystalInstrument implements Instrument {
     const amp = ctx.createGain();
     const pan = ctx.createStereoPanner();
     pan.pan.value = Math.max(-0.55, Math.min(0.55, (key - 72) / 44));
-    amp.connect(pan).connect(this.stage.input);
+    // a held note that is told not to ring for ever
+    const hold = n(p, 'hold', 100) / 100;
+    const fall = hold < 1 ? ctx.createGain() : null;
+    if (fall) {
+      fall.gain.setValueAtTime(1, at);
+      fall.gain.setTargetAtTime(0, at + n(p, 'attack') / 1000, holdTime(hold));
+      amp.connect(fall).connect(pan);
+    } else amp.connect(pan);
+    pan.connect(this.stage.input);
     const peak = velocityGain(velocity, dyn);
     const env = new Envelope(
       amp.gain,
@@ -273,6 +276,7 @@ export class CrystalInstrument implements Instrument {
         if (--left) return;
         unfollow();
         amp.disconnect();
+        fall?.disconnect();
         pan.disconnect();
       };
     let stopped = false;
@@ -312,11 +316,13 @@ export class CrystalInstrument implements Instrument {
     } else if (key === 'width') {
       const [same, other] = CrystalInstrument.sides(value);
       this.cross.forEach((g, i) => write(g.gain, i === 0 || i === 3 ? same : other, at, jump));
-    } else this.stage.param(key === 'brightness' ? 'tone' : key, value, at, jump);
+    } else if (key === 'tone') this.finish.param('tilt', value, at, jump);
+    else this.stage.param(key === 'brightness' ? 'tone' : key, value, at, jump);
     if (key === 'lfoRate') write(this.lfo.frequency, value, at, jump);
   }
   cancelControl(at: number): void {
     this.stage.cancel(at);
+    this.finish.cancel(at);
     this.pitch.cancel(at);
     for (const a of [this.lfo.frequency, ...Object.values(this.sends).map((g) => g.gain), ...this.cross.map((g) => g.gain)])
       a.cancelScheduledValues(at);
@@ -334,11 +340,13 @@ export class CrystalInstrument implements Instrument {
     this.lfo.stop();
     this.lfo.disconnect();
     this.stage.dispose();
+    this.finish.dispose();
+    this.giveBack.forEach((f) => f());
     this.chorus?.dispose();
     this.reverb?.dispose();
     this.glasses?.disconnect();
-    for (const x of [...Object.values(this.sends), this.mix, this.split, ...this.cross, this.merge, this.output]) x.disconnect();
+    for (const x of [...Object.values(this.sends), this.mix, this.split, ...this.cross, this.merge]) x.disconnect();
   }
 }
 /** seconds the shared rooms ring on after the last note */
-export const crystalTail = (p: Params): number => (n(p, 'resonance') ? 2 : 0) + (n(p, 'reverb') ? n(p, 'space', 2.6) : 0);
+export const crystalTail = (p: Params): number => (n(p, 'resonance') ? RACK_TAIL : 0) + (n(p, 'reverb') ? n(p, 'space', 2.6) : 0);

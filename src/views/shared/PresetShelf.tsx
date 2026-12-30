@@ -155,12 +155,14 @@ export function StarButton({
   onClick,
   size = 28,
   calm,
+  className,
 }: {
   on: boolean;
   name: string;
   onClick: () => void;
   size?: number;
   /** only the chosen ones are in view until the mouse is on the row, a `group` */ calm?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -173,6 +175,7 @@ export function StarButton({
         'flex shrink-0 items-center justify-center rounded-sm transition hover:bg-hover',
         calm && !on && 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
         on ? 'text-copper' : 'text-faint hover:text-ink',
+        className,
       )}
     >
       <Star size={14} fill={on ? 'currentColor' : 'none'} />
@@ -189,6 +192,7 @@ export function UserPresetRow<K extends PresetKind>({
   current,
   onLoad,
   leading,
+  extra,
 }: {
   p: UserPreset<K>;
   active?: boolean;
@@ -198,10 +202,12 @@ export function UserPresetRow<K extends PresetKind>({
   current?: () => PresetData[K];
   onLoad: (p: UserPreset<K>) => void;
   leading?: React.ReactNode;
+  /** another button before the star */
+  extra?: React.ReactNode;
 }) {
   const [editing, edit] = useState(false);
   return (
-    <li className={clsx('flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
+    <li className={clsx('group flex items-center rounded-sm pr-0.5 transition-colors', active ? 'bg-accent-low' : 'hover:bg-control/60')}>
       {leading}
       <button
         type="button"
@@ -214,6 +220,7 @@ export function UserPresetRow<K extends PresetKind>({
           <span className="min-w-0 truncate text-2xs text-dim">{[detail, p.category].filter(Boolean).join(' · ')}</span>
         )}
       </button>
+      {extra}
       <StarButton on={p.favorite} name={p.name} onClick={() => void updatePreset(p.id, { favorite: !p.favorite })} />
       <Menu
         align="end"

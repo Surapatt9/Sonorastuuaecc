@@ -1,6 +1,7 @@
 import type { InstrumentState } from '@/model/types';
 import { CrystalInstrument } from './crystal';
 import { DrumInstrument } from './drums';
+import { LayeredInstrument } from './layered';
 import { getPreset, presetTrim, resolveParams } from './presets';
 import { ProInstrument } from './pro';
 import { SamplerInstrument } from './sampler';
@@ -13,7 +14,9 @@ export function createInstrument(ctx: BaseAudioContext, state: InstrumentState, 
   const db = trim ? presetTrim(p.id) : 0;
   const inst: Instrument =
     p.engine === 'sampler'
-      ? new SamplerInstrument(ctx, p.source!, { trimDb: db, cabinet: p.cabinet })
+      ? p.layers
+        ? new LayeredInstrument(ctx, p.source!, p.layers, { trimDb: db, cabinet: p.cabinet }, p.params)
+        : new SamplerInstrument(ctx, p.source!, { trimDb: db, cabinet: p.cabinet })
       : p.engine === 'drum'
         ? new DrumInstrument(ctx, p.source!, db)
         : p.engine === 'pro'

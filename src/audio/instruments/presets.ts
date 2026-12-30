@@ -3,8 +3,12 @@ import type { EffectInstance, EffectType, InstrumentState, Params } from '@/mode
 import { createEffect } from '../effects/defs';
 import trims from './preset-trims.json';
 import { GLASS_KEYS, GLASS_PRESETS } from './crystalPresets';
-import { proDefs } from './proParams';
+import { KEYBOARD_LIBRARY } from './keyboardLibrary';
+import { RECORDED_KEYS, SYNTH_KEYBOARDS } from './keyboardPresets';
+import type { Layer } from './layered';
+import { HOLD_HINT, proDefs } from './proParams';
 import { PRO_INIT, PRO_KEYS, PRO_PRESETS, type ProPreset } from './proPresets';
+import { isStereo } from './sampleBank';
 
 export type InstrumentCategory = 'keys' | 'glass' | 'drums' | 'bass' | 'guitar' | 'synth' | 'pro' | 'strings' | 'more';
 export const CATEGORIES: { id: InstrumentCategory; label: string }[] = [
@@ -28,6 +32,8 @@ export interface InstrumentPreset {
   /** sample set, kit or glass tone */
   source?: string;
   cabinet?: boolean;
+  /** more recordings that sound together with the first */
+  layers?: Layer[];
   params: Params;
   /** effects that are part of the sound */
   fx?: [type: EffectType, params: Params][];
@@ -58,6 +64,13 @@ const samplerDefs: ParamDef[] = [
   num('lfoRate', 'ความเร็วสั่น', 0.1, 14, 5, { unit: 'Hz', curve: 'log' }),
   num('glide', 'Glide', 0, 600, 0, { unit: 'ms', step: 1, hint: 'โน้ตที่เล่นต่อเนื่องกันจะไหลเข้าหากัน (Portamento)' }),
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
+  num('decay', 'Decay', 10, 200, 100, { unit: '%', step: 1, origin: 100, hint: 'เสียงจางเร็วหรือช้ากว่าที่อัดมา 100% คือตามจริง' }),
+  num('hold', 'Hold', 0, 100, 100, { unit: '%', step: 1, hint: HOLD_HINT }),
+  num('brightness', 'Brightness', 0, 100, 50, { origin: 50, step: 1, hint: 'ซ้ายหม่น ขวาเพิ่มประกาย' }),
+  num('resonance', 'Resonance', 0, 100, 0, { unit: '%', step: 1, hint: 'สายอื่นในตัวเครื่องสั่นกังวานตามโน้ตที่เล่น' }),
+  num('width', 'Stereo Width', 0, 150, 100, { unit: '%', step: 1, hint: '0% คือโมโน' }),
+  num('autopan', 'Auto Pan', 0, 100, 0, { unit: '%', step: 1, hint: 'เทรโมโลสเตอริโอ เสียงวิ่งซ้ายขวาตามความเร็วสั่น' }),
+  num('layer', 'เสียงซ้อน', 0, 100, 0, { unit: '%', step: 1, hint: 'ความดังของเสียงที่ซ้อนอยู่ข้างใต้' }),
 ];
 const WAVES: [string, string][] = [
   ['sine', 'Sine'],
@@ -114,6 +127,7 @@ const synthDefs: ParamDef[] = [
   num('glide', 'Glide', 0, 600, 0, { unit: 'ms', step: 1 }),
   num('dynamics', 'น้ำหนักมือ', 0, 150, 80, { unit: '%', step: 1 }),
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
+  num('hold', 'Hold', 0, 100, 100, { unit: '%', step: 1, hint: HOLD_HINT }),
 ];
 const drumDefs: ParamDef[] = [
   ...common,
@@ -138,6 +152,8 @@ const crystalDefs: ParamDef[] = [
   num('body', 'เนื้อเสียงต่ำ', -12, 12, 0, { unit: 'dB', step: 0.1, origin: 0 }),
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
   num('level', 'ความดัง', -24, 12, 0, { unit: 'dB', step: 0.1, origin: 0 }),
+  num('hold', 'Hold', 0, 100, 100, { unit: '%', step: 1, hint: HOLD_HINT }),
+  num('tone', 'Tone', 0, 100, 50, { origin: 50, step: 1, hint: 'ซ้ายทุ้มนุ่ม ขวาใสคม' }),
 ];
 export const ENGINE_PARAMS: Record<InstrumentPreset['engine'], ParamDef[]> = {
   sampler: samplerDefs,
@@ -146,6 +162,9 @@ export const ENGINE_PARAMS: Record<InstrumentPreset['engine'], ParamDef[]> = {
   drum: drumDefs,
   crystal: crystalDefs,
 };
+
+/** the settings of one sound: those of its engine, without the ones it has no use for */
+export const paramDefs = (p: InstrumentPreset): ParamDef[] => ENGINE_PARAMS[p.engine].filter((d) => d.key !== 'layer' || !!p.layers);
 
 /** how the synth's many controls are laid out on its panel */
 export const SYNTH_GROUPS: { title: string; keys: string[] }[] = [
@@ -166,7 +185,7 @@ export const SYNTH_GROUPS: { title: string; keys: string[] }[] = [
   },
   { title: 'Unison และ FM', keys: ['unison', 'spread', 'width', 'fmAmount', 'fmRatio', 'fmDecay', 'fmSustain'] },
   { title: 'Filter', keys: ['filterType', 'cutoff', 'resonance', 'envAmount', 'keytrack', 'fAttack', 'fDecay', 'fSustain'] },
-  { title: 'Envelope', keys: ['attack', 'decay', 'sustain', 'release', 'punch'] },
+  { title: 'Envelope', keys: ['attack', 'decay', 'sustain', 'hold', 'release', 'punch'] },
   { title: 'LFO และการเล่น', keys: ['lfoRate', 'vibrato', 'lfoFilter', 'tremolo', 'mono', 'glide', 'dynamics', 'transpose'] },
   { title: 'Output', keys: ['tone', 'body', 'drive', 'level'] },
 ];
@@ -206,7 +225,7 @@ const kit = (id: string, name: string, group: string, program: number, about: st
 sampler('grand-piano', 'Grand Piano', 'keys', 'Piano', 'grand-piano', { release: 260 }, 21, 108, 48, 0, 'แกรนด์เปียโนจริง สองระดับน้ำหนักมือ');
 sampler(
   'bright-piano',
-  'Bright Piano',
+  'Bright Piano Classic',
   'keys',
   'Piano',
   'grand-piano',
@@ -219,7 +238,7 @@ sampler(
 );
 sampler(
   'felt-piano',
-  'Felt Piano',
+  'Felt Piano Classic',
   'keys',
   'Piano',
   'grand-piano',
@@ -1014,7 +1033,7 @@ sampler(
 withFx('soft-piano', [['reverb', { space: 'hall', decay: 2.6, predelay: 12, damping: 60, mix: 20 }]]);
 sampler(
   'rhodes-piano',
-  'Rhodes Piano',
+  'Rhodes Electric Piano',
   'keys',
   'Electric',
   'rhodes-piano',
@@ -1028,7 +1047,7 @@ sampler(
 withFx('rhodes-piano', [['chorus', { rate: 0.55, depth: 28, delay: 11, width: 90, mix: 26 }]]);
 sampler(
   'wurlitzer-piano',
-  'Wurlitzer Piano',
+  'Wurlitzer',
   'keys',
   'Electric',
   'wurlitzer-piano',
@@ -1066,7 +1085,7 @@ sampler(
   7,
   'คลาวิเน็ต เด้งแบบฟังก์',
 );
-sampler('pipe-organ', 'Organ', 'keys', 'Organ', 'pipe-organ', { release: 420, dynamics: 0 }, 36, 96, 48, 19, 'ออร์แกนท่อในโบสถ์');
+sampler('pipe-organ', 'Pipe Organ', 'keys', 'Organ', 'pipe-organ', { release: 420, dynamics: 0 }, 36, 96, 48, 19, 'ออร์แกนท่อในโบสถ์');
 withFx('pipe-organ', [['reverb', { space: 'cathedral', decay: 4.2, predelay: 24, mix: 24 }]]);
 sampler(
   'hammond-organ',
@@ -1185,23 +1204,31 @@ withFx('ambient-guitar', [
   ['reverb', { space: 'cathedral', decay: 6, predelay: 30, mix: 42 }],
 ]);
 
+/* the rest of the keyboard library */
+for (const x of RECORDED_KEYS) P.push({ ...x, category: 'keys', engine: 'sampler' });
+for (const x of SYNTH_KEYBOARDS) pro(x, 'keys', x.id === 'space-keys' ? 'Cinematic' : 'Synth Keys');
+
 /** the sounds of the virtual keyboard, in the order they are offered */
-export const KEYBOARD_SOUNDS = [
-  'grand-piano',
-  'upright-piano',
-  'electric-piano',
-  'rhodes-piano',
-  'wurlitzer-piano',
-  'pipe-organ',
-  'hammond-organ',
-  'clavinet',
-  'synth-piano',
-  'soft-piano',
-  'digital-piano',
-  'stage-piano',
-];
+export const KEYBOARD_SOUNDS = KEYBOARD_LIBRARY.flatMap((c) => [...c.sounds, ...c.more]);
+{
+  // they are listed in the same order everywhere else
+  const keys = KEYBOARD_SOUNDS.map((id) => P.find((p) => p.id === id && p.category === 'keys')).filter((p) => !!p);
+  P.forEach((p, i) => {
+    if (p.category === 'keys') P[i] = keys.shift() ?? p;
+  });
+}
 /** the kits of the virtual drum set, in the order they are offered */
-export const DRUM_SETS = ['kit-studio', 'kit-rock', 'kit-pop', 'kit-club', 'kit-electronic', 'kit-hiphop', 'kit-vintage', 'kit-perc'];
+export const DRUM_SETS = [
+  'kit-studio',
+  'kit-rock',
+  'kit-pop',
+  'kit-club',
+  'kit-jazz',
+  'kit-electronic',
+  'kit-hiphop',
+  'kit-vintage',
+  'kit-perc',
+];
 
 export const PRESETS: readonly InstrumentPreset[] = P;
 const byId = new Map(P.map((p) => [p.id, p]));
@@ -1211,7 +1238,12 @@ export const presetsIn = (c: InstrumentCategory): InstrumentPreset[] => P.filter
 /** dB that brings every preset to the same loudness, measured by tests/calibrate */
 export const presetTrim = (id: string): number => (trims as Record<string, number>)[id] ?? 0;
 
-export const presetParams = (p: InstrumentPreset): Params => ({ ...defaults(ENGINE_PARAMS[p.engine]), ...p.params });
+export const presetParams = (p: InstrumentPreset): Params => ({
+  ...defaults(ENGINE_PARAMS[p.engine]),
+  // a recording in mono has no width of its own
+  ...(p.engine === 'sampler' && !isStereo(p.source!) ? { width: 0 } : {}),
+  ...p.params,
+});
 export const instrumentFromPreset = (id: string): InstrumentState => {
   const p = getPreset(id);
   return { presetId: p.id, params: presetParams(p) };

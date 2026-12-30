@@ -345,6 +345,31 @@ export class Performer {
     this.emit({ type: 'pedal', on });
   }
 
+  /**
+   * Another sound has taken the place of the one behind `t`. Keys that are down keep the sound they were struck with until
+   * they are let go; what only the pedal still held ends, and the new instrument learns where the wheels stand.
+   */
+  exchanged(t: Target): void {
+    const key = targetKey(t);
+    const over = this.sustained.filter((h) => h.target === key);
+    this.sustained = this.sustained.filter((h) => h.target !== key);
+    for (const h of over) this.end(h);
+    const w = this.wheels.get(key);
+    const inst = w && (w.pitch || w.mod) ? this.host.instrument(t) : null;
+    if (!w || !inst) return;
+    const range = this.host.state(t)?.params.bendRange;
+    if (w.pitch) inst.bend?.(w.pitch * (typeof range === 'number' ? range : BEND), this.ctx.currentTime);
+    if (w.mod) inst.wheel?.(w.mod, this.ctx.currentTime);
+  }
+  /** the same for a sound that belongs to no track, where the new one is a target of its own */
+  leave(t: Target): void {
+    const key = targetKey(t);
+    this.arps.get(key)?.stop();
+    this.arps.delete(key);
+    if (this.wheelOf('pitch', t)) this.wheel('pitch', 0, undefined, t);
+    this.exchanged(t);
+  }
+
   /** let go of every key, e.g. when the window loses focus; an arpeggio on hold plays on */
   releaseKeys(): void {
     for (const [id, h] of [...this.held]) this.noteOff(h.pitch, id.split('|')[0]);

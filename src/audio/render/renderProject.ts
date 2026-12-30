@@ -8,6 +8,7 @@ import { MixGraph } from '../engine/graph';
 import { Sequencer } from '../engine/sequencer';
 import { roomTail } from '../instruments/padStrip';
 import { crystalTail } from '../instruments/crystal';
+import { RACK_TAIL } from '../instruments/resonator';
 import { getPreset, resolveFx, resolveParams } from '../instruments/presets';
 
 export interface RenderOptions {
@@ -62,7 +63,9 @@ export function tailSeconds(p: Project): number {
     if (x.instrument) {
       const q = resolveParams(x.instrument);
       rel = effectTail(resolveFx(x.instrument), p.bpm) + roomTail(x.instrument.pads);
-      if (getPreset(x.instrument.presetId).engine === 'crystal') rel += crystalTail(q);
+      const { engine } = getPreset(x.instrument.presetId);
+      if (engine === 'crystal') rel += crystalTail(q);
+      else if (engine === 'sampler' && n(q, 'resonance')) rel += RACK_TAIL;
       rel += s(q, 'filterType') ? (n(q, 'release', 200) / 1000) * 1.4 : Math.max(2.5, (n(q, 'release', 250) / 1000) * 1.4);
     }
     t = Math.max(t, rel + effectTail(x.effects, p.bpm));

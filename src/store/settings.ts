@@ -44,6 +44,8 @@ export interface Settings {
   /** computer keys chosen for notes: semitones above the C of the octave → key code */
   noteKeys: Record<string, string>;
   faces: Faces;
+  /** px of a white key; 0 leaves it to the width of the keyboard */
+  keySize: number;
   /** what a touch on the neck of the guitar does */
   guitarMode: 'single' | 'chord' | 'strum';
   /** note names on the neck: those of the key, all, or none */
@@ -106,6 +108,7 @@ const DEFAULTS: Settings = {
   padNotes: {},
   noteKeys: {},
   faces: { drums: 'kit', bass: 'neck', guitar: 'neck' },
+  keySize: 0,
   guitarMode: 'single',
   neckNames: 'key',
   neckFrets: 0,

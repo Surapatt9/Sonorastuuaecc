@@ -12,7 +12,8 @@ import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
 import { Pop } from '@/ui/Overlay';
 import type { Tone } from '@/ui/tone';
-import { PianoKeys, PlayControls } from '../shared/Keyboard';
+import { PlayControls } from '../shared/Keyboard';
+import { PianoKeys } from '../shared/Piano';
 import { PlayOptions, PlayRow } from '../play/PlayBar';
 import { ParamControl, type Auto } from '../shared/ParamControls';
 import { EnvView, FilterView, LfoView, WaveView } from './graphs';
@@ -309,7 +310,7 @@ export function SynthControls({ src, columns }: { src: Source; columns: number }
           onEnd={src.end}
           className="h-24 rounded-sm bg-well"
         />
-        <Knobs c={c} keys={['attack', 'decay', 'sustain', 'release']} className="justify-center" />
+        <Knobs c={c} keys={['attack', 'decay', 'sustain', 'release', 'hold']} className="justify-center" />
       </Card>
       <Lfo i={1} c={c} />
       <Lfo i={2} c={c} />
@@ -335,7 +336,7 @@ export function SynthControls({ src, columns }: { src: Source; columns: number }
       >
         <Knobs
           c={c}
-          keys={['level', 'glide', 'voices', 'width', 'fm', 'fmEnv', 'dynamics', 'transpose', 'bendRange']}
+          keys={['level', 'tone', 'glide', 'voices', 'width', 'wide', 'fm', 'fmEnv', 'dynamics', 'transpose', 'bendRange']}
           className="justify-center"
         />
         <label className="flex items-center justify-between gap-2 text-xs text-dim">

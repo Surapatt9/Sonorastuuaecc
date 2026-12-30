@@ -1,6 +1,7 @@
 import type { InstrumentState, Track } from '@/model/types';
 import type { Instrument } from '../instruments/types';
 import { EffectChain } from './chain';
+import { Leaving } from './leaving';
 import { InstrumentUnit } from './unit';
 
 /**
@@ -14,6 +15,7 @@ export class Booth {
   private readonly monitor: GainNode;
   private readonly chain: EffectChain;
   private unit: InstrumentUnit;
+  private readonly leaving: Leaving;
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -28,6 +30,7 @@ export class Booth {
     this.chain = new EffectChain(ctx, true, () => {});
     this.chain.output.connect(this.output).connect(this.monitor).connect(to);
     this.chain.sync(track.effects, bpm);
+    this.leaving = new Leaving(ctx, true);
     this.unit = this.build(track.instrument);
   }
   private build(state: InstrumentState): InstrumentUnit {
@@ -54,10 +57,12 @@ export class Booth {
       this.unit.sync(t.instrument, bpm);
       return;
     }
-    const old = this.unit;
+    this.leaving.add(this.unit);
     this.unit = this.build(t.instrument);
-    old.instrument.stopAll(this.ctx.currentTime);
-    setTimeout(() => old.dispose(), 120);
+  }
+  stopNotes(t: number): void {
+    this.instrument.stopAll(t);
+    this.leaving.stopAll(t);
   }
   automate(kind: string, a: string, b: string, value: number, at: number, own: number, jump: boolean): void {
     if (kind === 'pitch') this.instrument.bend?.(value, at, 1, jump);
@@ -68,6 +73,7 @@ export class Booth {
   }
   dispose(): void {
     this.unit.dispose();
+    this.leaving.dispose();
     this.chain.dispose();
     this.output.disconnect();
     this.monitor.disconnect();
