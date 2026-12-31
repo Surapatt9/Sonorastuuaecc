@@ -149,7 +149,8 @@ function connect(e: AudioEngine): void {
     clearTimeout(timer);
     if (document.hidden)
       timer = setTimeout(() => {
-        if (!e.transport.rolling && !e.click.running && !e.player.playing && !useUi.getState().armed.length && e.ctx.state === 'running') {
+        const busy = e.transport.rolling || e.click.running || e.player.playing || e.inputs.inUse || useUi.getState().armed.length > 0;
+        if (!busy && e.ctx.state === 'running') {
           idle = true;
           void e.ctx.suspend();
         }

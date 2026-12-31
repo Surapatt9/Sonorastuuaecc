@@ -52,8 +52,8 @@ export class Preview {
     return i.instrument;
   }
 
-  /** play a list of notes: [seconds, pitch, velocity, duration] */
-  async phrase(state: InstrumentState, notes: [number, number, number, number][], key: string): Promise<void> {
+  /** play a list of notes: [seconds, pitch, velocity, duration]; `bend` moves all of them by parts of a semitone */
+  async phrase(state: InstrumentState, notes: [number, number, number, number][], key: string, bend = 0): Promise<void> {
     this.stop();
     const inst = this.instrument(state);
     this.playingKey = key;
@@ -67,6 +67,10 @@ export class Preview {
     }
     if (this.playingKey !== key) return;
     const t = this.ctx.currentTime + 0.05;
+    if (bend && inst.bend) {
+      inst.bend(bend, this.ctx.currentTime, 0, true);
+      this.bent = inst;
+    }
     let end = 0;
     for (const [at, pitch, vel, dur] of notes) {
       inst.play(pitch, vel, t + at, dur);
@@ -76,6 +80,7 @@ export class Preview {
       setTimeout(
         () => {
           if (this.playingKey === key) {
+            this.straighten();
             this.playingKey = null;
             this.emit();
           }
@@ -83,6 +88,12 @@ export class Preview {
         end * 1000 + 250,
       ),
     );
+  }
+  private bent: Instrument | null = null;
+  /** the same instrument is played by hand too, and there it is in tune with the rest */
+  private straighten(): void {
+    this.bent?.bend?.(0, this.ctx.currentTime, 0, true);
+    this.bent = null;
   }
   private playingKey: string | null = null;
   /** key of the sound being auditioned */
@@ -123,6 +134,7 @@ export class Preview {
     if (this.playingKey) {
       for (const i of this.cache.values()) i.instrument.stopAll(t);
       this.playingKey = null;
+      this.straighten();
       this.emit();
     }
     if (this.source) {

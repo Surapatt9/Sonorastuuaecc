@@ -167,6 +167,7 @@ test('the header leads to every page', async ({ page }) => {
     ['เซตลิสต์', 'setlists'],
     ['คลังเพลง', 'songs'],
     ['Metronome', 'metronome'],
+    ['Tuner', 'tuner'],
     ['คลังเครื่องดนตรี', 'library'],
   ] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();

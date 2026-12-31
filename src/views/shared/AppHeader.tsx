@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Drum,
   FolderOpen,
+  Gauge,
   Gem,
   Guitar,
   Library,
@@ -48,6 +49,7 @@ const PLAY: Link[] = [
 ];
 const MORE: Link[] = [
   { page: 'metronome', label: 'Metronome', icon: Metronome, tone: 'brand' },
+  { page: 'tuner', label: 'Tuner', icon: Gauge, tone: 'brand' },
   { page: 'library', label: 'คลังเครื่องดนตรี', icon: Library, tone: 'more' },
 ];
 const onResize = (l: () => void): (() => void) => {
@@ -73,7 +75,7 @@ export function AppHeader() {
   const song = useProject((s) => s.project);
   const wide = useSyncExternalStore(
     onResize,
-    () => window.innerWidth >= 900,
+    () => window.innerWidth >= 980,
     () => true,
   );
   const here = [...SONGS, ...PLAY, ...MORE].find((p) => p.page === page || p.inside?.includes(page)) ?? SONGS[0];

@@ -4,9 +4,9 @@ import { dirname, join, relative } from 'node:path';
 
 const SEARCH = [
   'Online music studio (digital audio workstation, DAW) in Thai that runs in the browser.',
-  'Virtual keyboard with a library of 61 pianos, organs, bells and synths, drum kit with step sequencer, bass, guitar, three-oscillator synthesizer, metronome, piano roll, audio and MIDI recording, multitrack timeline, automation, mixer, effects, mastering with 8 presets and reference matching, and export to WAV, MP3, FLAC or MIDI.',
+  'Virtual keyboard with a library of 61 pianos, organs, bells and synths, drum kit with step sequencer, bass, guitar, three-oscillator synthesizer, metronome, tuner, piano roll, audio and MIDI recording, multitrack timeline, automation, mixer, effects, mastering with 8 presets and reference matching, and export to WAV, MP3, FLAC or MIDI.',
   'Song database and setlist manager for rehearsals and live shows.',
-  'Dark graphite interface with turquoise accents.',
+  'Dark interface with turquoise accents.',
   'โปรแกรมทำเพลงออนไลน์ อัดเสียงร้อง ทำบีต ซินธิไซเซอร์ จัดเซตลิสต์วง',
 ].join(' ');
 if (SEARCH.length >= 600) throw new Error(`description too long: ${SEARCH.length}`);

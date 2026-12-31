@@ -70,6 +70,13 @@ export interface Settings {
   instrumentRecord: 'midi' | 'audio';
   /** hear an instrument while its sound is recorded */
   monitorInstruments: boolean;
+  /** what the tuner listens to: a range by its name, or `own` with the two ends below, in Hz */
+  tunerRange: string;
+  tunerLow: number;
+  tunerHigh: number;
+  /** Hz of A4 */
+  tunerPitch: number;
+  tunerDevice: string;
   inputProcessing: boolean;
   inputDevice: string;
   inputDeviceLabel: string;
@@ -122,6 +129,11 @@ const DEFAULTS: Settings = {
   bufferSize: 0,
   instrumentRecord: 'midi',
   monitorInstruments: true,
+  tunerRange: 'all',
+  tunerLow: 80,
+  tunerHigh: 640,
+  tunerPitch: 440,
+  tunerDevice: '',
   inputProcessing: false,
   inputDevice: '',
   inputDeviceLabel: '',

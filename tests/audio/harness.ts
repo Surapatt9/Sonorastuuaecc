@@ -43,6 +43,9 @@ import { MasterPlayer } from '@/audio/master/player';
 import { resolve } from '@/audio/master/resolve';
 import { analyze } from '@/audio/master/analyze';
 import { defaultSettings, newMastering } from '@/model/mastering';
+import { TunerEar } from '@/audio/tuner/ear';
+import { hzToNote } from '@/audio/dsp/tuning';
+import { rangeOf, TUNER_RANGES } from '@/model/tuning';
 
 const api = {
   Arpeggiator,
@@ -100,6 +103,10 @@ const api = {
   defaultSettings,
   newMastering,
   MixGraph,
+  TunerEar,
+  hzToNote,
+  rangeOf,
+  TUNER_RANGES,
 };
 export type Harness = typeof api;
 (globalThis as unknown as { H: Harness }).H = api;

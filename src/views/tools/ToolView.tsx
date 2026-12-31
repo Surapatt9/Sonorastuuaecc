@@ -6,6 +6,7 @@ import { KeyboardTool } from './KeyboardTool';
 import { MetronomeTool } from './MetronomeTool';
 import { SetlistTool } from './SetlistTool';
 import { SynthTool } from './SynthTool';
+import { TunerTool } from './TunerTool';
 
 /** the same tool on a page, in a floating window, at the edge of the studio or in a window of the browser */
 export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
@@ -22,6 +23,8 @@ export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
       return <DrumTool page={page} />;
     case 'metronome':
       return <MetronomeTool />;
+    case 'tuner':
+      return <TunerTool />;
     case 'setlist':
       return <SetlistTool />;
   }

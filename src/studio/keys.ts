@@ -14,6 +14,7 @@ import { liveKit } from './liveKit';
 import { typedNote } from './noteKeys';
 import { typedPad } from './padKeys';
 import { toggleClick } from './metronome';
+import { toggleTuner } from './tuner';
 import { go, isToolPage, pageNow } from './route';
 import { flushSave, saveByHand } from './session';
 import { stageStep } from './songLink';
@@ -411,6 +412,7 @@ function toolKeys(e: KeyboardEvent): boolean {
   if (e.altKey) return false;
   if (e.code === 'Space') {
     if (getProject() && pageNow() !== 'metronome') togglePlay();
+    else if (pageNow() === 'tuner') toggleTuner();
     else void toggleClick();
     return true;
   }

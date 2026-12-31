@@ -1,7 +1,20 @@
 import { useSyncExternalStore } from 'react';
 
 const WITH_ID = ['studio', 'master', 'export', 'setlist', 'song', 'stage'] as const;
-const PLAIN = ['projects', 'library', 'keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome', 'setlists', 'songs'] as const;
+const PLAIN = [
+  'projects',
+  'library',
+  'keys',
+  'glass',
+  'synth',
+  'drums',
+  'bass',
+  'guitar',
+  'metronome',
+  'tuner',
+  'setlists',
+  'songs',
+] as const;
 export type Route =
   { [P in (typeof WITH_ID)[number]]: { page: P; id: string } }[(typeof WITH_ID)[number]] | { page: (typeof PLAIN)[number] };
 export type Page = Route['page'];

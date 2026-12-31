@@ -150,6 +150,8 @@ let saveFirst: () => Promise<void> = async () => {};
 export const beforePermission = (f: () => Promise<void>): void => {
   saveFirst = f;
 };
+/** the page may be loaded again once the microphone was allowed; nothing that was changed is lost then */
+export const saveBeforePermission = (): Promise<void> => saveFirst();
 let watching = false;
 function watch(): void {
   if (watching) return;

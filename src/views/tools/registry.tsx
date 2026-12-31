@@ -1,5 +1,5 @@
 import { DRUM_SETS, KEYBOARD_SOUNDS } from '@/audio/instruments/presets';
-import { AudioLines, Drum, Gem, Guitar, ListOrdered, Metronome, Piano } from 'lucide-react';
+import { AudioLines, Drum, Gauge, Gem, Guitar, ListOrdered, Metronome, Piano } from 'lucide-react';
 import { BassClef } from '@/ui/icons';
 import type { Page } from '@/studio/route';
 import type { SourceKind } from '@/studio/sources';
@@ -64,6 +64,7 @@ export const TOOLS: ToolInfo[] = [
     source: 'guitar',
   },
   { id: 'metronome', label: 'Metronome', about: 'จังหวะเคาะ Tap Tempo และนับเข้าเพลง', page: 'metronome', icon: Metronome, tone: 'brand' },
+  { id: 'tuner', label: 'Tuner', about: 'จูนเสียงจากไมค์ บอกโน้ต และเลือกย่านความถี่', page: 'tuner', icon: Gauge, tone: 'brand' },
   { id: 'setlist', label: 'Setlist', about: 'ลำดับเพลงของวง', page: 'setlists', icon: ListOrdered, tone: 'voice' },
 ];
 export const toolInfo = (id: ToolId): ToolInfo => TOOLS.find((t) => t.id === id)!;

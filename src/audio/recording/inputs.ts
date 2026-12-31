@@ -105,6 +105,10 @@ export class InputManager {
     this.emit();
   }
 
+  /** is any microphone open? */
+  get inUse(): boolean {
+    return this.open.size > 0;
+  }
   private key(id: string): string {
     return `${id}|${this.processing}`;
   }
@@ -162,7 +166,7 @@ export class InputManager {
         released = true;
         if (--d.users > 0) return;
         // closing the device also turns off the browser's recording light
-        this.open.delete(key);
+        if (this.open.get(key) === p) this.open.delete(key);
         d.stream.getTracks().forEach((t) => {
           t.onended = null;
           t.stop();

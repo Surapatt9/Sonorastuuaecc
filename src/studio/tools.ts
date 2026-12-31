@@ -9,6 +9,7 @@ const PAGE: Record<ToolId, Route> = {
   bass: { page: 'bass' },
   guitar: { page: 'guitar' },
   metronome: { page: 'metronome' },
+  tuner: { page: 'tuner' },
   setlist: { page: 'setlists' },
 };
 export const openToolPage = (id: ToolId): void => go(PAGE[id]);

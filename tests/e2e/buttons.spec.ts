@@ -232,6 +232,7 @@ for (const [name, tool] of [
   ['Virtual Bass', /^Virtual Bass/],
   ['Virtual Guitar', /^Virtual Guitar/],
   ['Metronome', /^Metronome/],
+  ['Tuner', /^Tuner/],
   ['Setlist', /^Setlist/],
 ] as const)
   studio(
@@ -264,7 +265,7 @@ const alone = (title: string, hash: string, scope: string, except: RegExp): void
     };
     await audit(page, scope, reset, except);
   });
-for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome'])
+for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome', 'tuner'])
   alone(`page #${hash} without a song`, hash, 'body', hash === 'keys' ? SOUNDS : LEAVE);
 for (const c of KEYBOARD_LIBRARY) alone(`keyboard library, ${c.label}`, 'keys', `[aria-label="เสียงคีย์บอร์ด ${c.label}"]`, LEAVE);
 test('pages of the band, empty', async ({ page }) => {

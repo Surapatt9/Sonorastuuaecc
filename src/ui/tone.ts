@@ -10,6 +10,7 @@ export type Tone = InstrumentCategory | 'voice' | 'fire' | 'brand';
 export const PAGE_TONE: Partial<Record<Page, Tone>> = {
   projects: 'brand',
   metronome: 'brand',
+  tuner: 'brand',
   export: 'brand',
   master: 'brand',
   keys: 'keys',
