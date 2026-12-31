@@ -129,6 +129,11 @@ export class ProInstrument implements Instrument {
     return Math.max(0, t) * this.ctx.sampleRate;
   }
 
+  /** recordings that belong to the sound come in here: they share its level, its tone and its width */
+  get input(): AudioNode {
+    return this.gain;
+  }
+  private readonly voices = new Set<Voice>();
   get activeVoices(): number {
     return this.sounding;
   }
@@ -173,6 +178,9 @@ export class ProInstrument implements Instrument {
         voice.endAt = end + 0.01;
       },
     };
+    const now = this.ctx.currentTime;
+    if (this.voices.size > 64) for (const v of this.voices) if (v.endAt < now) this.voices.delete(v);
+    this.voices.add(voice);
     return voice;
   }
 
@@ -198,6 +206,8 @@ export class ProInstrument implements Instrument {
   stopAll(t: number): void {
     this.cancelFrom(t);
     this.push([this.frame(t), EV.stop, 0, 0, 0, 0]);
+    for (const v of this.voices) v.endAt = Math.min(v.endAt, t + 0.01);
+    this.voices.clear();
   }
   cancelFrom(t: number): void {
     this.flush();

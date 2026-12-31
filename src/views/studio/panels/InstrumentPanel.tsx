@@ -7,7 +7,6 @@ import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary'
 import {
   CATEGORIES,
   getPreset,
-  instrumentFromPreset,
   paramDefs,
   presetsIn,
   resolveParams,
@@ -17,7 +16,9 @@ import {
 import { num, type NumberParam, type ParamDef } from '@/model/params';
 import type { InstrumentState, PadState, ParamValue, Project, Track } from '@/model/types';
 import type { UserPreset } from '@/model/userPresets';
-import { kept, setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
+import { ChordPad } from '../../play/PadChords';
+import { FadeButtons, HoldButton } from '../../tools/PadTool';
+import { exchanged, setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
 import { getEngine } from '@/studio/engine';
 import { fitsPreset } from '@/studio/insert';
 import { kindOf, trackSource, type Source } from '@/studio/sources';
@@ -375,16 +376,18 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
   const { state, preset } = src;
   const drum = preset.engine === 'drum';
   const remote = track.type === 'midi' && track.midiOut?.type !== 'internal';
-  if (preset.engine === 'pro' && !remote) return <SynthPanel project={project} track={track} src={src} />;
+  const synthPad = preset.category === 'pad' && !remote;
+  if (preset.engine === 'pro' && !remote && !synthPad) return <SynthPanel project={project} track={track} src={src} />;
   const change = (k: string, v: ParamValue): void => src.set({ [k]: v });
   // the keys take what the bar and one row of knobs leave; in a high panel the knobs may have more rows
   const keysHeight = Math.min(256, Math.max(88, h - 192));
   const rows = Math.floor((h - 66 - keysHeight + 8) / CARD_ROW);
-  const knobs = isKeyboard(preset) ? (
-    <SoundPanel src={src} rows={rows} />
-  ) : (
-    <InstrumentKnobs state={state} onChange={change} onEnd={endGesture} auto={{ track, prefix: 'inst' }} />
-  );
+  const knobs =
+    isKeyboard(preset) || synthPad ? (
+      <SoundPanel src={src} rows={rows} />
+    ) : (
+      <InstrumentKnobs state={state} onChange={change} onEnd={endGesture} auto={{ track, prefix: 'inst' }} />
+    );
   const pads = drum ? kitOf(preset.source!, state.gear).pads : [];
   const note = pads.some((p) => p.note === pad && !p.off) ? pad! : (pads[0]?.note ?? 36);
   const full = w >= 900 && h >= 420;
@@ -412,7 +415,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
               look="quiet"
               icon={<RotateCcw size={13} />}
               className="-ml-2.5"
-              onClick={() => setInstrumentState(track.id, { ...instrumentFromPreset(preset.id), ...kept(state, preset.id) })}
+              onClick={() => setInstrumentState(track.id, exchanged(state, preset.id))}
             >
               คืนค่าเดิมของ {preset.name}
             </Button>
@@ -426,6 +429,8 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
           {fretted && <NeckBar kind={fretted} />}
           {!(compact && drum) && <PlayControls drum={drum} plain />}
           {!drum && !remote && <SustainButton />}
+          {synthPad && <HoldButton />}
+          {synthPad && <FadeButtons />}
           {learning ? (
             <KeyLearning box={box} to={src.to} onDone={() => learn(false)} />
           ) : drum || remote ? (
@@ -498,6 +503,11 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
         {fretted && mode !== 'single' && (
           <ChordBar to={src.to} songKey={project.key} mode={mode} narrow={tight} className="shrink-0 bg-panel px-3 pb-2" />
         )}
+        {synthPad && h >= 300 && (
+          <div className="shrink-0 px-3 pb-2">
+            <ChordPad />
+          </div>
+        )}
         {!drum && !(slim && showKnobs) && (
           <div
             className={clsx(
@@ -512,7 +522,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
             )}
             style={!fretted && showKnobs && !compact ? { height: keysHeight } : undefined}
           >
-            {!remote && !(fretted && tight) && <Wheels to={src.to} />}
+            {!remote && !(fretted && tight) && <Wheels to={src.to} expression={synthPad} />}
             {remote ? (
               <PianoKeys preset={preset} songKey={project.key} className="h-full min-w-0 flex-1" />
             ) : (

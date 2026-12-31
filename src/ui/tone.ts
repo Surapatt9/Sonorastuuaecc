@@ -15,6 +15,7 @@ export const PAGE_TONE: Partial<Record<Page, Tone>> = {
   master: 'brand',
   keys: 'keys',
   glass: 'glass',
+  pad: 'pad',
   synth: 'pro',
   drums: 'drums',
   bass: 'bass',

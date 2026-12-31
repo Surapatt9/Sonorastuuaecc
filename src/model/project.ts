@@ -58,6 +58,7 @@ const FAMILY_COLOR: Record<InstrumentCategory, string> = {
   guitar: '#d3ac3d',
   synth: '#b590ee',
   pro: '#d986d3',
+  pad: '#ee8a7c',
   strings: '#ea82a8',
   more: '#a9ba4f',
 };

@@ -26,6 +26,8 @@ export interface ArpClock {
   /** the song is moving: steps fall on its grid */
   rolling(): boolean;
   beatAt(time: number): number;
+  /** when the song begins to move; a count-in may come first */
+  begins?(): number;
 }
 const AHEAD = 0.1;
 export interface ArpNote {

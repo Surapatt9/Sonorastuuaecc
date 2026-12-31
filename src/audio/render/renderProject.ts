@@ -37,11 +37,13 @@ function effectTail(fx: EffectInstance[], bpm: number): number {
   for (const e of fx) {
     if (!e.enabled) continue;
     if (e.type === 'reverb') t += n(e.params, 'decay', 1.8) * 1.15 + 0.3;
+    // the voices of a shimmer go through two rooms, one after the other
+    if (e.type === 'shimmer') t += n(e.params, 'decay', 4.5) * 1.8 + 0.4;
     if (e.type === 'delay') {
       const fb = Math.min(0.95, n(e.params, 'feedback', 35) / 100);
       t += delaySeconds(e.params, bpm) * (1 + (fb > 0.02 ? Math.log(0.0006) / Math.log(fb) : 1));
     }
-    if (e.type === 'chorus' || e.type === 'phaser' || e.type === 'flanger') t += 0.3;
+    if (e.type === 'chorus' || e.type === 'phaser' || e.type === 'flanger' || e.type === 'ensemble') t += 0.3;
     if (e.type === 'pitch' || e.type === 'harmony') t += 0.1;
   }
   return t;

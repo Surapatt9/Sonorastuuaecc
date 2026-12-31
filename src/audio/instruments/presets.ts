@@ -6,11 +6,12 @@ import { GLASS_KEYS, GLASS_PRESETS } from './crystalPresets';
 import { KEYBOARD_LIBRARY } from './keyboardLibrary';
 import { RECORDED_KEYS, SYNTH_KEYBOARDS } from './keyboardPresets';
 import type { Layer } from './layered';
+import { PAD_LIBRARY } from './padPresets';
 import { HOLD_HINT, proDefs } from './proParams';
 import { PRO_INIT, PRO_KEYS, PRO_PRESETS, type ProPreset } from './proPresets';
 import { isStereo } from './sampleBank';
 
-export type InstrumentCategory = 'keys' | 'glass' | 'drums' | 'bass' | 'guitar' | 'synth' | 'pro' | 'strings' | 'more';
+export type InstrumentCategory = 'keys' | 'glass' | 'drums' | 'bass' | 'guitar' | 'synth' | 'pro' | 'pad' | 'strings' | 'more';
 export const CATEGORIES: { id: InstrumentCategory; label: string }[] = [
   { id: 'keys', label: 'เปียโนและคีย์บอร์ด' },
   { id: 'glass', label: 'Glass & Crystal Keys' },
@@ -19,6 +20,7 @@ export const CATEGORIES: { id: InstrumentCategory; label: string }[] = [
   { id: 'guitar', label: 'กีตาร์' },
   { id: 'synth', label: 'ซินธิไซเซอร์' },
   { id: 'pro', label: 'SONORA Pro Synth' },
+  { id: 'pad', label: 'Synth Pad' },
   { id: 'strings', label: 'เครื่องสาย' },
   { id: 'more', label: 'เครื่องเป่าและอื่น ๆ' },
 ];
@@ -1208,6 +1210,10 @@ withFx('ambient-guitar', [
 for (const x of RECORDED_KEYS) P.push({ ...x, category: 'keys', engine: 'sampler' });
 for (const x of SYNTH_KEYBOARDS) pro(x, 'keys', x.id === 'space-keys' ? 'Cinematic' : 'Synth Keys');
 
+/* pads that are held under a song */
+for (const f of PAD_LIBRARY)
+  for (const x of f.sounds) P.push({ ...x, category: 'pad', group: f.label, engine: 'pro', low: 24, high: 96, home: 48 });
+
 /** the sounds of the virtual keyboard, in the order they are offered */
 export const KEYBOARD_SOUNDS = KEYBOARD_LIBRARY.flatMap((c) => [...c.sounds, ...c.more]);
 {
@@ -1250,13 +1256,19 @@ export const instrumentFromPreset = (id: string): InstrumentState => {
 };
 /** settings of a stored instrument, completed with defaults added in newer versions */
 export const resolveParams = (i: InstrumentState): Params => ({ ...presetParams(getPreset(i.presetId)), ...i.params });
+/** pads have a place for a hall beside the one for the other rooms */
+const ownFxId = (presetId: string, type: EffectType, params: Params): string =>
+  type === 'reverb' && params.space === 'hall' && getPreset(presetId).category === 'pad' ? 'own-hall' : `own-${type}`;
 const builtIn = new Map<string, EffectInstance[]>();
 /** effects of the sound itself: the user's version, or the ones its preset comes with */
 export function resolveFx(i: InstrumentState): EffectInstance[] {
   if (i.fx) return i.fx;
   let fx = builtIn.get(i.presetId);
   if (!fx) {
-    fx = (getPreset(i.presetId).fx ?? []).map(([type, params]) => ({ ...createEffect(type, params), id: `own-${type}` }));
+    fx = (getPreset(i.presetId).fx ?? []).map(([type, params]) => ({
+      ...createEffect(type, params),
+      id: ownFxId(i.presetId, type, params),
+    }));
     builtIn.set(i.presetId, fx);
   }
   return fx;

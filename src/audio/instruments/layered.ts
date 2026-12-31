@@ -3,7 +3,7 @@ import type { Params } from '@/model/types';
 import { write } from '../automate';
 import { SamplerInstrument, type SamplerOptions } from './sampler';
 import { RAMP } from './toneStage';
-import type { Instrument, Voice } from './types';
+import { joined, type Instrument, type Voice } from './types';
 
 /** a second recording that is played together with the main one */
 export interface Layer {
@@ -76,17 +76,10 @@ export class LayeredInstrument implements Instrument {
   }
 
   play(pitch: number, velocity: number, when: number, duration: number | null): Voice | null {
-    const voices = this.all.map((x) => x.play(pitch, velocity, when, duration)).filter((v): v is Voice => !!v);
-    if (voices.length < 2) return voices[0] ?? null;
-    return {
+    return joined(
       pitch,
-      startAt: voices[0].startAt,
-      get endAt() {
-        return Math.max(...voices.map((v) => v.endAt));
-      },
-      release: (t) => voices.forEach((v) => v.release(t)),
-      kill: (t) => voices.forEach((v) => v.kill(t)),
-    };
+      this.all.map((x) => x.play(pitch, velocity, when, duration)),
+    );
   }
 
   bend(semitones: number, at: number, slot: 0 | 1 = 0, jump = false): void {

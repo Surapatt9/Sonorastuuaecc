@@ -21,13 +21,13 @@ test('every instrument has a colour of its own, and leaves nothing of it behind'
   await home(page);
   const brand = await signal(page.locator('html'));
   const seen = new Map<string, string>();
-  for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'songs', 'setlists']) {
+  for (const hash of ['keys', 'glass', 'synth', 'pad', 'drums', 'bass', 'guitar', 'songs', 'setlists']) {
     const root = await show(page, hash);
     await expect(root).toHaveAttribute('data-tone', /./);
     await expect.poll(() => signal(root)).not.toBe([...seen.values()].at(-1) ?? brand);
     seen.set(hash, await signal(root));
   }
-  expect(new Set([...seen.values(), brand]).size).toBe(9);
+  expect(new Set([...seen.values(), brand]).size).toBe(10);
   // the menu shows the colours of the pages it leads to
   await page.getByRole('button', { name: 'เครื่องดนตรี', exact: true }).click();
   for (const [name, hash] of [
@@ -93,7 +93,7 @@ test('text is readable on every colour', async ({ page }) => {
       return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
     };
     const out: string[] = [];
-    const tones = ['brand', 'keys', 'glass', 'drums', 'bass', 'guitar', 'synth', 'pro', 'strings', 'more', 'voice', 'fire'];
+    const tones = ['brand', 'keys', 'glass', 'drums', 'bass', 'guitar', 'synth', 'pad', 'pro', 'strings', 'more', 'voice', 'fire'];
     const tracks = [
       '#ee8a7c',
       '#e79a55',

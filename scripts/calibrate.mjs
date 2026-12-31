@@ -25,11 +25,12 @@ async function measure([part, parts, only]) {
           ? 'bass'
           : p.group === 'FX'
             ? 'fx'
-            : CHORDS.has(p.group) && !['pizzicato', 'chip', 'fm-bell', 'synth-lead'].includes(p.id)
+            : (p.category === 'pad' || CHORDS.has(p.group)) && !['pizzicato', 'chip', 'fm-bell', 'synth-lead'].includes(p.id)
               ? 'chords'
               : 'melody';
-    const slow = (['Pad', 'Ambient', 'Ensemble', 'เสียงร้อง'].includes(p.group) && p.id !== 'pizzicato') || p.id === 'synth-pad';
-    const step = style === 'fx' ? 5 : slow ? 2 : 0.5;
+    const pad = p.category === 'pad';
+    const slow = pad || (['Pad', 'Ambient', 'Ensemble', 'เสียงร้อง'].includes(p.group) && p.id !== 'pizzicato') || p.id === 'synth-pad';
+    const step = style === 'fx' ? 5 : pad ? 4 : slow ? 2 : 0.5;
     const n = style === 'fx' ? 1 : slow ? 3 : 8;
     const take = async (trim) => {
       const ctx = new OfflineAudioContext(2, RATE * (n * step + 1), RATE);

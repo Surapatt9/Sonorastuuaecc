@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { familyOf } from '@/audio/instruments/keyboardLibrary';
 import { instrumentFromPreset } from '@/audio/instruments/presets';
 import type { InstrumentState } from '@/model/types';
-import { kept } from '@/studio/actions/tracks';
+import { exchanged } from '@/studio/actions/tracks';
 import { go } from '@/studio/route';
 import { intoSynth, useSource, type Source } from '@/studio/sources';
 import { openTool } from '@/studio/tools';
@@ -30,7 +30,7 @@ export function touched(s: InstrumentState): boolean {
 }
 export function ResetSound({ src, small }: { src: Source; /** without its name, where a row must not grow */ small?: boolean }) {
   if (!touched(src.state)) return null;
-  const run = (): void => src.load({ ...instrumentFromPreset(src.preset.id), ...kept(src.state, src.preset.id) }, 'คืนค่าเดิมของเสียง');
+  const run = (): void => src.load(exchanged(src.state, src.preset.id), 'คืนค่าเดิมของเสียง');
   return small ? (
     <IconButton label="คืนค่าเดิม" onClick={run}>
       <RotateCcw size={15} />

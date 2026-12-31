@@ -92,6 +92,8 @@ export function controlLabel(p: InstrumentPreset, param: string): string | undef
   });
   return c && NAMES.get(c.id);
 }
+/** what else can be set on a pad without opening the synth */
+export const PAD_CONTROLS = ['layer', 'envAmount', 'fAttack', 'tone', 'drive', 'dynamics', 'glide', 'transpose'];
 /** settings of one engine that are only useful now and then, in the order they are shown */
 export const MORE_CONTROLS: Record<InstrumentPreset['engine'], string[]> = {
   sampler: ['layer', 'drive', 'body', 'tremolo', 'autopan', 'lfoRate', 'vibrato', 'glide', 'transpose'],

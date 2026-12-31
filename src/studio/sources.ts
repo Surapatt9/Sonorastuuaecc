@@ -1,18 +1,19 @@
-import { produce, type Draft } from 'immer';
+import { current, isDraft, produce, type Draft } from 'immer';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { Target } from '@/audio/engine/performer';
 import { familyOf } from '@/audio/instruments/keyboardLibrary';
 import { DRUM_SETS, getPreset, instrumentFromPreset, resolveFx, resolveParams, type InstrumentPreset } from '@/audio/instruments/presets';
 import { DEFAULT_ARP } from '@/model/userPresets';
-import type { ArpState, EffectInstance, Id, InstrumentState, PadState, Params, Project, Track } from '@/model/types';
+import { DEFAULT_PAD } from '@/model/chords';
+import type { ArpState, EffectInstance, Id, InstrumentState, PadPlay, PadStack, PadState, Params, Project, Track } from '@/model/types';
 import { edit, endGesture, useProject } from '@/store/project';
 import { setUi, useUi } from '@/store/ui';
-import { kept, setInstrument } from './actions/tracks';
+import { exchanged, kept, paced, setInstrument } from './actions/tracks';
 import { engineNow, getEngine, playSound } from './engine';
 
 /** The virtual instruments, and the track of the song each one plays. */
-export type SourceKind = 'keys' | 'glass' | 'synth' | 'drums' | 'bass' | 'guitar';
+export type SourceKind = 'keys' | 'glass' | 'synth' | 'drums' | 'bass' | 'guitar' | 'pad';
 
 /** One instrument with everything a panel can do to it, no matter whether it belongs to a track or is only being tried. */
 export interface Source {
@@ -24,6 +25,9 @@ export interface Source {
   params: Params;
   fx: readonly EffectInstance[];
   arp: ArpState;
+  /** how a pad accompanies the song */
+  play: PadPlay;
+  stack: PadStack;
   to: Target;
   pick(presetId: string): void;
   /** replace the whole sound, e.g. with a preset of the user */
@@ -34,6 +38,8 @@ export interface Source {
   setGear(label: string, gear: Record<string, boolean>): void;
   setFx(label: string, recipe: (fx: EffectInstance[]) => void, merge?: string): void;
   setArp(patch: Partial<ArpState>): void;
+  setPlay(label: string, patch: Partial<PadPlay>, merge?: string): void;
+  setStack(label: string, stack: PadStack, merge?: string): void;
   /** a drag is over: the next change is a new step of undo */
   end(): void;
 }
@@ -56,6 +62,8 @@ export function makeSource(
     params: resolveParams(state),
     fx: resolveFx(state),
     arp: { ...DEFAULT_ARP, ...state.arp },
+    play: { ...DEFAULT_PAD, ...state.pad },
+    stack: state.stack ?? { on: false, layers: [] },
     to,
     pick,
     load,
@@ -91,10 +99,28 @@ export function makeSource(
         },
         `arp.${Object.keys(patch)[0]}`,
       ),
+    setPlay: (label, patch, merge) =>
+      change(
+        label,
+        (s) => {
+          s.pad = { ...DEFAULT_PAD, ...s.pad, ...patch };
+          if (patch.mode) Object.assign(s, paced(structuredClone(plain(s))));
+        },
+        merge,
+      ),
+    setStack: (label, stack, merge) => change(label, (s) => void (s.stack = stack), merge),
     end: endGesture,
   };
 }
 
+const plain = (s: InstrumentState | Draft<InstrumentState>): InstrumentState => (isDraft(s) ? current(s) : s) as InstrumentState;
+/** a saved sound, played the way the pad plays now */
+function loaded(s: InstrumentState, old?: InstrumentState): InstrumentState {
+  const next = structuredClone(s);
+  if (!old?.pad || getPreset(s.presetId).category !== 'pad') return next;
+  // the sound in hand under another name or reset: its envelope is what it is
+  return next.pad ? next : paced({ ...next, ...kept({ ...next, pad: structuredClone(old.pad) }, s.presetId) }, true);
+}
 export const trackSource = (t: Track): Source => {
   const change: Change = (label, recipe, merge) => {
     edit(
@@ -115,7 +141,7 @@ export const trackSource = (t: Track): Source => {
     (s, label) =>
       edit(label ?? 'เปลี่ยนเสียง', (d) => {
         const x = d.tracks.find((k) => k.id === t.id);
-        if (x) x.instrument = structuredClone(s);
+        if (x) x.instrument = loaded(s, x.instrument && plain(x.instrument));
       }),
   );
 };
@@ -131,6 +157,7 @@ const START: Record<SourceKind, string> = {
   drums: DRUM_SETS[0],
   bass: 'finger-bass',
   guitar: 'steel-guitar',
+  pad: 'pad-warm-cloud',
 };
 const first = (k: SourceKind): InstrumentState => instrumentFromPreset(START[k]);
 function read(): Free {
@@ -150,6 +177,7 @@ function read(): Free {
 export const kindOf = (presetId: string): SourceKind => {
   const { engine, category } = getPreset(presetId);
   if (engine === 'drum') return 'drums';
+  if (category === 'pad') return 'pad';
   if (engine === 'pro' && category === 'pro') return 'synth';
   return category === 'glass' || category === 'bass' || category === 'guitar' ? category : 'keys';
 };
@@ -160,7 +188,7 @@ export const kindOf = (presetId: string): SourceKind => {
 export function plays(kind: SourceKind, presetId: string): boolean {
   const k = kindOf(presetId);
   if (kind === 'synth') return getPreset(presetId).engine === 'pro';
-  return k === kind || (kind === 'keys' && k !== 'drums' && (k !== 'synth' || !!familyOf(presetId)));
+  return k === kind || (kind === 'keys' && k !== 'drums' && k !== 'pad' && (k !== 'synth' || !!familyOf(presetId)));
 }
 export const useFree = create<Free>(() => (typeof window === 'undefined' ? ({} as Free) : read()));
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -192,8 +220,8 @@ const freeSource = (kind: SourceKind, state: InstrumentState): Source =>
     { sound: state },
     (_label, recipe) => setFree(kind, produce(useFree.getState()[kind], recipe)),
     // the arpeggiator belongs to the player: trying another sound keeps it running
-    (id) => setFree(kind, { ...instrumentFromPreset(id), ...kept(state, id) }),
-    (s) => setFree(kind, structuredClone(s)),
+    (id) => setFree(kind, exchanged(state, id)),
+    (s) => setFree(kind, loaded(s, state)),
   );
 
 /* ---- which one a tool shows ---- */
@@ -235,6 +263,12 @@ export function useSource(kind: SourceKind): Source {
   return useMemo(() => (track ? trackSource(track) : freeSource(kind, free)), [track, kind, free]);
 }
 export const tracksOf = (kind: SourceKind, p: Project | null): Track[] => p?.tracks.filter((t) => fitsKind(kind, t)) ?? [];
+
+/** what an instrument is now, for everything that is not a component */
+export const sourceOf = (kind: SourceKind): Source => {
+  const t = trackFor(kind, useProject.getState().project, useUi.getState().track);
+  return t ? trackSource(t) : freeSource(kind, useFree.getState()[kind]);
+};
 
 let focused: SourceKind | null = null;
 /** the computer keyboard, MIDI devices and the record button follow the tool that was touched last */

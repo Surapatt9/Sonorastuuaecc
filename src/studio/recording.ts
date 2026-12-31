@@ -388,6 +388,7 @@ export async function startRecording(): Promise<void> {
       return x < t.startTime - early ? null : t.beatAt(x);
     },
     exact: (time) => (time < t.startTime - 1e-3 ? null : t.beatAt(time)),
+    from: t.startBeat,
     begin: (n) => {
       for (const id of join(n.track)) liveNotes.get(id)?.push(n);
     },
@@ -504,6 +505,8 @@ function commitWheels(): void {
     const [id, w] = key.split('|') as [Id, Wheel];
     const t = findTrack(id);
     const def = t && targetOf(t, w)?.def;
+    // the pedal goes back down after the take, or whatever comes later on this track would stay silent
+    if (w === 'expression' && points[points.length - 1].value < 100) addMove(points, points[points.length - 1].beat + 8, 100, 100);
     if (def) spliceLane(id, w, points, def, { merge: midiKey, sticky: true });
   }
 }

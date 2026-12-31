@@ -99,6 +99,39 @@ export const FACTORY_CHAINS: FactoryChain[] = [
     ],
   },
   {
+    id: 'pad-live',
+    name: 'Pad คลอวงสด',
+    about: 'เว้นที่ให้เบส หนาแบบ Ensemble แล้วเข้าฮอลล์',
+    steps: [
+      ['highpass', 'เว้นที่ให้เบส'],
+      ['ensemble', 'วงเล็กนุ่ม'],
+      ['delay', { division: '1/4', feedback: 30, pingpong: true, mix: 12 }],
+      ['reverb', 'คอนเสิร์ตฮอลล์'],
+    ],
+  },
+  {
+    id: 'pad-heaven',
+    name: 'Pad ลอยเหนือเมฆ',
+    about: 'นุ่ม กว้าง หางเสียงลอยขึ้นหนึ่ง Octave',
+    steps: [
+      ['lowpass', 'ตัดแค่ปลายแหลม'],
+      ['chorus', 'กว้างนุ่ม'],
+      ['phaser', 'หมุนช้านุ่ม'],
+      ['shimmer', 'สวรรค์เปิด'],
+    ],
+  },
+  {
+    id: 'pad-pulse',
+    name: 'Pad เต้นตามเพลง',
+    about: 'ความดังและความสว่างขยับตาม BPM',
+    steps: [
+      ['highpass', 'เว้นที่ให้เบส'],
+      ['motion', 'เต้นตามเพลง'],
+      ['chorus', 'กว้างนุ่ม'],
+      ['reverb', 'คอนเสิร์ตฮอลล์'],
+    ],
+  },
+  {
     id: 'master',
     name: 'มาสเตอร์พร้อมปล่อย',
     about: 'รวมมิกซ์ให้แน่นและกันเสียงแตก',

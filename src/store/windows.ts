@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** Tools that can stand anywhere: as a page, floating over the studio, at its right edge, or in a window of their own. */
-export type ToolId = 'keys' | 'glass' | 'synth' | 'drums' | 'bass' | 'guitar' | 'metronome' | 'tuner' | 'setlist';
+export type ToolId = 'keys' | 'glass' | 'pad' | 'synth' | 'drums' | 'bass' | 'guitar' | 'metronome' | 'tuner' | 'setlist';
 export type Place = 'float' | 'side' | 'popup';
 export interface Frame {
   x: number;
@@ -12,6 +12,7 @@ export interface Frame {
 export const LIMITS: Record<ToolId, { min: [number, number]; size: [number, number] }> = {
   keys: { min: [420, 270], size: [1040, 640] },
   glass: { min: [420, 270], size: [960, 600] },
+  pad: { min: [420, 420], size: [1080, 720] },
   bass: { min: [420, 270], size: [920, 520] },
   guitar: { min: [420, 270], size: [920, 540] },
   synth: { min: [480, 340], size: [1080, 660] },

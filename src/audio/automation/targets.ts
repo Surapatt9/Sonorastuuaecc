@@ -17,6 +17,8 @@ const VOLUME = num('volume', 'Volume', -60, 6, 0, { unit: 'dB', step: 0.1, origi
 const PAN = num('pan', 'Pan', -100, 100, 0, { unit: '%', step: 1, origin: 0 });
 export const PITCH_RANGE = 12;
 const PITCH = num('pitch', 'Pitch', -PITCH_RANGE, PITCH_RANGE, 0, { unit: 'st', step: 0.01, origin: 0 });
+/** the pedal rests all the way down: a track without a curve sounds in full */
+export const EXPRESSION = num('expression', 'Expression', 0, 100, 100, { unit: '%', step: 1, origin: 100 });
 const MOD = num('mod', 'Mod Wheel', 0, 100, 0, { unit: '%', step: 1 });
 
 const SOUND: Record<'sampler' | 'synth' | 'drum' | 'crystal', string[]> = {
@@ -61,7 +63,11 @@ export function targetsOf(t: Track): Target[] {
   if (t.instrument && t.midiOut?.type !== 'device') {
     const p = getPreset(t.instrument.presetId);
     if (p.engine !== 'drum')
-      out.push({ id: 'pitch', label: 'Pitch', group: 'การเล่น', def: PITCH }, { id: 'mod', label: 'Mod Wheel', group: 'การเล่น', def: MOD });
+      out.push(
+        { id: 'pitch', label: 'Pitch', group: 'การเล่น', def: PITCH },
+        { id: 'mod', label: 'Mod Wheel', group: 'การเล่น', def: MOD },
+        { id: 'expression', label: 'Expression', group: 'การเล่น', def: EXPRESSION },
+      );
     const engine = p.engine;
     // keyboards go by the names on their sound panel
     const keys = p.category === 'keys' || p.category === 'glass';

@@ -59,7 +59,9 @@ async function turnGroups(page: Page, box: Locator): Promise<string[]> {
 const moved = (defs: ParamDef[], before: Params, after: Params): string[] =>
   defs.filter((d) => before[d.key] === after[d.key]).map((d) => d.key);
 
-for (const half of [EFFECT_ORDER.slice(0, 4), EFFECT_ORDER.slice(4, 8), EFFECT_ORDER.slice(-4)])
+// four at a time; the last group reaches back so that it has four as well
+const GROUPS = Array.from({ length: Math.ceil(EFFECT_ORDER.length / 4) }, (_, i) => Math.min(i * 4, EFFECT_ORDER.length - 4));
+for (const half of GROUPS.map((from) => EFFECT_ORDER.slice(from, from + 4)))
   test(`effects ${half.join(', ')}: every control and preset is stored, each can be switched, moved, copied and removed`, async ({
     page,
   }) => {

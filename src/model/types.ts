@@ -90,7 +90,23 @@ export type ParamValue = number | string | boolean;
 export type Params = Record<string, ParamValue>;
 
 export type EffectType =
-  'pitch' | 'harmony' | 'eq' | 'compressor' | 'reverb' | 'delay' | 'chorus' | 'phaser' | 'flanger' | 'distortion' | 'gate' | 'limiter';
+  | 'pitch'
+  | 'harmony'
+  | 'eq'
+  | 'lowpass'
+  | 'highpass'
+  | 'compressor'
+  | 'reverb'
+  | 'shimmer'
+  | 'delay'
+  | 'chorus'
+  | 'ensemble'
+  | 'motion'
+  | 'phaser'
+  | 'flanger'
+  | 'distortion'
+  | 'gate'
+  | 'limiter';
 
 export interface EffectInstance {
   id: Id;
@@ -135,6 +151,46 @@ export interface ArpState {
   hold: boolean;
 }
 
+/** a pad under another pad */
+export interface PadLayer {
+  presetId: string;
+  /** 0–100 */
+  level: number;
+  /** octaves above or below what is played */
+  octave: number;
+}
+export interface PadStack {
+  on: boolean;
+  layers: PadLayer[];
+}
+export type PadMode = 'sustain' | 'slow' | 'rhythm' | 'arp' | 'layer';
+export interface PadStep {
+  /** semitones above the tonic of the key, 0–11, so that a progression moves along when the key is changed */
+  root: number;
+  /** as written behind the name of the chord: '', 'm', 'maj7' … */
+  quality: string;
+  bars: number;
+}
+/** what the accompaniment plays, and how */
+export interface PadPlay {
+  mode: PadMode;
+  steps: PadStep[];
+  /** bar of the song the first chord falls on, counted from 1 */
+  from: number;
+  /** where a slow change waits for */
+  change: 'beat' | 'bar';
+  pattern: string;
+  division: string;
+  order: 'up' | 'down' | 'updown' | 'random';
+  octaves: number;
+  voicing: 'smooth' | 'root' | 'open';
+  /** the root an octave below the chord */
+  bass: boolean;
+  octave: number;
+  /** attack and release of the sound before a fast mode made them short */
+  calm?: { attack: number; release: number };
+}
+
 export interface InstrumentState {
   presetId: string;
   params: Params;
@@ -145,6 +201,10 @@ export interface InstrumentState {
   /** effects that belong to the sound itself; undefined means "as the preset has them" */
   fx?: EffectInstance[];
   arp?: ArpState;
+  /** pads only: more pads that sound together with this one */
+  stack?: PadStack;
+  /** pads only: how it accompanies a song. It belongs to the player, not to the sound */
+  pad?: PadPlay;
   /** name of the user's own preset this sound was loaded from */
   label?: string;
 }
@@ -159,7 +219,7 @@ export interface AutoPoint {
 }
 export interface AutoLane {
   id: Id;
-  /** 'volume' | 'pan' | 'pitch' | 'mod' | 'inst:<key>' | 'ifx:<effect>:<key>' | 'fx:<effect>:<key>' */
+  /** 'volume' | 'pan' | 'pitch' | 'mod' | 'expression' | 'inst:<key>' | 'ifx:<effect>:<key>' | 'fx:<effect>:<key>' */
   target: string;
   points: AutoPoint[];
   enabled: boolean;

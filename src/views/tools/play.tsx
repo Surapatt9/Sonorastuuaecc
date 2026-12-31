@@ -17,11 +17,9 @@ import { useHeld } from '../shared/Keyboard';
 
 /* ---- pitch bend and modulation ---- */
 
-/** The pitch wheel jumps back to the middle, the modulation wheel stays where it is left. */
-function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [v, set] = useState(() => engineNow()?.performer.wheelOf(wheel, to) ?? 0);
-  const drag = useRef<{ y: number; v: number } | null>(null);
+/** where a wheel of an instrument stands, whoever moves it */
+export function useWheel(wheel: Wheel, to: Target): number {
+  const [v, set] = useState(() => engineNow()?.performer.wheelOf(wheel, to) ?? (wheel === 'expression' ? 1 : 0));
   const key = targetKey(to);
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -29,6 +27,7 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
     void getEngine()
       .then((e) => {
         if (gone) return;
+        set(e.performer.wheelOf(wheel, to));
         off = e.performer.on((x) => {
           if (x.type === 'wheel' && x.wheel === wheel && x.target === key) set(x.value);
         });
@@ -38,7 +37,19 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
       gone = true;
       off?.();
     };
-  }, [wheel, key]);
+  }, [wheel, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+}
+const WHEELS: Record<Wheel, { short: string; tip: string }> = {
+  pitch: { short: 'Pitch', tip: 'ลากขึ้นลงเพื่อดัดเสียง ปล่อยแล้วกลับมาตรงกลาง' },
+  mod: { short: 'Mod', tip: 'ลากขึ้นเพื่อเพิ่มการสั่นของเสียง' },
+  expression: { short: 'Expr', tip: 'ความดังขณะเล่น ลากลงให้แผ่ว ลากขึ้นให้เต็ม แตะสองครั้งเพื่อดังเต็ม' },
+};
+/** The pitch wheel jumps back to the middle, the others stay where they are left. */
+function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const v = useWheel(wheel, to);
+  const drag = useRef<{ y: number; v: number } | null>(null);
   const min = wheel === 'pitch' ? -1 : 0;
   const move = (x: number, e?: { timeStamp: number; view: unknown }): void =>
     engineNow()?.performer.wheel(wheel, Math.min(1, Math.max(min, x)), e && mainTime(e.timeStamp, e.view as Window), to);
@@ -57,7 +68,7 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
         aria-valuemin={min * 100}
         aria-valuemax={100}
         aria-valuenow={Math.round(v * 100)}
-        data-tip={wheel === 'pitch' ? 'ลากขึ้นลงเพื่อดัดเสียง ปล่อยแล้วกลับมาตรงกลาง' : 'ลากขึ้นเพื่อเพิ่มการสั่นของเสียง'}
+        data-tip={WHEELS[wheel].tip}
         className="relative min-h-10 w-8 flex-1 cursor-ns-resize touch-none overflow-hidden rounded-md bg-well"
         onPointerDown={(e) => {
           if (e.button) return;
@@ -80,7 +91,7 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
           drag.current = null;
           back();
         }}
-        onDoubleClick={() => move(0)}
+        onDoubleClick={() => move(wheel === 'expression' ? 1 : 0)}
         onKeyDown={(e) => {
           const d = e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowDown' ? -0.1 : 0;
           if (!d) return;
@@ -93,7 +104,7 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
         }}
       >
         {wheel === 'pitch' && <i aria-hidden className="absolute inset-x-1.5 top-1/2 h-px bg-edge" />}
-        {wheel === 'mod' && <i aria-hidden className="absolute inset-x-0 bottom-0 bg-accent-low" style={{ height: `${v * 100}%` }} />}
+        {wheel !== 'pitch' && <i aria-hidden className="absolute inset-x-0 bottom-0 bg-accent-low" style={{ height: `${v * 100}%` }} />}
         <i
           aria-hidden
           className={clsx('absolute inset-x-1 h-3 rounded-xs', Math.abs(v) > 0.001 ? 'bg-accent' : 'bg-hover')}
@@ -102,14 +113,15 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
           <i className="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-well/60" />
         </i>
       </div>
-      <span className="text-2xs leading-none text-dim">{wheel === 'pitch' ? 'Pitch' : 'Mod'}</span>
+      <span className="text-2xs leading-none text-dim">{WHEELS[wheel].short}</span>
     </div>
   );
 }
-export const Wheels = ({ to, className }: { to: Target; className?: string }) => (
+export const Wheels = ({ to, expression, className }: { to: Target; expression?: boolean; className?: string }) => (
   <div className={clsx('flex shrink-0 gap-1 bg-panel px-1.5 py-1.5', className)}>
     <WheelStrip key={`p.${targetKey(to)}`} wheel="pitch" to={to} name="Pitch Bend" />
     <WheelStrip key={`m.${targetKey(to)}`} wheel="mod" to={to} name="Modulation Wheel" />
+    {expression && <WheelStrip key={`e.${targetKey(to)}`} wheel="expression" to={to} name="Expression" />}
   </div>
 );
 

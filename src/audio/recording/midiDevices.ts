@@ -7,8 +7,8 @@ export interface MidiHandlers {
   noteOn(pitch: number, velocity: number, at: number): void;
   noteOff(pitch: number, at: number): void;
   sustain(on: boolean): void;
-  /** −1 … 1 for pitch, 0 … 1 for modulation */
-  wheel(w: 'pitch' | 'mod', value: number, at: number): void;
+  /** −1 … 1 for pitch, 0 … 1 for modulation and expression */
+  wheel(w: 'pitch' | 'mod' | 'expression', value: number, at: number): void;
   /** any other knob or fader, 0 … 1; returns true if something follows it */
   control: ((cc: number, value: number, at: number) => boolean) | null;
 }
@@ -85,6 +85,7 @@ export class MidiDevices {
       this.handlers.wheel('pitch', v < 0 ? v / 8192 : v / 8191, at);
     } else if (kind === 0xb0 && d[1] === 64) this.handlers.sustain(d[2] >= 64);
     else if (kind === 0xb0 && d[1] === 1) this.handlers.wheel('mod', d[2] / 127, at);
+    else if (kind === 0xb0 && d[1] === 11) this.handlers.wheel('expression', d[2] / 127, at);
     // all sound off, all notes off
     else if (kind === 0xb0 && (d[1] === 120 || d[1] === 123)) this.handlers.sustain(false);
     else if (kind === 0xb0 && d[1] < 120) this.handlers.control?.(d[1], d[2] / 127, at);

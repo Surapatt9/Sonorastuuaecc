@@ -10,6 +10,7 @@ const NAMES: Record<InstrumentCategory, string> = {
   guitar: 'Guitar Track',
   synth: 'Synth Track',
   pro: 'Synth Track',
+  pad: 'Pad Track',
   strings: 'Strings Track',
   more: 'Instrument Track',
 };

@@ -1,6 +1,7 @@
+import { PAD_SOUNDS } from '@/audio/instruments/padPresets';
 import { DRUM_SETS, KEYBOARD_SOUNDS } from '@/audio/instruments/presets';
 import { AudioLines, Drum, Gauge, Gem, Guitar, ListOrdered, Metronome, Piano } from 'lucide-react';
-import { BassClef } from '@/ui/icons';
+import { BassClef, PadIcon } from '@/ui/icons';
 import type { Page } from '@/studio/route';
 import type { SourceKind } from '@/studio/sources';
 import type { ToolId } from '@/store/windows';
@@ -34,6 +35,15 @@ export const TOOLS: ToolInfo[] = [
     icon: Gem,
     tone: 'glass',
     source: 'glass',
+  },
+  {
+    id: 'pad',
+    label: 'Synth Pad',
+    about: `เสียง Pad ${PAD_SOUNDS.length} แบบ เล่นคอร์ดลากยาวคลอเพลง พร้อมโหมด Live Band`,
+    page: 'pad',
+    icon: PadIcon,
+    tone: 'pad',
+    source: 'pad',
   },
   { id: 'synth', label: 'Pro Synth', about: 'สร้างเสียงเองจาก 3 Oscillator', page: 'synth', icon: AudioLines, tone: 'pro', source: 'synth' },
   {

@@ -18,6 +18,9 @@ import {
   Sparkles,
   Waves,
   DoorClosed,
+  CloudSun,
+  Users,
+  Wind,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { EFFECTS, EFFECT_ORDER } from '@/audio/effects/defs';
@@ -30,7 +33,7 @@ import { setUi, useUi } from '@/store/ui';
 import { Button, IconButton } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
 import { useFrame } from '@/ui/frame';
-import type { Icon } from '@/ui/icons';
+import { HighPassIcon, LowPassIcon, type Icon } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import { EffectPresets } from '../../shared/EffectPresets';
 import { ParamControl } from '../../shared/ParamControls';
@@ -43,10 +46,15 @@ export const EFFECT_ICON: Record<EffectType, Icon> = {
   pitch: ArrowUpDown,
   harmony: Music4,
   eq: SlidersHorizontal,
+  lowpass: LowPassIcon,
+  highpass: HighPassIcon,
   compressor: Gauge,
   reverb: Waves,
+  shimmer: CloudSun,
   delay: Repeat2,
   chorus: Sparkles,
+  ensemble: Users,
+  motion: Wind,
   phaser: Orbit,
   flanger: Plane,
   distortion: AudioWaveform,

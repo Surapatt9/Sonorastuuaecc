@@ -44,8 +44,8 @@ function chunk(events: Ev[]): number[] {
 }
 
 /** curves that have a place in a MIDI file, with the controller they travel on */
-export type MidiCurve = 'pitch' | 'mod' | 'volume' | 'pan' | 'cutoff' | 'resonance';
-const CC: Record<Exclude<MidiCurve, 'pitch'>, number> = { mod: 1, volume: 7, pan: 10, cutoff: 74, resonance: 71 };
+export type MidiCurve = 'pitch' | 'mod' | 'expression' | 'volume' | 'pan' | 'cutoff' | 'resonance';
+const CC: Record<Exclude<MidiCurve, 'pitch'>, number> = { mod: 1, volume: 7, pan: 10, expression: 11, cutoff: 74, resonance: 71 };
 const curveOf = (target: string): MidiCurve | null =>
   target === 'inst:cutoff'
     ? 'cutoff'
@@ -107,7 +107,9 @@ export function writeMidi(p: Project, o: MidiExportOptions): Uint8Array {
     ];
     for (const lane of t.automation ?? []) {
       const kind = curveOf(lane.target);
-      const def = kind && (o.curve?.(t, lane.target) ?? (kind === 'pitch' ? PITCH : kind === 'mod' ? MOD : undefined));
+      const def =
+        kind &&
+        (o.curve?.(t, lane.target) ?? (kind === 'pitch' ? PITCH : kind === 'mod' ? MOD : kind === 'expression' ? EXPRESSION : undefined));
       if (!kind || !def || !lane.enabled || !lane.points.length) continue;
       if (kind === 'pitch')
         // registered parameter 0: bend range
@@ -153,6 +155,7 @@ export function writeMidi(p: Project, o: MidiExportOptions): Uint8Array {
 
 const PITCH = num('pitch', 'Pitch', -12, 12, 0);
 const MOD = num('mod', 'Mod', 0, 100, 0);
+const EXPRESSION = num('expression', 'Expression', 0, 100, 100);
 const UNIT = num('unit', '', 0, 1, 0);
 
 export interface ImportedMidi {

@@ -3,7 +3,7 @@ import { clsx } from 'clsx';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { targetOf } from '@/audio/automation/targets';
-import { KEY_CONTROL_GROUPS, MORE_CONTROLS } from '@/audio/instruments/keyControls';
+import { KEY_CONTROL_GROUPS, MORE_CONTROLS, PAD_CONTROLS } from '@/audio/instruments/keyControls';
 import type { InstrumentPreset } from '@/audio/instruments/presets';
 import type { Source } from '@/studio/sources';
 import { keyControl, paramControl, type SoundControl } from '@/studio/soundControls';
@@ -30,6 +30,33 @@ export function ControlKnob({ src, c, className }: { src: Source; c: SoundContro
 export const isKeyboard = (p: InstrumentPreset): boolean =>
   ['keys', 'glass'].includes(p.category) && ['sampler', 'crystal'].includes(p.engine);
 
+/** the settings of a pad, by the names players know them by */
+const PAD_GROUPS: { title: string; controls: [key: string, label: string, hint: string][] }[] = [
+  {
+    title: 'Envelope',
+    controls: [
+      ['attack', 'Attack', 'เสียงขึ้นทันทีหรือค่อย ๆ ลอยมา'],
+      ['decay', 'Decay', 'หลังดังสุด เสียงลดลงมาที่ Sustain เร็วหรือช้า'],
+      ['sustain', 'Sustain', 'ระดับเสียงขณะกดค้าง'],
+      ['release', 'Release', 'ปล่อยคีย์แล้วเสียงค่อย ๆ หายไปในเวลาเท่านี้'],
+    ],
+  },
+  {
+    title: 'Filter',
+    controls: [
+      ['cutoff', 'Cutoff', 'ซ้ายอุ่นและทึบ ขวาสว่างและโปร่ง'],
+      ['resonance', 'Resonance', 'เน้นย่านตรงจุดตัดของฟิลเตอร์'],
+    ],
+  },
+  {
+    title: 'Voice',
+    controls: [
+      ['detune', 'Detune', 'Oscillator เพี้ยนใส่กันมากแค่ไหน 0% คือตรงกันหมด ยิ่งมากยิ่งหนา'],
+      ['width', 'Stereo Width', 'เสียงกว้างออกซ้ายขวาแค่ไหน'],
+      ['level', 'Volume', 'ความดังของ Pad'],
+    ],
+  },
+];
 interface Group {
   title: string;
   knobs: React.ReactNode[];
@@ -38,6 +65,22 @@ interface Group {
 const WIDTH = 'w-[4.5rem]!';
 const LONG = 'w-[6.75rem]!';
 function groupsOf(src: Source): { main: Group[]; more: React.ReactNode[] } {
+  const others = (keys: string[]): React.ReactNode[] =>
+    keys
+      .map((k) => paramControl(src, k))
+      .filter((c): c is SoundControl => !!c)
+      .map((c) => <ControlKnob key={c.def.key} src={src} c={c} />);
+  if (src.preset.category === 'pad')
+    return {
+      main: PAD_GROUPS.map((g) => ({
+        title: g.title,
+        knobs: g.controls.map(([key, label, hint]) => {
+          const c = key === 'width' ? keyControl(src, 'width') : paramControl(src, key, label, hint);
+          return <ControlKnob key={key} src={src} c={c} className={key === 'width' ? 'w-[5.25rem]!' : WIDTH} />;
+        }),
+      })),
+      more: others(PAD_CONTROLS),
+    };
   const main = KEY_CONTROL_GROUPS.map((g) => ({
     title: g.title,
     knobs: g.controls.map((c) => (
@@ -45,11 +88,7 @@ function groupsOf(src: Source): { main: Group[]; more: React.ReactNode[] } {
     )),
   }));
   main[main.length - 1].knobs.push(<ControlKnob key="level" src={src} c={paramControl(src, 'level', 'Volume')} className={WIDTH} />);
-  const more = MORE_CONTROLS[src.preset.engine]
-    .map((k) => paramControl(src, k))
-    .filter((c): c is SoundControl => !!c)
-    .map((c) => <ControlKnob key={c.def.key} src={src} c={c} />);
-  return { main, more };
+  return { main, more: others(MORE_CONTROLS[src.preset.engine]) };
 }
 
 const Card = ({
@@ -85,6 +124,10 @@ const ROWS: { width: number; rows: number[][] }[] = [
   },
   { width: 432, rows: [[0], [1, 3], [2]] },
 ];
+const PAD_ROWS: typeof ROWS = [
+  { width: 690, rows: [[0, 1, 2]] },
+  { width: 400, rows: [[0], [1, 2]] },
+];
 const PLACE = 'sound';
 
 /**
@@ -106,7 +149,7 @@ export function SoundPanel({
   const [tab, setTab] = useState(0);
   const open = useSettings((s) => s.open.includes(PLACE));
   const { main, more } = groupsOf(src);
-  const lay = ROWS.find((r) => w >= r.width);
+  const lay = (src.preset.category === 'pad' ? PAD_ROWS : ROWS).find((r) => w >= r.width);
   const cards = lay && lay.rows.length <= rows ? lay.rows : null;
   const rest = (
     <>
@@ -139,7 +182,7 @@ export function SoundPanel({
           {cards.map((row) => (
             <div key={row.join()} className="flex gap-2">
               {row.map((i) => (
-                <Card key={main[i].title} title={main[i].title} action={i === 3 && toggle}>
+                <Card key={main[i].title} title={main[i].title} action={i === main.length - 1 && toggle}>
                   {main[i].knobs}
                 </Card>
               ))}

@@ -6,6 +6,7 @@ const PLAIN = [
   'library',
   'keys',
   'glass',
+  'pad',
   'synth',
   'drums',
   'bass',

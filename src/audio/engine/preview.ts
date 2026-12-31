@@ -7,6 +7,8 @@ import { InstrumentUnit } from './unit';
 export class Preview {
   readonly output: GainNode;
   private cache = new Map<string, InstrumentUnit>();
+  /** a sound that plays on while others are tried, by its preset */
+  pinned: string | null = null;
   /** tempo for sounds that follow the beat */
   bpm = 120;
   private source: { src: AudioBufferSourceNode; gain: GainNode; key: string; startedAt: number; from: number; duration: number } | null =
@@ -34,22 +36,25 @@ export class Preview {
   }
 
   instrument(state: InstrumentState): Instrument {
+    return this.unit(state).instrument;
+  }
+  unit(state: InstrumentState): InstrumentUnit {
     let i = this.cache.get(state.presetId);
     if (i) {
       this.cache.delete(state.presetId);
       this.cache.set(state.presetId, i);
       i.sync(state, this.bpm);
-      return i.instrument;
+      return i;
     }
     i = new InstrumentUnit(this.ctx, true, state, this.bpm, () => {});
     i.output.connect(this.output);
     this.cache.set(state.presetId, i);
     if (this.cache.size > 4) {
-      const [k, old] = this.cache.entries().next().value!;
+      const [k, old] = [...this.cache].find(([id]) => id !== this.pinned)!;
       this.cache.delete(k);
       this.leaving.add(old);
     }
-    return i.instrument;
+    return i;
   }
 
   /** play a list of notes: [seconds, pitch, velocity, duration]; `bend` moves all of them by parts of a semitone */

@@ -41,6 +41,12 @@ export class Booth {
   get instrument(): Instrument {
     return this.unit.instrument;
   }
+  express(v: number, at: number, jump = false): void {
+    this.unit.express(v, at, 0, jump);
+  }
+  cancelControl(at: number): void {
+    this.unit.cancelControl(at);
+  }
   /** seconds from a key press to the sound that is recorded */
   get latency(): number {
     return this.unit.chain.latency + this.chain.latency;
@@ -67,6 +73,7 @@ export class Booth {
   automate(kind: string, a: string, b: string, value: number, at: number, own: number, jump: boolean): void {
     if (kind === 'pitch') this.instrument.bend?.(value, at, 1, jump);
     else if (kind === 'mod') this.instrument.wheel?.(value / 100, at, 1, jump);
+    else if (kind === 'expression') this.unit.express(value / 100, at, 1, jump);
     else if (kind === 'inst') this.instrument.param?.(a, value, at, jump);
     else if (kind === 'ifx') this.unit.chain.node(a)?.param?.(b, value, at, jump);
     else if (kind === 'fx') this.chain.node(a)?.param?.(b, value, at + own, jump);

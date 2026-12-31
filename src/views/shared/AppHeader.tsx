@@ -15,14 +15,18 @@ import {
   PanelsTopLeft,
   Piano,
   Settings2,
+  Square,
 } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
+import { padChordName } from '@/model/chords';
+import { usesFlats } from '@/model/theory';
+import { flatsNow, stopPad, usePad } from '@/studio/pad';
 import { go, useRoute, type Page } from '@/studio/route';
 import { useProject } from '@/store/project';
 import { setUi } from '@/store/ui';
 import { Button, IconButton } from '@/ui/Button';
 import { HostButtons } from '@/ui/Host';
-import { BassClef, Logo } from '@/ui/icons';
+import { BassClef, Logo, PadIcon } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import type { Tone } from '@/ui/tone';
 
@@ -42,6 +46,7 @@ const SONGS: Link[] = [
 const PLAY: Link[] = [
   { page: 'keys', label: 'คีย์บอร์ด', icon: Piano, tone: 'keys' },
   { page: 'glass', label: 'Glass Keys', icon: Gem, tone: 'glass' },
+  { page: 'pad', label: 'Synth Pad', icon: PadIcon, tone: 'pad' },
   { page: 'synth', label: 'Synth', icon: AudioLines, tone: 'pro' },
   { page: 'drums', label: 'กลอง', icon: Drum, tone: 'drums' },
   { page: 'bass', label: 'เบส', icon: BassClef, tone: 'bass' },
@@ -69,6 +74,26 @@ const Colored = ({
   <I size={15} data-tone={tone} className={clsx('text-accent', tab && 'max-[1100px]:hidden')} />
 );
 
+/** a pad goes on under other instruments; it can be stopped from everywhere */
+export function PadPlaying({ away }: { /** its own page is not in view */ away: boolean }) {
+  const on = usePad((s) => s.playing !== null);
+  const now = usePad((s) => s.now);
+  const flats = useProject((s) => (s.project ? usesFlats(s.project.key) : flatsNow()));
+  if (!on || !away) return null;
+  return (
+    <button
+      type="button"
+      data-tone="pad"
+      aria-label="หยุด Synth Pad"
+      data-tip="Synth Pad กำลังเล่นคลออยู่ กดเพื่อหยุด"
+      onClick={stopPad}
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-sm bg-accent-low px-2.5 text-xs font-semibold text-accent-high transition-colors hover:brightness-125 pointer-coarse:h-10"
+    >
+      <Square size={10} fill="currentColor" />
+      Pad <span className="min-w-6 text-left">{now && padChordName(now, flats)}</span>
+    </button>
+  );
+}
 /** header of the pages around the studio */
 export function AppHeader() {
   const { page } = useRoute();
@@ -134,6 +159,7 @@ export function AppHeader() {
         </Menu>
       )}
       <span className="flex-1" />
+      <PadPlaying away={page !== 'pad'} />
       {song && page !== 'projects' && (
         <Button
           size="sm"

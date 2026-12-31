@@ -3,9 +3,10 @@ import { clsx } from 'clsx';
 import { ChevronRight, Power } from 'lucide-react';
 import { useState } from 'react';
 import { createEffect, EFFECTS } from '@/audio/effects/defs';
+import type { FxSlot } from '@/audio/effects/slots';
 import { SYNC_DIVISIONS } from '@/audio/instruments/proParams';
 import { defaults, num, type NumberParam } from '@/model/params';
-import type { ArpMode, EffectType, Params } from '@/model/types';
+import type { ArpMode, EffectInstance, EffectType, Params } from '@/model/types';
 import type { Source } from '@/studio/sources';
 import { IconButton, Segmented } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
@@ -18,64 +19,78 @@ import { EqGraph } from '../studio/panels/EqGraph';
 
 /** in the order in which the sound runs through them */
 const CHAIN: EffectType[] = ['pitch', 'harmony', 'distortion', 'eq', 'compressor', 'phaser', 'flanger', 'chorus', 'delay', 'reverb'];
-const rank = (t: EffectType): number => CHAIN.indexOf(t);
+const SLOTS: FxSlot[] = CHAIN.map((type) => ({ id: `own-${type}`, type, name: EFFECTS[type].name }));
 
 /** The effects inside the sound. They are saved with it, unlike those of the track. */
-export function FxPanel({ src }: { src: Source }) {
-  const [open, setOpen] = useState<EffectType>(() => src.fx.find((e) => e.enabled)?.type ?? 'reverb');
-  const find = (t: EffectType) => src.fx.find((e) => e.type === t);
-  const toggle = (t: EffectType): void => {
-    setOpen(t);
-    const on = !!find(t)?.enabled;
-    src.setFx(`${on ? 'ปิด' : 'เปิด'} ${EFFECTS[t].name} ในตัวเสียง`, (fx) => {
-      const e = fx.find((x) => x.type === t);
+export function FxPanel({ src, slots = SLOTS, className }: { src: Source; slots?: FxSlot[]; className?: string }) {
+  const twice = (t: EffectType): boolean => slots.filter((s) => s.type === t).length > 1;
+  // an effect that was put in by hand belongs to the first place for its kind
+  const at = (e: EffectInstance): number => {
+    const i = slots.findIndex((s) => s.id === e.id);
+    return i >= 0 ? i : slots.findIndex((s) => s.type === e.type && !twice(s.type));
+  };
+  const placeOf = (list: readonly EffectInstance[], s: FxSlot): EffectInstance | undefined => list.find((e) => slots[at(e)] === s);
+  const [chosen, setOpen] = useState(() => {
+    const mine = src.fx.filter((e) => at(e) >= 0);
+    const first = mine.find((e) => e.enabled) ?? mine[0];
+    // a sound may come without any effect
+    return (first ? slots[at(first)] : slots[slots.length - 1]).id;
+  });
+  const slot = slots.find((s) => s.id === chosen) ?? slots[slots.length - 1];
+  const open = slot.type;
+  const find = (s: FxSlot) => placeOf(src.fx, s);
+  const toggle = (s: FxSlot): void => {
+    setOpen(s.id);
+    const on = !!find(s)?.enabled;
+    src.setFx(`${on ? 'ปิด' : 'เปิด'} ${s.name} ในตัวเสียง`, (fx) => {
+      const e = placeOf(fx, s);
       if (e) e.enabled = !on;
       else {
-        const at = fx.findIndex((x) => rank(x.type) > rank(t));
-        fx.splice(at < 0 ? fx.length : at, 0, { ...createEffect(t), id: `own-${t}` });
+        const next = fx.findIndex((x) => at(x) > slots.indexOf(s));
+        fx.splice(next < 0 ? fx.length : next, 0, { ...createEffect(s.type, s.params), id: s.id });
       }
     });
   };
-  const e = find(open);
+  const e = find(slot);
   const def = EFFECTS[open];
   const params: Params = { ...defaults(def.params), ...e?.params };
   const set = (patch: Params): void =>
     src.setFx(
-      `ปรับ ${def.name} ในตัวเสียง`,
+      `ปรับ ${slot.name} ในตัวเสียง`,
       (fx) => {
-        const x = fx.find((k) => k.type === open);
+        const x = placeOf(fx, slot);
         if (x) Object.assign(x.params, patch);
       },
-      `sfx.${open}.${Object.keys(patch).join()}`,
+      `sfx.${slot.id}.${Object.keys(patch).join()}`,
     );
   const limits = Object.fromEntries(
     def.params.filter((d): d is NumberParam => d.kind === 'number').map((d) => [d.key, [d.min, d.max] as [number, number]]),
   );
   return (
-    <div className="flex min-h-0 flex-1 gap-3 max-sm:flex-col">
+    <div className={clsx('flex min-h-0 flex-1 gap-3 max-sm:flex-col', className)}>
       <ul aria-label="เอฟเฟกต์ในตัวเสียง" className="grid w-40 shrink-0 auto-rows-min gap-0.5 max-sm:w-full max-sm:grid-cols-2">
-        {CHAIN.map((t) => {
-          const I = EFFECT_ICON[t];
-          const on = !!find(t)?.enabled;
+        {slots.map((s) => {
+          const I = EFFECT_ICON[s.type];
+          const on = !!find(s)?.enabled;
           return (
             <li
-              key={t}
-              data-tone={EFFECT_TONE[t]}
-              className={clsx('flex items-center rounded-sm', open === t ? 'bg-control' : 'hover:bg-control/60')}
+              key={s.id}
+              data-tone={EFFECT_TONE[s.type]}
+              className={clsx('flex items-center rounded-sm', slot === s ? 'bg-control' : 'hover:bg-control/60')}
             >
-              <IconButton label={on ? `ปิด ${EFFECTS[t].name}` : `เปิด ${EFFECTS[t].name}`} size={28} active={on} onClick={() => toggle(t)}>
+              <IconButton label={on ? `ปิด ${s.name}` : `เปิด ${s.name}`} size={28} active={on} onClick={() => toggle(s)}>
                 <Power size={13} strokeWidth={2.4} />
               </IconButton>
               <button
                 type="button"
-                aria-pressed={open === t}
-                aria-label={`ปรับ ${EFFECTS[t].name}`}
-                onClick={() => setOpen(t)}
+                aria-pressed={slot === s}
+                aria-label={`ปรับ ${s.name}`}
+                onClick={() => setOpen(s.id)}
                 className={clsx('flex h-7 min-w-0 flex-1 items-center gap-1.5 px-1.5 text-left text-xs', on ? 'font-medium' : 'text-dim')}
               >
                 <I size={13} className="shrink-0 text-accent" />
-                <span className="flex-1 truncate">{EFFECTS[t].name}</span>
-                {open === t && <ChevronRight size={12} className="text-faint" />}
+                <span className="flex-1 truncate">{s.name}</span>
+                {slot === s && <ChevronRight size={12} className="text-faint" />}
               </button>
             </li>
           );
@@ -83,7 +98,7 @@ export function FxPanel({ src }: { src: Source }) {
       </ul>
       <div data-tone={EFFECT_TONE[open]} className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex h-7 items-center justify-between gap-2">
-          <p className="truncate text-2xs text-dim">{def.about}</p>
+          <p className="truncate text-2xs text-dim">{slot.about ?? def.about}</p>
           {e && (
             <EffectPresets
               type={open}
@@ -119,10 +134,10 @@ export function FxPanel({ src }: { src: Source }) {
         ) : (
           <button
             type="button"
-            onClick={() => toggle(open)}
+            onClick={() => toggle(slot)}
             className="flex min-h-24 flex-1 items-center justify-center rounded-md border border-dashed border-edge text-sm text-dim transition-colors hover:border-accent hover:text-ink"
           >
-            เปิด {def.name}
+            เปิด {slot.name}
           </button>
         )}
       </div>

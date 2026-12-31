@@ -66,6 +66,11 @@ const harmonyVoice = (i: number, interval: string, pan: number): ParamDef[] => [
   num(`h${i}Custom`, `Custom ${i}`, -24, 24, 0, { unit: 'st', step: 1, origin: 0, hint: 'ใช้เมื่อเลือกระยะเป็น Custom' }),
 ];
 
+const SLOPE = select('slope', 'ความชัน', '12', [
+  ['12', '12 dB'],
+  ['24', '24 dB'],
+]);
+
 export const EFFECTS: Record<EffectType, EffectDef> = {
   pitch: {
     type: 'pitch',
@@ -206,6 +211,102 @@ export const EFFECTS: Record<EffectType, EffectDef> = {
       },
       { name: 'กีตาร์ใส', params: { lowCut: 90, mid1Freq: 250, mid1Gain: -2, mid2Freq: 3000, mid2Gain: 2.2, highFreq: 9000, highGain: 3 } },
       { name: 'เสียงโทรศัพท์', params: { lowCut: 480, mid2Freq: 1700, mid2Gain: 7, mid2Q: 0.9, highCut: 3200 } },
+    ],
+  },
+  lowpass: {
+    type: 'lowpass',
+    name: 'Low Pass Filter',
+    about: 'ตัดเสียงแหลมออก ให้เสียงนุ่มและถอยไปอยู่ข้างหลัง',
+    params: [
+      num('cutoff', 'Cutoff', 60, 20000, 2600, { unit: 'Hz', curve: 'log' }),
+      num('resonance', 'Resonance', 0, 100, 10, { unit: '%', step: 1 }),
+      SLOPE,
+    ],
+    presets: [
+      { name: 'นุ่มอยู่ข้างหลัง', params: { cutoff: 1800, resonance: 0, slope: '12' } },
+      { name: 'ใต้น้ำ', params: { cutoff: 420, resonance: 22, slope: '24' } },
+      { name: 'ตัดแค่ปลายแหลม', params: { cutoff: 9000, resonance: 0, slope: '12' } },
+    ],
+  },
+  highpass: {
+    type: 'highpass',
+    name: 'High Pass Filter',
+    about: 'ตัดเสียงทุ้มออก เว้นที่ให้เบสและกระเดื่อง',
+    params: [
+      num('cutoff', 'Cutoff', 20, 8000, 220, { unit: 'Hz', curve: 'log' }),
+      num('resonance', 'Resonance', 0, 100, 0, { unit: '%', step: 1 }),
+      SLOPE,
+    ],
+    presets: [
+      { name: 'เว้นที่ให้เบส', params: { cutoff: 180, resonance: 0, slope: '12' } },
+      { name: 'โปร่งบาง', params: { cutoff: 520, resonance: 0, slope: '12' } },
+      { name: 'เสียงวิทยุ', params: { cutoff: 1100, resonance: 30, slope: '24' } },
+    ],
+  },
+  shimmer: {
+    type: 'shimmer',
+    name: 'Shimmer Reverb',
+    about: 'ห้องก้องที่หางเสียงลอยขึ้นไปอีกหนึ่ง Octave',
+    params: [
+      num('amount', 'Shimmer', 0, 100, 60, { unit: '%', step: 1, hint: 'เสียงสูงที่ลอยขึ้นมาในหางเสียง' }),
+      select('interval', 'ลอยขึ้น', '12', [
+        ['7', 'คู่ห้า'],
+        ['12', '1 Octave'],
+        ['19', 'Octave กับคู่ห้า'],
+        ['24', '2 Octave'],
+      ]),
+      num('decay', 'Decay', 0.8, 10, 4.5, { unit: 's', curve: 'log' }),
+      num('predelay', 'Pre-delay', 0, 200, 20, { unit: 'ms', step: 1 }),
+      num('lowCut', 'Low Cut', 20, 1000, 240, { unit: 'Hz', curve: 'log' }),
+      num('highCut', 'High Cut', 1000, 20000, 9000, { unit: 'Hz', curve: 'log' }),
+      num('mix', 'Mix', 0, 100, 34, { unit: '%', step: 1 }),
+    ],
+    presets: [
+      { name: 'ลอยเบา ๆ', params: { amount: 40, decay: 3.6, highCut: 7000, mix: 26 } },
+      { name: 'สวรรค์เปิด', params: { amount: 85, decay: 7.5, highCut: 11000, mix: 48 } },
+      { name: 'ออร์แกนไกล ๆ', params: { amount: 70, interval: '19', decay: 5.5, highCut: 6000, mix: 36 } },
+    ],
+  },
+  ensemble: {
+    type: 'ensemble',
+    name: 'Ensemble',
+    about: 'สามเสียงไหวไม่พร้อมกัน แบบสตริงแมชชีนยุค 70',
+    params: [
+      num('rate', 'Rate', 0.1, 3, 0.6, { unit: 'Hz', curve: 'log' }),
+      num('depth', 'Depth', 0, 100, 55, { unit: '%', step: 1 }),
+      num('shake', 'Shimmer', 0, 100, 40, { unit: '%', step: 1, hint: 'การสั่นเร็วที่ซ้อนอยู่บนการไหวช้า' }),
+      num('width', 'Width', 0, 100, 90, { unit: '%', step: 1 }),
+      num('mix', 'Mix', 0, 100, 60, { unit: '%', step: 1 }),
+    ],
+    presets: [
+      { name: 'สตริงแมชชีน', params: { rate: 0.6, depth: 65, shake: 55, width: 90, mix: 78 } },
+      { name: 'วงเล็กนุ่ม', params: { rate: 0.35, depth: 35, shake: 20, width: 80, mix: 45 } },
+      { name: 'หมุนกว้าง', params: { rate: 1.1, depth: 70, shake: 25, width: 100, mix: 70 } },
+    ],
+  },
+  motion: {
+    type: 'motion',
+    name: 'Modulation',
+    about: 'ให้ความดัง ซ้ายขวา และความสว่างขยับเป็นคลื่น',
+    params: [
+      num('rate', 'Rate', 0.02, 12, 0.25, { unit: 'Hz', curve: 'log' }),
+      toggle('sync', 'Sync BPM', false),
+      select(
+        'division',
+        'จังหวะ',
+        '1/1',
+        DELAY_DIVISIONS.filter(([v]) => v !== 'free').map(([v, l]) => [v, l]),
+        'ใช้เมื่อเปิด Sync BPM',
+      ),
+      num('volume', 'Volume', 0, 100, 30, { unit: '%', step: 1, hint: 'ความดังขึ้นลงมากแค่ไหน' }),
+      num('pan', 'Pan', 0, 100, 35, { unit: '%', step: 1, hint: 'เสียงเดินซ้ายขวามากแค่ไหน' }),
+      num('filter', 'Filter', 0, 100, 25, { unit: '%', step: 1, hint: 'เสียงมืดลงและสว่างขึ้นมากแค่ไหน' }),
+      num('depth', 'Depth', 0, 100, 100, { unit: '%', step: 1, hint: 'ความแรงของทั้งสามอย่างรวมกัน' }),
+    ],
+    presets: [
+      { name: 'หายใจช้า', params: { rate: 0.12, sync: false, volume: 45, pan: 0, filter: 40, depth: 100 } },
+      { name: 'เดินซ้ายขวา', params: { rate: 0.2, sync: false, volume: 0, pan: 85, filter: 0, depth: 100 } },
+      { name: 'เต้นตามเพลง', params: { sync: true, division: '1/4', volume: 80, pan: 0, filter: 30, depth: 100 } },
     ],
   },
   compressor: {
@@ -424,10 +525,15 @@ export const EFFECT_ORDER: EffectType[] = [
   'pitch',
   'harmony',
   'eq',
+  'lowpass',
+  'highpass',
   'compressor',
   'reverb',
+  'shimmer',
   'delay',
   'chorus',
+  'ensemble',
+  'motion',
   'phaser',
   'flanger',
   'distortion',
@@ -440,7 +546,12 @@ export const AUTOMATABLE: Record<EffectType, string[]> = {
   pitch: ['semitones', 'octave', 'fine', 'bend', 'formant', 'mix', 'level'],
   harmony: ['dry', 'h1Level', 'h2Level', 'h3Level', 'h1Pan', 'h2Pan', 'h3Pan'],
   eq: ['lowCut', 'lowGain', 'mid1Freq', 'mid1Gain', 'mid2Freq', 'mid2Gain', 'highGain', 'highCut', 'level'],
+  lowpass: ['cutoff', 'resonance'],
+  highpass: ['cutoff', 'resonance'],
   compressor: [],
+  shimmer: ['mix', 'amount', 'lowCut', 'highCut'],
+  ensemble: ['mix', 'rate', 'depth', 'shake', 'width'],
+  motion: ['rate', 'volume', 'pan', 'filter', 'depth'],
   reverb: ['mix', 'predelay', 'width', 'lowCut', 'highCut'],
   delay: ['mix', 'feedback'],
   chorus: ['mix', 'rate', 'depth'],

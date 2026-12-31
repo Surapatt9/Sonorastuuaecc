@@ -83,6 +83,12 @@ export const proDefs: ParamDef[] = [
   ...osc(2, false, 'square', 60),
   ...osc(3, false, 'sine', 50),
   num('width', 'Stereo Width', 0, 100, 70, { unit: '%', step: 1 }),
+  num('detune', 'Detune', 0, 300, 100, {
+    unit: '%',
+    step: 1,
+    origin: 100,
+    hint: 'ความคลาดเคลื่อนของ Oscillator ทุกตัวพร้อมกัน 0% คือตรงกันสนิท',
+  }),
   num('fm', 'FM 2→1', 0, 100, 0, { unit: '%', step: 1, hint: 'OSC 2 ดัดคลื่นของ OSC 1 ต้องเปิด OSC 2 แต่ลด Volume ของมันเหลือ 0 ได้' }),
   num('fmEnv', 'FM ตาม Env', 0, 100, 0, { unit: '%', step: 1, hint: 'ให้ Filter Envelope คุมความแรงของ FM' }),
   select('filterType', 'ชนิดฟิลเตอร์', 'lowpass', [
@@ -128,6 +134,7 @@ export const proDefs: ParamDef[] = [
   num('transpose', 'ย้ายคีย์', -24, 24, 0, { unit: 'st', step: 1, origin: 0 }),
   num('hold', 'Hold', 0, 100, 100, { unit: '%', step: 1, hint: HOLD_HINT }),
   num('tone', 'Tone', 0, 100, 50, { origin: 50, step: 1, hint: 'ซ้ายทุ้มนุ่ม ขวาใสคม' }),
+  num('layer', 'เสียงซ้อน', 0, 100, 0, { unit: '%', step: 1, hint: 'ความดังของเสียงอัดจริงที่ซ้อนอยู่ข้างใต้' }),
   num('wide', 'Widen', 0, 150, 0, { unit: '%', step: 1, hint: 'แผ่เสียงออกซ้ายขวา รวมเป็นโมโนแล้วยังเหมือนเดิม' }),
 ];
 

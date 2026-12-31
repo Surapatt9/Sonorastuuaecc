@@ -20,6 +20,9 @@ interface EngineState {
 export const useEngine = create<EngineState>(() => ({ engine: null, failed: false, started: null }));
 export const engineNow = (): AudioEngine | null => useEngine.getState().engine;
 
+/** reasons to keep the sound going in a page that is not in view */
+export const busyWith = new Set<() => boolean>();
+
 let starting: Promise<AudioEngine> | null = null;
 
 /** the audio engine; created the first time something needs it */
@@ -149,7 +152,13 @@ function connect(e: AudioEngine): void {
     clearTimeout(timer);
     if (document.hidden)
       timer = setTimeout(() => {
-        const busy = e.transport.rolling || e.click.running || e.player.playing || e.inputs.inUse || useUi.getState().armed.length > 0;
+        const busy =
+          e.transport.rolling ||
+          e.click.running ||
+          e.player.playing ||
+          e.inputs.inUse ||
+          useUi.getState().armed.length > 0 ||
+          [...busyWith].some((f) => f());
         if (!busy && e.ctx.state === 'running') {
           idle = true;
           void e.ctx.suspend();

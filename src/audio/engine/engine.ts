@@ -69,12 +69,20 @@ export class AudioEngine {
         return !!s && isDrumPreset(s.presetId);
       },
       outputLatency: () => this.transport.outputLatency,
+      express: (t, v, at, jump) => {
+        if ('sound' in t) this.preview.unit(t.sound).express(v, at, 0, jump);
+        else {
+          const track = this.routed(t);
+          if (track) this.graph.channel(track.id)?.express(v, at, jump);
+        }
+      },
       lead: (t) => ('track' in t ? (this.graph.channel(this.routed(t)?.id ?? '')?.lead ?? 0) : 0),
       clock: {
         now: () => ctx.currentTime,
         bpm: () => this.bpm,
         rolling: () => this.transport.rolling,
         beatAt: (t) => this.transport.beatAt(t),
+        begins: () => this.transport.startTime,
       },
       out: (t, pitch, velocity, at, seconds) => {
         const own = 'track' in t ? this.project.tracks.find((x) => x.id === t.track)?.midiOut : undefined;

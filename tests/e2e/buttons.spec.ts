@@ -1,4 +1,5 @@
 import { KEYBOARD_LIBRARY } from '../../src/audio/instruments/keyboardLibrary';
+import { PAD_LIBRARY } from '../../src/audio/instruments/padPresets';
 import { getPreset } from '../../src/audio/instruments/presets';
 import { audit, song } from './audit';
 import { addSetlist, addSong, dump, restore } from './band';
@@ -126,6 +127,7 @@ for (const [n, category] of [
   'Glass & Crystal Keys',
   'ชุดกลอง',
   'ซินธิไซเซอร์',
+  'Synth Pad',
   'จังหวะและคอร์ด',
   'เสียงตัวอย่าง',
   'ไฟล์',
@@ -222,11 +224,15 @@ studio('automation panel', '[role="tabpanel"]', async (page) => {
 /** The neck has the same button a hundred times: the first frets of every string stand for the others. The open hi-hat: its middle lies under the closed hi-hat, as on a real one; its edge is played in tools.spec.ts */
 const LEAVE = /Hi-Hat Open|เฟรต ([3-9]|1\d) /;
 /** Sixty sounds with three buttons each: the first two of a family stand for the others here, and all of them have tests of their own */
-const others = KEYBOARD_LIBRARY.flatMap((c) => [...c.sounds, ...c.more].slice(2)).map((id) => getPreset(id).name);
+const others = [
+  ...KEYBOARD_LIBRARY.flatMap((c) => [...c.sounds, ...c.more].slice(2)).map((id) => getPreset(id).name),
+  ...PAD_LIBRARY.flatMap((c) => c.sounds.slice(c.id === 'ready' ? 0 : 1)).map((p) => p.name),
+];
 const SOUNDS = new RegExp(`${LEAVE.source}|\\|(ฟัง |เพิ่ม )?(${others.join('|')})( ในรายการโปรด)?$`);
 for (const [name, tool] of [
   ['Virtual Keyboard', /^Virtual Keyboard/],
   ['Pro Synth', /^Pro Synth/],
+  ['Synth Pad', /^Synth Pad/],
   ['Virtual Drum', /^Virtual Drum/],
   ['Glass & Crystal Keys', /^Glass/],
   ['Virtual Bass', /^Virtual Bass/],
@@ -243,7 +249,7 @@ for (const [name, tool] of [
       await page.getByRole('menuitem', { name: tool }).click();
       await expect(page.getByRole('region', { name: `หน้าต่าง ${name}` })).toBeVisible();
     },
-    name === 'Virtual Keyboard' ? SOUNDS : LEAVE,
+    name === 'Virtual Keyboard' || name === 'Synth Pad' ? SOUNDS : LEAVE,
   );
 const alone = (title: string, hash: string, scope: string, except: RegExp): void =>
   test(title, async ({ page }) => {
@@ -265,8 +271,8 @@ const alone = (title: string, hash: string, scope: string, except: RegExp): void
     };
     await audit(page, scope, reset, except);
   });
-for (const hash of ['keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome', 'tuner'])
-  alone(`page #${hash} without a song`, hash, 'body', hash === 'keys' ? SOUNDS : LEAVE);
+for (const hash of ['keys', 'glass', 'synth', 'pad', 'drums', 'bass', 'guitar', 'metronome', 'tuner'])
+  alone(`page #${hash} without a song`, hash, 'body', hash === 'keys' || hash === 'pad' ? SOUNDS : LEAVE);
 for (const c of KEYBOARD_LIBRARY) alone(`keyboard library, ${c.label}`, 'keys', `[aria-label="เสียงคีย์บอร์ด ${c.label}"]`, LEAVE);
 test('pages of the band, empty', async ({ page }) => {
   test.setTimeout(90_000);

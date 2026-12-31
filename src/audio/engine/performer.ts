@@ -14,7 +14,10 @@ export interface PerformedNote {
   /** played on this track in particular, not simply on whatever is being recorded */
   track?: Id;
 }
-export type Wheel = 'pitch' | 'mod';
+export type Wheel = 'pitch' | 'mod' | 'expression';
+type Wheels = Record<Wheel, number>;
+/** the wheels stand at zero, the expression pedal all the way down */
+const rest = (): Wheels => ({ pitch: 0, mod: 0, expression: 1 });
 export type PerformerEvent =
   | { type: 'key'; pitch: number; on: boolean; velocity: number; target: string }
   | { type: 'wheel'; wheel: Wheel; value: number; target: string }
@@ -30,8 +33,16 @@ export interface PerformerHost {
   /** seconds the notes of this target have to wait for slower tracks when they follow the song's grid */
   lead(t: Target): number;
   clock: ArpClock;
+  /** loudness by the expression pedal, 0–1 */
+  express?(t: Target, v: number, at: number, jump: boolean): void;
   /** the same notes for a MIDI device: `seconds` null starts a note that lasts until it is sent again with velocity 0 */
   out?(t: Target, pitch: number, velocity: number, at: number, seconds: number | null): void;
+}
+/** a note that was put ahead of time, and what can still be done with it */
+export interface PlacedNote extends ArpNote {
+  release(time: number): void;
+  /** go on with another sound; both are heard for `overlap` seconds */
+  renew(to: Target, overlap: number): void;
 }
 /** where a performance goes while it is being recorded */
 export interface Take {
@@ -39,6 +50,8 @@ export interface Take {
   beat(time: number): number | null;
   /** the song at a moment something is scheduled for */
   exact(time: number): number | null;
+  /** the beat it begins at; until then a count-in may run */
+  from: number;
   begin(n: PerformedNote): void;
   drop(n: PerformedNote): void;
   /** semitones or %, with the value the wheel came from */
@@ -55,7 +68,15 @@ interface Held {
   target: string;
   arp: Arpeggiator | null;
   voice: Voice | null;
+  velocity: number;
   note: PerformedNote | null;
+}
+/** a note that was placed without an end */
+interface Open {
+  t: Target;
+  note: PerformedNote | null;
+  pitch: number;
+  velocity: number;
 }
 const NONE: ReadonlyMap<number, number> = new Map();
 const BEND = 2;
@@ -71,13 +92,19 @@ export class Performer {
   private sustainOn = false;
   private readonly listeners = new Set<(e: PerformerEvent) => void>();
   private readonly arps = new Map<string, Arpeggiator>();
-  private readonly wheels = new Map<string, Record<Wheel, number>>();
+  private readonly wheels = new Map<string, Wheels>();
+  /** keys of an instrument on hold: they sound on after they were let go, until the next ones are pressed */
+  private latched: Held[] = [];
+  private readonly open = new Set<Open>();
   private readonly downs = new Map<string, Map<number, number>>();
   /** targets of running arpeggios as they are now: a sound that is not in a song changes with every knob */
   private readonly now = new Map<string, Target>();
   private readonly slid = new Map<string, Target>();
-  /** set while a recording runs */
-  sink: Take | null = null;
+  /** instruments whose keys stay down by themselves */
+  latches: (t: Target) => boolean = () => false;
+  /** instruments that pass their notes on from one sound to the next, see `carry` */
+  carries: (t: Target) => boolean = () => false;
+  private take: Take | null = null;
   /** semitones added to everything that is played, except drums */
   transpose = 0;
   /** beats that every note lasts; 0 is as long as the key is down */
@@ -87,6 +114,27 @@ export class Performer {
     private readonly ctx: AudioContext,
     private readonly host: PerformerHost,
   ) {}
+  /** set while a recording runs */
+  get sink(): Take | null {
+    return this.take;
+  }
+  /** what is held without a hand on it belongs to a recording that begins under it */
+  set sink(take: Take | null) {
+    this.take = take;
+    if (!take) return;
+    const beat = take.exact(this.ctx.currentTime) ?? take.from;
+    for (const x of [...this.open, ...this.latched]) {
+      const t = 't' in x ? x.t : x.to;
+      x.note = {
+        pitch: 't' in x ? x.pitch : x.sounds,
+        velocity: x.velocity,
+        start: beat,
+        end: Infinity,
+        track: t && 'track' in t ? t.track : undefined,
+      };
+      take.begin(x.note);
+    }
+  }
   on(l: (e: PerformerEvent) => void): () => void {
     this.listeners.add(l);
     return () => {
@@ -133,8 +181,16 @@ export class Performer {
     const drum = !!t && this.host.isDrum(t);
     const sounds = Math.max(0, Math.min(127, drum ? pitch : pitch + this.transpose));
     if (t && this.slid.has(target)) this.slide(0, at, t);
+    const again = this.latched.length ? this.grasp(target, sounds) : null;
+    if (again) {
+      again.pitch = pitch;
+      again.velocity = velocity;
+      this.held.set(id, again);
+      return;
+    }
     const h: Held = {
       pitch,
+      velocity,
       to: t,
       timed: !drum && this.length > 0,
       sounds,
@@ -174,9 +230,32 @@ export class Performer {
     if (h.arp) h.arp.lift(h.sounds);
     else if (h.timed) {
       /* it ends by itself */
+    } else if (h.voice && h.to && this.latches(h.to)) {
+      // it stays lit, too
+      this.latched.push(h);
+      return;
     } else if (this.sustainOn && h.voice) this.sustained.push(h);
     else this.end(h, at);
     this.mark(h.target, pitch, false, 0);
+  }
+  /** the first of the next keys lets go of the ones on hold; a key that is among them just goes on */
+  private grasp(target: string, sounds: number): Held | null {
+    const again = this.latched.find((h) => h.target === target && h.sounds === sounds) ?? null;
+    this.latched = this.latched.filter((h) => h !== again);
+    if (![...this.held.values()].some((h) => h.target === target)) this.letGo(target);
+    return again;
+  }
+  /** end what is on hold on an instrument */
+  letGo(target: string): void {
+    const over = this.latched.filter((h) => h.target === target);
+    this.latched = this.latched.filter((h) => h.target !== target);
+    for (const h of over) {
+      this.end(h);
+      this.mark(target, h.pitch, false, 0);
+    }
+  }
+  holding(target: string): boolean {
+    return this.latched.some((h) => h.target === target);
   }
   private end(h: Held, at?: number): void {
     // a tap may come and go in the same instant: the string still sounds
@@ -186,7 +265,10 @@ export class Performer {
   }
   private finish(h: Held, at?: number): void {
     if (!h.note || !this.sink) return;
-    h.note.end = this.sink.beat(this.audibleAt(at)) ?? h.note.start;
+    const end = this.sink.beat(this.audibleAt(at));
+    // it was over before the count-in was
+    if (end === null) this.sink.drop(h.note);
+    else h.note.end = end;
     h.note = null;
   }
 
@@ -196,38 +278,20 @@ export class Performer {
 
   /* ---- notes that are placed ahead of time: arpeggios and strumming patterns ---- */
 
-  /** `show` lights the note up while it sounds */
-  place(t: Target, pitch: number, velocity: number, at: number, seconds: number, show = false): ArpNote | null {
+  /** `show` lights the note up while it sounds; without `seconds` it lasts until its `release` is called */
+  place(first: Target, pitch: number, velocity: number, at: number, seconds: number | null, show = false): PlacedNote | null {
     const { clock } = this.host;
-    const voice = this.host.instrument(t)?.play(pitch, velocity, clock.rolling() ? at + this.host.lead(t) : at, seconds);
+    let t = first;
+    let voice = this.host.instrument(t)?.play(pitch, velocity, clock.rolling() ? at + this.host.lead(t) : at, seconds) ?? null;
     if (!voice) return null;
     this.host.out?.(t, pitch, velocity, at, seconds);
     const undo: (() => void)[] = [];
-    let dark: (() => void) | undefined;
-    if (show) {
-      const key = targetKey(t);
-      const wait = Math.max(0, at - clock.now()) * 1000;
-      const shown = pitch - this.transpose;
-      let on = false;
-      const start = setTimeout(() => {
-        on = true;
-        this.mark(key, shown, true, velocity);
-      }, wait);
-      // dark for a moment before the same string is hit again
-      const end = setTimeout(
-        () => {
-          on = false;
-          this.mark(key, shown, false, 0);
-        },
-        wait + Math.max(40, seconds * 1000 - 30),
-      );
-      dark = () => {
-        clearTimeout(start);
-        clearTimeout(end);
-        if (on) this.mark(key, shown, false, 0);
-        on = false;
-      };
-      undo.push(dark);
+    const light = show ? this.light(targetKey(t), pitch - this.transpose, velocity, at, seconds) : null;
+    if (light) undo.push(() => light.off());
+    const open: Open | null = seconds === null ? { t, note: null, pitch, velocity } : null;
+    if (open) {
+      this.open.add(open);
+      undo.push(() => this.open.delete(open));
     }
     // what is recorded are the notes that sound, not the chord that is held
     const start = this.sink?.exact(at) ?? null;
@@ -235,21 +299,104 @@ export class Performer {
     if (start !== null) {
       const sink = this.sink!;
       const track = 'track' in t ? t.track : undefined;
-      const mine: PerformedNote = { pitch, velocity, start, end: start + (seconds * clock.bpm()) / 60, track };
+      const mine: PerformedNote = {
+        pitch,
+        velocity,
+        start,
+        end: seconds === null ? Infinity : start + (seconds * clock.bpm()) / 60,
+        track,
+      };
       note = mine;
+      if (open) open.note = mine;
       sink.begin(mine);
       undo.push(() => sink.drop(mine));
     }
+    /** a note without an end has got one */
+    const close = (time: number): void => {
+      if (!open || !this.open.delete(open)) return;
+      const end = this.sink?.exact(time) ?? null;
+      if (!open.note) return;
+      if (end === null) this.sink?.drop(open.note);
+      else open.note.end = Math.max(open.note.start + 0.01, end);
+    };
     return {
-      voice,
+      get voice() {
+        return voice!;
+      },
       undo: undo.length ? () => undo.forEach((f) => f()) : undefined,
       cut: (time) => {
-        if (voice.endAt <= time || voice.startAt > time) return;
+        if (!voice || voice.endAt <= time || voice.startAt > time) return;
         voice.kill(time);
-        if (time <= clock.now() + 0.01) dark?.();
+        if (time <= clock.now() + 0.01) light?.off();
         this.host.out?.(t, pitch, 0, time, null);
+        if (open) close(time);
+        else {
+          const end = this.sink?.exact(time) ?? null;
+          if (note && end !== null && end > note.start) note.end = Math.min(note.end, end);
+        }
+      },
+      release: (time) => {
+        voice?.release(time);
+        light?.end(time);
+        if (open) {
+          this.host.out?.(t, pitch, 0, time, null);
+          close(time);
+          return;
+        }
         const end = this.sink?.exact(time) ?? null;
         if (note && end !== null && end > note.start) note.end = Math.min(note.end, end);
+      },
+      renew: (to, overlap) => {
+        const now = clock.now();
+        if (!voice || voice.endAt <= now + 0.02 || voice.startAt > now) return;
+        const left = seconds === null ? null : Math.max(0.05, at + seconds - now);
+        const next = this.host.instrument(to)?.play(pitch, velocity, now, left) ?? null;
+        if (!next) return;
+        voice.release(now + overlap);
+        voice = next;
+        t = to;
+        if (open) open.t = to;
+        light?.move(targetKey(to));
+      },
+    };
+  }
+  /** shows a note on the keys from the moment it is heard */
+  private light(
+    target: string,
+    pitch: number,
+    velocity: number,
+    at: number,
+    seconds: number | null,
+  ): { end(time: number): void; off(): void; move(target: string): void } {
+    const { clock } = this.host;
+    let on = false;
+    let key = target;
+    const wait = Math.max(0, at - clock.now()) * 1000;
+    const dark = (): void => {
+      if (on) this.mark(key, pitch, false, 0);
+      on = false;
+    };
+    const start = setTimeout(() => {
+      on = true;
+      this.mark(key, pitch, true, velocity);
+    }, wait);
+    // dark for a moment before the same key is hit again
+    let end = seconds === null ? undefined : setTimeout(dark, wait + Math.max(40, seconds * 1000 - 30));
+    return {
+      end: (time) => {
+        clearTimeout(end);
+        end = setTimeout(dark, Math.max(0, time - clock.now()) * 1000);
+      },
+      off: () => {
+        clearTimeout(start);
+        clearTimeout(end);
+        dark();
+      },
+      move: (to) => {
+        if (to === key) return;
+        if (on) this.mark(key, pitch, false, 0);
+        key = to;
+        if (on) this.mark(key, pitch, true, velocity);
       },
     };
   }
@@ -292,16 +439,17 @@ export class Performer {
     const t = to ?? this.host.target();
     if (!t || this.host.isDrum(t)) return;
     const key = targetKey(t);
-    const s = this.wheels.get(key) ?? { pitch: 0, mod: 0 };
+    const s = this.wheels.get(key) ?? rest();
     this.wheels.set(key, s);
     const old = s[w];
     if (old === v) return;
     s[w] = v;
     const inst = this.host.instrument(t);
     const range = this.host.state(t)?.params.bendRange;
-    const scale = w === 'mod' ? 100 : typeof range === 'number' ? range : BEND;
+    const scale = w !== 'pitch' ? 100 : typeof range === 'number' ? range : BEND;
     if (w === 'pitch') inst?.bend?.(v * scale, this.ctx.currentTime);
-    else inst?.wheel?.(v, this.ctx.currentTime);
+    else if (w === 'mod') inst?.wheel?.(v, this.ctx.currentTime);
+    else this.host.express?.(t, v, this.ctx.currentTime, false);
     const beat = this.sink?.beat(this.audibleAt(at)) ?? null;
     if (beat !== null) this.sink!.wheel(w, v * scale, old * scale, beat, 'track' in t ? t.track : undefined);
     this.emit({ type: 'wheel', wheel: w, value: v, target: key });
@@ -314,7 +462,7 @@ export class Performer {
     const t = to ?? this.host.target();
     if (!t || this.host.isDrum(t)) return;
     const key = targetKey(t);
-    const s = this.wheels.get(key) ?? { pitch: 0, mod: 0 };
+    const s = this.wheels.get(key) ?? rest();
     this.wheels.set(key, s);
     const range = this.host.state(t)?.params.bendRange;
     const scale = typeof range === 'number' ? range : BEND;
@@ -330,7 +478,7 @@ export class Performer {
     this.emit({ type: 'wheel', wheel: 'pitch', value: Math.max(-1, Math.min(1, s.pitch)), target: key });
   }
   wheelOf(w: Wheel, t: Target | null = this.host.target()): number {
-    return this.wheels.get(targetKey(t))?.[w] ?? 0;
+    return this.wheels.get(targetKey(t))?.[w] ?? rest()[w];
   }
   get pedal(): boolean {
     return this.sustainOn;
@@ -351,15 +499,57 @@ export class Performer {
    */
   exchanged(t: Target): void {
     const key = targetKey(t);
+    if (this.carries(t)) {
+      this.setWheels(t);
+      return;
+    }
     const over = this.sustained.filter((h) => h.target === key);
     this.sustained = this.sustained.filter((h) => h.target !== key);
     for (const h of over) this.end(h);
-    const w = this.wheels.get(key);
-    const inst = w && (w.pitch || w.mod) ? this.host.instrument(t) : null;
-    if (!w || !inst) return;
+    this.setWheels(t);
+  }
+  /** a new instrument learns where the wheels and the pedal stand */
+  private setWheels(t: Target): void {
+    const w = this.wheels.get(targetKey(t));
+    if (!w) return;
+    const now = this.ctx.currentTime;
+    if (w.expression !== 1) this.host.express?.(t, w.expression, now, true);
+    const inst = w.pitch || w.mod ? this.host.instrument(t) : null;
+    if (!inst) return;
     const range = this.host.state(t)?.params.bendRange;
-    if (w.pitch) inst.bend?.(w.pitch * (typeof range === 'number' ? range : BEND), this.ctx.currentTime);
-    if (w.mod) inst.wheel?.(w.mod, this.ctx.currentTime);
+    if (w.pitch) inst.bend?.(w.pitch * (typeof range === 'number' ? range : BEND), now);
+    if (w.mod) inst.wheel?.(w.mod, now);
+  }
+  /**
+   * Another sound takes over without a gap: everything that is held is struck again on the new instrument, while the old
+   * one sounds on for `overlap` seconds and then lets go. A recording sees one long note.
+   */
+  carry(from: Target, to: Target, overlap: number): void {
+    const [old, key] = [targetKey(from), targetKey(to)];
+    const now = this.ctx.currentTime;
+    if (old !== key) {
+      // it may have been played before, and still stand where it was left
+      const w: Wheels = { ...(this.wheels.get(old) ?? rest()), pitch: 0 };
+      this.wheels.set(key, w);
+      this.host.express?.(to, w.expression, now, true);
+      this.host.instrument(to)?.wheel?.(w.mod, now);
+    }
+    const inst = this.host.instrument(to);
+    if (!inst) return;
+    for (const h of [...this.held.values(), ...this.latched, ...this.sustained]) {
+      if (h.target !== old || !h.voice || h.arp) continue;
+      const voice = inst.play(h.sounds, h.velocity, now, null);
+      if (!voice) continue;
+      h.voice.release(now + overlap);
+      h.voice = voice;
+      h.to = to;
+      if (old === key) continue;
+      h.target = key;
+      // what only the pedal holds is not lit
+      if (this.sustained.includes(h)) continue;
+      this.mark(old, h.pitch, false, 0);
+      this.mark(key, h.pitch, true, h.velocity);
+    }
   }
   /** the same for a sound that belongs to no track, where the new one is a target of its own */
   leave(t: Target): void {
@@ -385,7 +575,14 @@ export class Performer {
   }
   /** notes still held when a recording stops belong to it too */
   flush(): void {
-    for (const h of [...this.held.values(), ...this.sustained]) this.finish(h);
+    for (const h of [...this.held.values(), ...this.sustained, ...this.latched]) this.finish(h);
+    const end = this.sink?.beat(this.audibleAt()) ?? null;
+    for (const x of this.open) {
+      // one that was only planned ahead has not been heard yet
+      if (x.note && (end === null || end <= x.note.start + 0.01)) this.sink?.drop(x.note);
+      else if (x.note) x.note.end = end!;
+      x.note = null;
+    }
     for (const t of [...this.slid.values()]) this.slide(0, undefined, t);
   }
 }

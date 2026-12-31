@@ -1,5 +1,6 @@
 import { AudioLines, FileAudio } from 'lucide-react';
 import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
+import { PAD_LIBRARY, PAD_SOUNDS } from '@/audio/instruments/padPresets';
 import {
   CATEGORIES,
   getPreset,
@@ -33,7 +34,9 @@ const sounds = (c: InstrumentCategory): MenuEntry[] =>
         const mine = presetsIn(c).filter((p) => familyOf(p.id) === f);
         return mine.length ? [{ heading: f.label }, ...mine.map(sound)] : [];
       })
-    : presetsIn(c).map(sound);
+    : c === 'pad'
+      ? PAD_LIBRARY.flatMap((f) => [{ heading: f.label }, ...f.sounds.map((s) => sound(getPreset(s.id)))])
+      : presetsIn(c).map(sound);
 /** one kind of instrument; more than one group of sounds goes another level down */
 function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEntry {
   const Icon = CATEGORY_ICON[groups[0]];
@@ -72,6 +75,7 @@ const virtual = (kind: SourceKind, face?: () => void): MenuEntry => {
 export function addTrackItems(): MenuEntry[] {
   const All = CATEGORY_ICON.more;
   const Keys = CATEGORY_ICON.keys;
+  const Pads = CATEGORY_ICON.pad;
   return [
     {
       label: 'Audio Track',
@@ -91,6 +95,12 @@ export function addTrackItems(): MenuEntry[] {
     },
     kind('Bass Track', 'เบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส', ['bass']),
     kind('Guitar Track', 'กีตาร์โปร่ง ไฟฟ้า คลีน แตก ไนลอน', ['guitar']),
+    {
+      label: 'Pad Track',
+      note: `Synth Pad ${PAD_SOUNDS.length} เสียง สำหรับคอร์ดลากยาว`,
+      icon: <Pads size={16} data-tone="pad" className="text-accent" />,
+      items: PAD_LIBRARY.map((f) => ({ label: f.label, items: f.sounds.map((s) => sound(getPreset(s.id))) })),
+    },
     kind('Synth Track', 'Lead, Pad, Pluck, Ambient และ Pro Synth', ['synth', 'pro']),
     {
       label: 'Instrument Track',

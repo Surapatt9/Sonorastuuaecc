@@ -119,7 +119,7 @@ export class Sequencer {
         const def = targetOf(t, lane.target)?.def;
         if (!def) continue;
         // the wheels of a MIDI track belong to whatever instrument it plays
-        const x = kind === 'pitch' || kind === 'mod' ? this.target(p, t) : t;
+        const x = kind === 'pitch' || kind === 'mod' || kind === 'expression' ? this.target(p, t) : t;
         const ch = x && x !== t ? this.graph.channel(x.id) : own;
         if (!ch) continue;
         let last = this.curves.get(lane.id);

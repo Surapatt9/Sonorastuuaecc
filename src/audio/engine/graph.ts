@@ -78,6 +78,11 @@ export class TrackChannel {
   get played(): Instrument | null {
     return this.booth?.instrument ?? this.instrument;
   }
+  /** the expression pedal of whoever plays */
+  express(v: number, at: number, jump = false): void {
+    if (this.booth) this.booth.express(v, at, jump);
+    else this.unit?.express(v, at, 0, jump);
+  }
   openBooth(): Booth | null {
     const t = this.track;
     if (!this.booth && t?.instrument) this.booth = new Booth(this.ctx, { ...t, instrument: t.instrument }, this.bpm, this.fader);
@@ -166,6 +171,9 @@ export class TrackChannel {
       case 'mod':
         this.instrument?.wheel?.(value / 100, at, 1, jump);
         break;
+      case 'expression':
+        this.unit?.express(value / 100, at, 1, jump);
+        break;
       case 'inst':
         this.instrument?.param?.(a, value, at, jump);
         break;
@@ -189,8 +197,8 @@ export class TrackChannel {
   /** forget what curves have written ahead of `at` */
   cancelCurves(at: number): void {
     if (this.curve) for (const a of [this.curve.gain.gain, this.curve.pan.pan]) a.cancelScheduledValues(at);
-    this.instrument?.cancelControl?.(at);
-    this.booth?.instrument.cancelControl?.(at);
+    this.unit?.cancelControl(at);
+    this.booth?.cancelControl(at);
   }
   /** can this curve do anything here? */
   has(target: string): boolean {

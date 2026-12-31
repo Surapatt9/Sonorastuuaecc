@@ -2,11 +2,12 @@
 import { clsx } from 'clsx';
 import { ChevronDown, ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { familyOf, KEYBOARD_LIBRARY, type KeyboardFamily } from '@/audio/instruments/keyboardLibrary';
+import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
+import { PAD_LIBRARY, PAD_SOUNDS, padFamily } from '@/audio/instruments/padPresets';
 import { CATEGORIES, getPreset, KEYBOARD_SOUNDS, presetsIn } from '@/audio/instruments/presets';
 import type { UserPreset } from '@/model/userPresets';
 import { loadPresets, toggleFavorite, updatePreset, useFavorite, useUserPresets } from '@/studio/presets';
-import { kindOf, plays, type Source } from '@/studio/sources';
+import { kindOf, plays, type Source, type SourceKind } from '@/studio/sources';
 import { useSettings } from '@/store/settings';
 import { IconButton } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
@@ -15,17 +16,41 @@ import { PreviewButton } from '../shared/PreviewButton';
 import { categoriesOf, SavePreset, StarButton, UserPresetRow } from '../shared/PresetShelf';
 import { SoundRow } from './SoundColumn';
 
-const TITLE = 'Keyboard Sound Library';
 type Own = UserPreset<'sound'>;
 /** a sound that comes with the app, or one the user made */
 type Entry = string | Own;
-type Filter = 'all' | 'star' | 'mine' | KeyboardFamily;
-const FILTERS: { id: Filter; label: string; tip?: string }[] = [
-  { id: 'all', label: 'ทั้งหมด' },
-  { id: 'star', label: 'โปรด' },
-  { id: 'mine', label: 'ของฉัน' },
-  ...KEYBOARD_LIBRARY.map((c) => ({ id: c.id, label: c.short, tip: `${c.label} · ${c.about}` })),
-];
+type Filter = 'all' | 'star' | 'mine' | (string & {});
+/** a library of sounds in families, and what its parts are called */
+export interface Catalog {
+  kind: SourceKind;
+  title: string;
+  find: string;
+  groups: string;
+  list: string;
+  sounds: string[];
+  families: { id: string; label: string; short: string; about: string; sounds: string[] }[];
+  /** instruments of every other kind can be chosen, too */
+  others?: boolean;
+}
+const KEYBOARDS: Catalog = {
+  kind: 'keys',
+  title: 'Keyboard Sound Library',
+  find: 'ค้นหาเสียงคีย์บอร์ด',
+  groups: 'หมวดเสียงคีย์บอร์ด',
+  list: 'เสียงคีย์บอร์ด',
+  sounds: KEYBOARD_SOUNDS,
+  families: KEYBOARD_LIBRARY.map((c) => ({ ...c, sounds: [...c.sounds, ...c.more] })),
+  others: true,
+};
+export const PAD_CATALOG: Catalog = {
+  kind: 'pad',
+  title: 'Synth Pad Library',
+  find: 'ค้นหาเสียง Pad',
+  groups: 'หมวดเสียง Pad',
+  list: 'เสียง Pad',
+  sounds: PAD_SOUNDS,
+  families: PAD_LIBRARY.map((c) => ({ ...c, sounds: c.sounds.map((s) => s.id) })),
+};
 const isNow = (src: Source, x: Entry): boolean =>
   typeof x === 'string'
     ? src.state.presetId === x && !src.state.label
@@ -40,7 +65,9 @@ interface Section {
 }
 
 /** What is looked for in the library, what is found, and the way from one sound to the next. */
-export function useKeyboardLibrary(src: Source) {
+export function useKeyboardLibrary(src: Source, catalog = KEYBOARDS) {
+  const { sounds, families: all } = catalog;
+  const familyOf = (id: string): Catalog['families'][number] | undefined => all.find((f) => f.sounds.includes(id));
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const stars = useSettings((s) => s.favorites);
@@ -55,19 +82,21 @@ export function useKeyboardLibrary(src: Source) {
       ? has(`${getPreset(x).name} ${familyOf(x)?.label ?? ''}`)
       : has(`${x.name} ${x.category} ${getPreset(x.data.presetId).name}`);
   // by name; only if nothing is called that, by what is said about the sounds
-  const byName = KEYBOARD_SOUNDS.filter(named);
-  const hits = new Set(byName.length ? byName : KEYBOARD_SOUNDS.filter((id) => has(getPreset(id).about)));
-  const mine = saved.filter((p) => plays('keys', p.data.presetId));
+  const byName = sounds.filter(named);
+  const hits = new Set(byName.length ? byName : sounds.filter((id) => has(getPreset(id).about)));
+  const mine = saved.filter((p) => plays(catalog.kind, p.data.presetId));
   const starred: Entry[] = [
     ...mine.filter((p) => p.favorite),
-    ...stars.filter((id) => getPreset(id).id === id && (familyOf(id) || kindOf(id) === 'keys')),
+    ...stars.filter((id) => getPreset(id).id === id && (familyOf(id) || kindOf(id) === catalog.kind)),
   ];
-  const families: Section[] = KEYBOARD_LIBRARY.filter((c) => filter === 'all' || filter === c.id).map((c) => ({
-    id: c.id,
-    title: c.label,
-    label: `เสียงคีย์บอร์ด ${c.label}`,
-    items: [...c.sounds, ...c.more].filter((id) => hits.has(id)),
-  }));
+  const families: Section[] = all
+    .filter((c) => filter === 'all' || filter === c.id)
+    .map((c) => ({
+      id: c.id,
+      title: c.label,
+      label: `${catalog.list} ${c.label}`,
+      items: c.sounds.filter((id) => hits.has(id)),
+    }));
   const own: Section = {
     id: 'mine',
     title: 'Preset ของฉัน',
@@ -79,11 +108,12 @@ export function useKeyboardLibrary(src: Source) {
   const choose = (x: Entry): void => (typeof x === 'string' ? src.pick(x) : src.load({ ...x.data, label: x.name }));
   const step = (d: 1 | -1): void => {
     const shown = found.flatMap((s) => s.items);
-    const list: Entry[] = shown.length ? shown : KEYBOARD_SOUNDS;
+    const list: Entry[] = shown.length ? shown : sounds;
     const at = list.findIndex((x) => isNow(src, x));
     choose(list[at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length]);
   };
   return {
+    catalog,
     filter,
     setFilter,
     text,
@@ -114,7 +144,7 @@ function Others({
   onPick: (id: string) => void;
   /** as the last of the families */ short?: boolean;
 }) {
-  const groups = CATEGORIES.filter((c) => !['drums', 'pro'].includes(c.id)).map((c) => ({
+  const groups = CATEGORIES.filter((c) => !['drums', 'pro', 'pad'].includes(c.id)).map((c) => ({
     ...c,
     list: presetsIn(c.id).filter((p) => !KEYBOARD_SOUNDS.includes(p.id)),
   }));
@@ -153,22 +183,28 @@ function Finder({ lib }: { lib: KeyboardLibrary }) {
         value={lib.text}
         onChange={(e) => lib.setText(e.target.value)}
         onKeyDown={(e) => e.stopPropagation()}
-        aria-label="ค้นหาเสียงคีย์บอร์ด"
+        aria-label={lib.catalog.find}
         placeholder="ค้นหาชื่อเสียง"
         className="field w-full pl-8! pointer-coarse:h-10!"
       />
     </label>
   );
 }
+const filtersOf = (c: Catalog): { id: Filter; label: string; tip?: string }[] => [
+  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'star', label: 'โปรด' },
+  { id: 'mine', label: 'ของฉัน' },
+  ...c.families.map((f) => ({ id: f.id, label: f.short, tip: `${f.label} · ${f.about}` })),
+];
 /** the families: a list of its own where the window is low, or else a few rows of buttons above the sounds */
 function Families({ lib, list, children }: { lib: KeyboardLibrary; list?: boolean; children?: React.ReactNode }) {
   return (
     <div
       role="group"
-      aria-label="หมวดเสียงคีย์บอร์ด"
+      aria-label={lib.catalog.groups}
       className={list ? 'flex w-24 shrink-0 flex-col overflow-y-auto pb-2 [scrollbar-width:none]' : 'grid shrink-0 grid-cols-3 gap-1'}
     >
-      {FILTERS.map((f) => (
+      {filtersOf(lib.catalog).map((f) => (
         <button
           key={f.id}
           type="button"
@@ -250,13 +286,14 @@ export function LibraryColumn({ lib, src, low }: { lib: KeyboardLibrary; src: So
     };
     if (!rows.some(seen)) rows[rows.length - 1].scrollIntoView({ block: 'nearest' });
   }, [src.state.presetId, src.state.label]);
-  const others = <Others value={src.preset.id} onPick={src.pick} short={low} />;
+  const { title, sounds } = lib.catalog;
+  const others = lib.catalog.others && <Others value={src.preset.id} onPick={src.pick} short={low} />;
   return (
-    <section aria-label={TITLE} className={clsx('flex min-h-0 shrink-0 flex-col bg-panel', low ? 'w-[21rem]' : 'w-68')}>
+    <section aria-label={title} className={clsx('flex min-h-0 shrink-0 flex-col bg-panel', low ? 'w-[21rem]' : 'w-68')}>
       <div className="flex shrink-0 flex-col gap-2 px-2.5 pt-1 pb-1">
         <div className="flex items-baseline justify-between gap-2 px-1">
-          <h2 className="text-md font-semibold">{TITLE}</h2>
-          <span className="text-2xs text-faint tabular-nums">{KEYBOARD_SOUNDS.length} เสียง</span>
+          <h2 className="text-md font-semibold">{title}</h2>
+          <span className="text-2xs text-faint tabular-nums">{sounds.length} เสียง</span>
         </div>
         <Finder lib={lib} />
         {!low && <Families lib={lib} />}
@@ -271,13 +308,23 @@ export function LibraryColumn({ lib, src, low }: { lib: KeyboardLibrary; src: So
           <Found lib={lib} src={src} />
         </div>
       </div>
-      {!low && <div className="shrink-0 border-t border-line p-2">{others}</div>}
+      {!low && others && <div className="shrink-0 border-t border-line p-2">{others}</div>}
     </section>
   );
 }
 
 /** the same on a small screen: the name of the sound opens it over the page */
-export function LibraryButton({ lib, src, className }: { lib: KeyboardLibrary; src: Source; className?: string }) {
+export function LibraryButton({
+  lib,
+  src,
+  short,
+  className,
+}: {
+  lib: KeyboardLibrary;
+  src: Source;
+  /** written on it instead of the name of the sound */ short?: string;
+  className?: string;
+}) {
   const [open, set] = useState(false);
   return (
     <>
@@ -291,25 +338,27 @@ export function LibraryButton({ lib, src, className }: { lib: KeyboardLibrary; s
           className,
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{src.name}</span>
+        <span className="min-w-0 flex-1 truncate">{short ?? src.name}</span>
         <ChevronDown size={16} strokeWidth={2.4} className="shrink-0 text-dim" />
       </button>
-      <Modal open={open} onClose={() => set(false)} title={TITLE}>
+      <Modal open={open} onClose={() => set(false)} title={lib.catalog.title}>
         <div className="sticky top-0 z-1 -mx-1 flex flex-col gap-2 bg-panel px-1 pb-2">
           <Finder lib={lib} />
           <Families lib={lib} />
         </div>
         <div className="-mx-2 min-h-[56dvh]">
           <Found lib={lib} src={src} onPicked={() => set(false)} />
-          <div className="px-2 pt-3">
-            <Others
-              value={src.preset.id}
-              onPick={(id) => {
-                src.pick(id);
-                set(false);
-              }}
-            />
-          </div>
+          {lib.catalog.others && (
+            <div className="px-2 pt-3">
+              <Others
+                value={src.preset.id}
+                onPick={(id) => {
+                  src.pick(id);
+                  set(false);
+                }}
+              />
+            </div>
+          )}
         </div>
       </Modal>
     </>
@@ -372,7 +421,7 @@ export const SaveKeyboard = ({ src, look }: { src: Source; look?: 'normal' | 'qu
     label="บันทึก Preset"
     look={look}
     name={src.state.label ? `${src.state.label} 2` : `${src.preset.name} ของฉัน`}
-    category={familyOf(src.preset.id)?.label ?? ''}
+    category={(familyOf(src.preset.id) ?? padFamily(src.preset.id))?.label ?? ''}
     current={() => src.state}
     onSaved={(label) => src.load({ ...src.state, label }, 'บันทึกพรีเซ็ต')}
   />

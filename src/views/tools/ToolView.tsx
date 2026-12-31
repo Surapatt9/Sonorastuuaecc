@@ -4,6 +4,7 @@ import { DrumTool } from './DrumTool';
 import { FrettedTool } from './FrettedTool';
 import { KeyboardTool } from './KeyboardTool';
 import { MetronomeTool } from './MetronomeTool';
+import { PadTool } from './PadTool';
 import { SetlistTool } from './SetlistTool';
 import { SynthTool } from './SynthTool';
 import { TunerTool } from './TunerTool';
@@ -17,6 +18,8 @@ export function ToolView({ id, page }: { id: ToolId; page?: boolean }) {
     case 'bass':
     case 'guitar':
       return <FrettedTool key={id} kind={id} page={page} />;
+    case 'pad':
+      return <PadTool page={page} />;
     case 'synth':
       return <SynthTool page={page} />;
     case 'drums':

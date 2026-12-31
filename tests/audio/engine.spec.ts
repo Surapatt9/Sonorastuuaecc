@@ -188,7 +188,8 @@ test.describe('effects', () => {
       const out: string[] = [];
       for (const [type, def] of Object.entries(H.EFFECTS))
         for (const p of def.presets) {
-          const [l, r] = await fx(type, p.params, sine(330, 1, 0.3), 1);
+          // what a high pass takes away is not a fault: it gets a note from above its corner
+          const [l, r] = await fx(type, p.params, sine(type === 'highpass' ? 2000 : 330, 1, 0.3), 1);
           const lv = db((rms(l, 20000, 47000) + rms(r, 20000, 47000)) / 2 / (0.3 / Math.SQRT2));
           if (!Number.isFinite(lv) || lv > 16 || lv < -16) out.push(`${type} ${p.name} ${lv.toFixed(1)}`);
         }
@@ -213,36 +214,43 @@ test.describe('rendering a song', () => {
     const render = (from, to, o = {}) => H.renderProject({ project: p, from, to, tail: false, sampleRate: SR, loadBuffer: async (id) => buffers[id], ...o });
     const peakAt = (d) => { let m = 0, k = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > m) { m = Math.abs(d[i]); k = i; } return [k, m]; };`;
 
-  test('the same song gives the same sound every time, live nodes and all', async ({ page }) => {
-    const r = await page.evaluate(async () => {
-      const out: { name: string; db: number }[] = [];
-      const songs = H.STARTERS.map((s) => s.build(H.createProject({ name: s.name, bpm: 112 })));
-      for (const p of [...songs, H.demoSong(H.createProject({ name: 'demo' }))]) {
-        // every effect at once on top of what the song uses already
-        for (const t of p.tracks.slice(0, 1)) t.effects = [...t.effects, ...Object.values(H.EFFECTS).map((e) => H.createEffect(e.type))];
-        const end = Math.max(8, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + 8)));
-        const go = () =>
-          H.renderProject({
-            project: p,
-            from: end - 8,
-            to: end,
-            tail: false,
-            sampleRate: 44100,
-            loadBuffer: () => Promise.reject(new Error('no audio')),
-          });
-        const [a, b, c] = [await go(), await go(), await go()];
-        let off = 0;
-        a.channels.forEach((x, k) =>
-          x.forEach((v, i) => (off = Math.max(off, Math.abs(v - b.channels[k][i]), Math.abs(v - c.channels[k][i])))),
+  // a trace that goes through every effect grows with each one, so those made for pads have a turn of their own
+  for (const pads of [false, true])
+    test(`the same song gives the same sound every time, live nodes and all${pads ? ', with the effects for pads' : ''}`, async ({
+      page,
+    }) => {
+      const r = await page.evaluate(async (pads) => {
+        const out: { name: string; db: number }[] = [];
+        const songs = H.STARTERS.map((s) => s.build(H.createProject({ name: s.name, bpm: 112 })));
+        const types = Object.values(H.EFFECTS).filter(
+          (e) => ['lowpass', 'highpass', 'shimmer', 'ensemble', 'motion'].includes(e.type) === pads,
         );
-        out.push({ name: p.name, db: 20 * Math.log10(Math.max(1e-9, off)) });
-      }
-      return out;
+        for (const p of [...songs, H.demoSong(H.createProject({ name: 'demo' }))]) {
+          // all of them at once on top of what the song uses already
+          for (const t of p.tracks.slice(0, 1)) t.effects = [...t.effects, ...types.map((e) => H.createEffect(e.type))];
+          const end = Math.max(8, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + 8)));
+          const go = () =>
+            H.renderProject({
+              project: p,
+              from: end - 8,
+              to: end,
+              tail: false,
+              sampleRate: 44100,
+              loadBuffer: () => Promise.reject(new Error('no audio')),
+            });
+          const [a, b, c] = [await go(), await go(), await go()];
+          let off = 0;
+          a.channels.forEach((x, k) =>
+            x.forEach((v, i) => (off = Math.max(off, Math.abs(v - b.channels[k][i]), Math.abs(v - c.channels[k][i])))),
+          );
+          out.push({ name: p.name, db: 20 * Math.log10(Math.max(1e-9, off)) });
+        }
+        return out;
+      }, pads);
+      expect(r.length).toBeGreaterThan(4);
+      // adding up floats in another order leaves a trace far below anything that can be heard, even after all that distortion
+      for (const x of r) expect(x.db, x.name).toBeLessThan(-60);
     });
-    expect(r.length).toBeGreaterThan(4);
-    // adding up floats in another order leaves a trace far below anything that can be heard, even after all that distortion
-    for (const x of r) expect(x.db, x.name).toBeLessThan(-60);
-  });
   test('drums land on the beat across loops, bars and scheduling chunks', async ({ page }) => {
     const r = (await build(
       page,

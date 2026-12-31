@@ -19,7 +19,7 @@ for (const [name, width, height, touch] of [
 
     test('every choice about playing does what it says', async ({ page }) => {
       await home(page);
-      for (const hash of ['keys', 'glass', 'synth', 'bass', 'guitar', 'drums']) {
+      for (const hash of ['keys', 'glass', 'synth', 'pad', 'bass', 'guitar', 'drums']) {
         await page.evaluate(() => localStorage.removeItem('sonora.settings'));
         await open(page, hash);
         await page.reload();
@@ -81,9 +81,10 @@ for (const [name, width, height, touch] of [
         return (await page.getByRole('group', { name: 'เพลงที่เปิดอยู่' }).boundingBox())!.height;
       };
       await home(page);
-      for (const hash of ['keys', 'glass', 'synth', 'bass', 'guitar', 'drums']) expect(await tall(hash), hash).toBeLessThanOrEqual(56);
+      for (const hash of ['keys', 'glass', 'synth', 'pad', 'bass', 'guitar', 'drums'])
+        expect(await tall(hash), hash).toBeLessThanOrEqual(56);
       await newSong(page, { name: 'เพลงที่มีชื่อยาวกว่าปกติมากพอที่จะล้น', starter: 'วงดนตรี' });
-      for (const hash of ['keys', 'bass', 'guitar', 'drums'])
+      for (const hash of ['keys', 'pad', 'bass', 'guitar', 'drums'])
         expect(await tall(hash), hash).toBeLessThanOrEqual(name === 'phone' ? 104 : 56);
     });
   });

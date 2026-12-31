@@ -33,6 +33,23 @@ export const BassClef: Icon = (p) => (
     <path d="M19.500 7.500v.01M19.500 12v.01" strokeWidth={2.6} />
   </svg>
 );
+/** a line that falls or rises, as the filters are drawn on an equaliser */
+export const LowPassIcon: Icon = (p) => (
+  <svg {...svg(p)}>
+    <path d="M3 9h9c4 0 4.500 3 6 9M3 20h18" />
+  </svg>
+);
+export const HighPassIcon: Icon = (p) => (
+  <svg {...svg(p)}>
+    <path d="M21 9h-9c-4 0-4.500 3-6 9M3 20h18" />
+  </svg>
+);
+/** three soft waves that lie over each other */
+export const PadIcon: Icon = (p) => (
+  <svg {...svg(p)}>
+    <path d="M3 8c3-3.500 6-3.500 9 0s6 3.500 9 0M3 13c3-3.500 6-3.500 9 0s6 3.500 9 0M3 18c3-3.500 6-3.500 9 0s6 3.500 9 0" />
+  </svg>
+);
 /** the f-hole of a violin */
 export const FHole: Icon = (p) => (
   <svg {...svg(p)}>
@@ -48,6 +65,7 @@ export const CATEGORY_ICON: Record<InstrumentCategory, Icon> = {
   guitar: Guitar as Icon,
   synth: AudioWaveform as Icon,
   pro: AudioLines as Icon,
+  pad: PadIcon,
   strings: FHole,
   more: Music4 as Icon,
 };

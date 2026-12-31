@@ -15,6 +15,7 @@ const open = async (page: Page, category: string): Promise<void> => {
 const PARTS: [category: string, part: number, of: number][] = [
   ...[0, 1, 2, 3, 4].map((k): [string, number, number] => ['เปียโนและคีย์บอร์ด', k, 5]),
   ...[0, 1, 2].map((k): [string, number, number] => ['Glass & Crystal Keys', k, 3]),
+  ...[0, 1, 2, 3, 4].map((k): [string, number, number] => ['Synth Pad', k, 5]),
   ...['ชุดกลอง', 'เบส', 'กีตาร์', 'ซินธิไซเซอร์', 'เครื่องสาย', 'เครื่องเป่า'].map((c): [string, number, number] => [c, 0, 1]),
 ];
 for (const [category, part, of] of PARTS)

@@ -12,6 +12,7 @@ const KINDS: [SourceKind, string][] = [
   ['guitar', 'กีตาร์'],
   ['keys', 'คีย์บอร์ด'],
   ['glass', 'Glass'],
+  ['pad', 'Pad'],
   ['synth', 'Synth'],
 ];
 /** From one virtual instrument to the next: the track that plays it, or a new track where the song has none. */

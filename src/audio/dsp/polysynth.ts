@@ -13,14 +13,28 @@ export const SYNTH_KEYS = [
   ...[1, 2].flatMap((i) => LFO.map((k) => `lfo${i}${k}`)),
   ...['width', 'fm', 'fmEnv', 'filterType', 'slope', 'cutoff', 'resonance', 'drive', 'envAmount', 'keytrack'],
   ...['fAttack', 'fDecay', 'fSustain', 'fRelease', 'pitchEnv', 'attack', 'decay', 'sustain', 'release'],
-  ...['mode', 'glide', 'voices', 'dynamics', 'wheelTo', 'transpose', 'level', 'hold'],
+  ...['mode', 'glide', 'voices', 'dynamics', 'wheelTo', 'transpose', 'level', 'hold', 'detune'],
 ] as readonly string[];
 const K = Object.fromEntries(SYNTH_KEYS.map((k, i) => [k, i])) as Record<string, number>;
 /** controls that may move while a note sounds glide to their new value, so turning a knob never clicks */
 const SMOOTH = [
   ...[1, 2, 3].flatMap((i) => [`osc${i}Fine`, `osc${i}Level`]),
   ...[1, 2].flatMap((i) => [`lfo${i}Hz`, `lfo${i}Depth`]),
-  ...['fm', 'fmEnv', 'cutoff', 'resonance', 'drive', 'envAmount', 'keytrack', 'fSustain', 'pitchEnv', 'sustain', 'transpose', 'level'],
+  ...[
+    'fm',
+    'fmEnv',
+    'cutoff',
+    'resonance',
+    'drive',
+    'envAmount',
+    'keytrack',
+    'fSustain',
+    'pitchEnv',
+    'sustain',
+    'transpose',
+    'level',
+    'detune',
+  ],
 ].map((k) => K[k]);
 const SMOOTHED = new Set(SMOOTH);
 
@@ -374,12 +388,13 @@ export class PolySynth {
   private layout(): void {
     const { target: t } = this;
     const width = t[K.width];
-    const key = [1, 2, 3].map((i) => `${t[K[`osc${i}Unison`]]},${t[K[`osc${i}Detune`]]}`).join() + width;
+    const by = t[K.detune];
+    const key = [1, 2, 3].map((i) => `${t[K[`osc${i}Unison`]]},${t[K[`osc${i}Detune`]]}`).join() + `,${width},${by}`;
     if (key === this.spread) return;
     this.spread = key;
     for (let o = 0; o < 3; o++) {
       const u = Math.max(1, Math.min(MAX_UNISON, Math.round(t[K[`osc${o + 1}Unison`]])));
-      const cents = t[K[`osc${o + 1}Detune`]];
+      const cents = t[K[`osc${o + 1}Detune`]] * by;
       for (let i = 0; i < u; i++) {
         const x = u === 1 ? 0 : (i / (u - 1)) * 2 - 1;
         const k = o * MAX_UNISON + i;
@@ -479,11 +494,14 @@ export class PolySynth {
         // the octave of a noise is its colour: every octave down halves the bandwidth
         const oct = p[k + 2] + p[k + 3] / 12;
         const a = oct >= 0 ? 1 : 1 - Math.exp((-2 * Math.PI * 12000 * Math.pow(2, oct)) / sr);
-        const wide = u > 1 ? 1 : 0;
+        // two copies are two noises, left and right; below 60% width they come closer, down to one in the middle
+        const wide = u > 1 ? Math.min(1, p[K.width] / 0.6) : 0;
+        const own = Math.sin((wide * Math.PI) / 2);
+        const both = Math.sqrt(1 - own * own);
         const lift = (a < 1 ? 1 / Math.sqrt(a / (2 - a)) : 1) * 0.55;
         for (let i = 0; i < n; i++) {
           const x = v.random();
-          const y = wide ? v.random() : x;
+          const y = u > 1 ? x * both + v.random() * own : x;
           v.color[o * 2] += (x - v.color[o * 2]) * a;
           v.color[o * 2 + 1] += (y - v.color[o * 2 + 1]) * a;
           const s = v.color[o * 2] * lift;
@@ -491,10 +509,10 @@ export class PolySynth {
           R[i] += v.color[o * 2 + 1] * lift * g;
           if (modulates) M[i] = s;
         }
-        if (wide) stereo = true;
+        if (wide > 0.001) stereo = true;
         continue;
       }
-      const f = hz(note + p[k + 2] * 12 + p[k + 3] + p[k + 4] / 100) / sr;
+      const f = hz(note + p[k + 2] * 12 + p[k + 3] + (p[k + 4] / 100) * p[K.detune]) / sr;
       const tables = waveTables(WAVES[wave] ?? 'sine');
       const bent = o === 0 && fm > 0.0005;
       // a bent phase makes new overtones above the ones in the table, so start from a duller one

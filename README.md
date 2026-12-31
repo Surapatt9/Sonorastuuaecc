@@ -4,7 +4,7 @@
 
 ## มีอะไรบ้าง
 
-- **แทร็ก** Audio, Drum, Keyboard, Bass, Guitar, Synth, Instrument และ MIDI (ส่งโน้ตไปแทร็กอื่นหรืออุปกรณ์ MIDI ภายนอก)
+- **แทร็ก** Audio, Drum, Keyboard, Bass, Guitar, Pad, Synth, Instrument และ MIDI (ส่งโน้ตไปแทร็กอื่นหรืออุปกรณ์ MIDI ภายนอก)
 - **เครื่องดนตรี 158 เสียง** เล่นได้ด้วยเมาส์ จอสัมผัส คีย์บอร์ดคอมพิวเตอร์ และคีย์บอร์ดหรือแพด MIDI
 - **Virtual Keyboard และ Keyboard Sound Library** 61 เสียงใน 6 หมวด: Acoustic Piano, Electric Piano, Organ, Crystal & Glass, Synth Keyboard และ Cinematic & Ambient เสียงเปียโน เปียโนไฟฟ้า และออร์แกนเล่นจากเสียงอัดจริง หลายเสียงอัดแยกตามน้ำหนักมือ ค้นหาตามชื่อหรือลักษณะเสียง ติดดาวเสียงโปรด ฟังตัวอย่างก่อนเลือก บันทึก Preset ของตัวเอง และเปลี่ยนเสียงระหว่างเล่นได้โดยโน้ตที่กดค้างไม่ขาด
 - **คีย์บอร์ดบนจอ** ปรับขนาดคีย์และเลื่อนช่วงเสียงได้ทั้ง 88 คีย์ แถวคอร์ดตามคีย์ของเพลง ชื่อโน้ตและคอร์ดที่กำลังเล่น Pitch Bend, Mod Wheel, Sustain และ Transpose
@@ -17,6 +17,7 @@
 - **Pro Synth** 3 Oscillator (Sine, Triangle, Sawtooth, Square, Noise) Unison สูงสุด 7 เสียง Filter แบบ LP/BP/HP, Envelope สองชุด, LFO ที่ตาม BPM ได้, Mono/Portamento, Arpeggiator, เอฟเฟกต์ และพรีเซ็ต 34 เสียง
 - **Automation** วาดเส้นให้ Filter Cutoff, Resonance, Volume, LFO Rate, Reverb, Delay, Pitch และปุ่มอื่นทุกปุ่มของแทร็ก หรือกด "เขียน" แล้วหมุนปุ่มระหว่างเพลงเล่น
 - **Metronome** ตัวเลขใหญ่ วงจังหวะ Tap Tempo, 2/4 ถึง 12/8, Accent รายจังหวะ Subdivision, Swing และนับเข้าเพลง 1, 2 หรือ 4 ห้อง
+- **Synth Pad** 48 เสียงใน 7 หมวดสำหรับคอร์ดลากยาวคลอเพลง ปุ่มคอร์ด 11 แบบ ลำดับคอร์ดที่เปลี่ยนตาม BPM และห้องเพลง โหมด Sustain, Slow, Rhythm, Arp และ Layer เอฟเฟกต์ 10 ตัว Hold, Fade In/Out, Expression และหน้า Live Band ที่เล่นคลอต่อได้ขณะเล่นเครื่องอื่น
 - **Tuner** ฟังเสียงจริงจากไมค์หรือ Audio Interface บอกโน้ต ความถี่ และเซนต์ เลือกย่านความถี่หรือเครื่องดนตรีได้ ตั้งเสียงมาตรฐาน A4 เองได้ และฟังเสียงของแต่ละสาย
 - **คลังเพลงและเซตลิสต์** ค้นหา กรอง ลากเรียง แยกตามงาน เวลารวม Setlist Mode หมายเหตุระหว่างซ้อม
 - **พรีเซ็ตของผู้ใช้** เสียงคีย์บอร์ด ชุดกลอง ซินธ์ Metronome แพตเทิร์นกลอง แม่แบบเซตลิสต์ และแม่แบบเพลง ใช้ได้ในทุกโปรเจกต์
@@ -26,7 +27,7 @@
 - **อัดเครื่องดนตรีเสมือน** เลือกเก็บเป็น MIDI (แก้โน้ตใน Piano Roll เปลี่ยนเสียงทีหลังได้) หรือ Audio (เสียงจริงหลังเอฟเฟกต์ อัดทับเป็นแทร็กใหม่) พร้อม Count-in, Quantize, Monitoring และ Buffer Size
 - **Pitch Shifter และ Harmonizer** เลื่อนเสียงทีละครึ่งเสียง ละเอียด หรือ Octave คง Formant ได้ เสียงประสานสูงสุด 3 เสียงที่เดินตาม Key และ Scale ของเพลง
 - **Effects Rack** ลากเรียงลำดับ บันทึก Effect Chain และพรีเซ็ตของตัวเอง เทียบเสียงก่อนและหลัง
-- **เอฟเฟกต์** Pitch Shifter, Harmonizer, EQ, Compressor, Reverb, Delay, Chorus, Phaser, Flanger, Distortion, Noise Gate, Limiter ซ้อนกันกี่ตัวก็ได้ สลับลำดับได้ พร้อม Preset
+- **เอฟเฟกต์** Pitch Shifter, Harmonizer, EQ, Low Pass, High Pass, Compressor, Reverb, Shimmer Reverb, Delay, Chorus, Ensemble, Modulation, Phaser, Flanger, Distortion, Noise Gate, Limiter ซ้อนกันกี่ตัวก็ได้ สลับลำดับได้ พร้อม Preset
 - **Mastering** ขั้นสุดท้ายของเพลง เปิดจากแถบบนของสตูดิโอ หรือใส่ไฟล์เพลงที่ทำเสร็จแล้วจากหน้าแรก มี 8 Preset (Universal, Fire, Clarity, Tape, Natural, Spatial, Cinematic, Punch) ปรับ Intensity 0–100% แล้วได้ยินผลทันทีระหว่างเล่น สลับฟัง Original กับ Mastered ที่ความดังเท่ากัน มี EQ แบบลากจุดบนกราฟ และ Processing Chain 11 ขั้น (Input Gain ถึง Limiter, True Peak Protection และ Output Gain) ที่เปิดปิด ปรับ และเรียงลำดับได้ ใส่ในเพลงแบบย้อนกลับได้ทุกเมื่อ หรือสร้างเป็นไฟล์ใหม่โดยไม่เขียนทับต้นฉบับ
 - **Reference Matching** วัดสมดุลความถี่ LUFS, True Peak, Loudness Range, Dynamic Range และความกว้างสเตอริโอจากไฟล์เพลงอ้างอิงจริง แล้วปรับเพลงให้เข้าใกล้ลักษณะนั้นตามน้ำหนักที่เลือก
 - **ไฟล์** นำเข้า WAV, MP3, OGG, FLAC, M4A (ตามที่เบราว์เซอร์เปิดได้) และ MIDI ส่งออก WAV 16/24/32 bit และ FLAC 16/24 bit ที่ 44.1/48/96 kHz, MP3 128–320 kbps, MIDI และแยกแทร็ก ตั้งความดังตามเป้าหมายของแต่ละแพลตฟอร์มได้ และตรวจ True Peak กับเสียงแตกจากไฟล์ที่ได้จริง
