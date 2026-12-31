@@ -236,6 +236,8 @@ export interface AudioInputConfig {
   /** dB, applied before recording */ gain?: number;
 }
 
+/** an instrument, or a voice, that is recorded from outside */
+export type LiveKind = 'voice' | 'guitar' | 'bass' | 'ukulele' | 'violin' | 'strings' | 'drums' | 'keys' | 'synth';
 export interface Track {
   id: Id;
   type: TrackType;
@@ -252,6 +254,8 @@ export interface Track {
   automation?: AutoLane[];
   instrument?: InstrumentState;
   input?: AudioInputConfig;
+  /** what is recorded on an audio track */
+  live?: LiveKind;
   /** audio track that holds what was played on this instrument track */
   playedOn?: Id;
   midiOut?: MidiOutput;

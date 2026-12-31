@@ -6,6 +6,7 @@ import { MAX_BPM, MIN_BPM } from '@/model/types';
 import { keyShort } from '@/model/theory';
 import { TIME_SIGNATURES } from '@/model/time';
 import { changeBpm, changeTimeSignature, toggleClick, useClicking, useTempo } from '@/studio/metronome';
+import { useOwn } from '@/studio/live';
 import { openProject, refreshProjects, useProjects } from '@/studio/session';
 import type { SourceKind } from '@/studio/sources';
 import { endGesture, useProject } from '@/store/project';
@@ -13,6 +14,7 @@ import { IconButton } from '@/ui/Button';
 import { NumberInput, Select } from '@/ui/Fields';
 import { Menu } from '@/ui/Menu';
 import { Clock, SongButton, TransportButtons } from '../studio/bar/Transport';
+import { WaySwitch } from '../shared/WaySwitch';
 import { RecordOptions } from '../shared/RecordOptions';
 import { SaveState } from '../studio/bar/TopBar';
 import { PageTrack, RecordButton } from './SourceBar';
@@ -63,6 +65,7 @@ function FreeTempo() {
 export function SongStrip({ record }: { record: SourceKind | null }) {
   const song = useProject((s) => s.project);
   const list = useProjects((s) => s.list);
+  const own = useOwn(record);
   useEffect(() => {
     if (!useProjects.getState().list) void refreshProjects();
   }, []);
@@ -80,7 +83,8 @@ export function SongStrip({ record }: { record: SourceKind | null }) {
           {record && (
             <span className="flex items-center gap-1">
               <RecordButton kind={record} className="h-9! pr-3.5! pl-3! text-sm! max-sm:pr-3!" />
-              <RecordOptions named />
+              <RecordOptions named={!own} size={34} />
+              <WaySwitch kind={record} className="ml-2 max-[1199px]:hidden" />
             </span>
           )}
           {song && <TransportButtons size={34} record={false} />}
@@ -100,7 +104,7 @@ export function SongStrip({ record }: { record: SourceKind | null }) {
           <SaveState short />
         ) : (
           <span className="truncate text-xs text-faint max-md:hidden">
-            {record ? 'เล่นได้เลย กดบันทึกเมื่อไร เพลงใหม่จะถูกสร้างให้' : 'ยังไม่ได้เปิดเพลง'}
+            {record ? (own ? 'กดบันทึกเมื่อไร เพลงใหม่จะถูกสร้างให้' : 'เล่นได้เลย กดบันทึกเมื่อไร เพลงใหม่จะถูกสร้างให้') : 'ยังไม่ได้เปิดเพลง'}
           </span>
         )}
         {others.length > 0 && (

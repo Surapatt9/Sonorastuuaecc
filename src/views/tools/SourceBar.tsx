@@ -1,6 +1,8 @@
 'use client';
 import { clsx } from 'clsx';
 import { ChevronDown, Circle, LoaderCircle, Pencil, Plus, Square } from 'lucide-react';
+import { Children } from 'react';
+import { useOwn } from '@/studio/live';
 import { useRecording } from '@/studio/recording';
 import { addToolTrack, lastClip, openInStudio, toggleToolRecord } from '@/studio/toolRecord';
 import { tracksOf, useSource, type Source, type SourceKind } from '@/studio/sources';
@@ -8,6 +10,7 @@ import { useProject } from '@/store/project';
 import { setUi, useUi } from '@/store/ui';
 import { BAR_BUTTON, Button } from '@/ui/Button';
 import { Menu } from '@/ui/Menu';
+import { LiveTrackMenu, WaySwitch } from '../shared/WaySwitch';
 import { RecordOptions } from '../shared/RecordOptions';
 
 /** records what is played on this instrument; it stays in its place when a recording brings a new song along */
@@ -97,22 +100,30 @@ export function TrackMenu({ kind, src }: { kind: SourceKind; src: Source }) {
   );
 }
 /** the same for an instrument on a page of its own */
-export const PageTrack = ({ kind }: { kind: SourceKind }) => <TrackMenu kind={kind} src={useSource(kind)} />;
+export function PageTrack({ kind }: { kind: SourceKind }) {
+  const src = useSource(kind);
+  return useOwn(kind) ? <LiveTrackMenu kind={kind} /> : <TrackMenu kind={kind} src={src} />;
+}
 
 /** the choices of one instrument; in a window also the track and the recording, which have a bar of their own on a page */
 export function SourceBar({ kind, src, page, children }: { kind: SourceKind; src: Source; page?: boolean; children?: React.ReactNode }) {
+  const own = useOwn(kind);
+  // on a wide page the switch stands in the bar of the song, and an empty row is left out
+  const only = page && !Children.toArray(children).length;
   return (
     <div
       className={clsx(
         'flex shrink-0 flex-wrap items-center gap-2 bg-panel px-3 pb-2 text-xs not-has-[button,select]:hidden max-sm:px-2',
         !page && 'pt-2',
+        only && 'min-[1200px]:hidden',
       )}
     >
       {children}
+      <WaySwitch kind={kind} className={clsx(page ? 'max-sm:ml-auto min-[1200px]:hidden' : 'order-first', only && 'max-sm:flex-1')} />
       {!page && (
         <span className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-          <TrackMenu kind={kind} src={src} />
-          <RecordOptions named />
+          {own ? <LiveTrackMenu kind={kind} /> : <TrackMenu kind={kind} src={src} />}
+          <RecordOptions named={!own} />
           <RecordButton kind={kind} className="h-[30px]!" />
         </span>
       )}

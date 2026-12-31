@@ -17,7 +17,7 @@ import { NumberInput, Select } from '@/ui/Fields';
 import { useFrame } from '@/ui/frame';
 
 /** cents that still count as in tune */
-const FINE = 5;
+export const FINE = 5;
 /** degrees of the needle at 50 cents */
 const SWING = 62;
 const at = (deg: number, r: number): string => {
@@ -26,14 +26,14 @@ const at = (deg: number, r: number): string => {
 };
 const arc = (from: number, to: number, r: number): string => `M${at((from / 50) * SWING, r)}A${r} ${r} 0 0 1 ${at((to / 50) * SWING, r)}`;
 const TICKS = Array.from({ length: 11 }, (_, i) => (i - 5) * 10);
-const hertz = (hz: number): string => (hz >= 1000 ? hz.toFixed(0) : hz.toFixed(1));
+export const hertz = (hz: number): string => (hz >= 1000 ? hz.toFixed(0) : hz.toFixed(1));
 
 interface Verdict {
   fine: boolean;
   words: string;
 }
 /** in tune or not; with open strings the string that is meant counts, not just the nearest note */
-function judge({ tuned, outside, level }: TunerView, strings: number[] | undefined, a4: number): Verdict {
+export function judge({ tuned, outside, level }: TunerView, strings: number[] | undefined, a4: number): Verdict {
   if (tuned) {
     const near = strings ? nearestString(tuned.hz, strings, a4) : null;
     const off = near === null ? tuned.cents : (tuned.note - strings![near]) * 100 + tuned.cents;
@@ -46,7 +46,20 @@ function judge({ tuned, outside, level }: TunerView, strings: number[] | undefin
   return { fine: false, words: level < -62 ? 'กำลังฟัง เล่นทีละโน้ตใกล้ไมค์' : 'กำลังหาโน้ต เล่นทีละโน้ตให้เสียงยาว' };
 }
 
-function Meter({ on, strings, a4 }: { on: boolean; strings?: number[]; a4: number }) {
+export function Dial({
+  on,
+  read = tunerNow,
+  strings,
+  a4,
+  idle = 'กดเปิดไมค์ แล้วเล่นหรือร้องทีละโน้ต',
+}: {
+  on: boolean;
+  /** the microphone it looks at; its own if not said */
+  read?: () => TunerView;
+  strings?: number[];
+  a4: number;
+  idle?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const needle = useRef<SVGGElement>(null);
   const name = useRef<HTMLSpanElement>(null);
@@ -60,7 +73,7 @@ function Meter({ on, strings, a4 }: { on: boolean; strings?: number[]; a4: numbe
     if (el && el.textContent !== t) el.textContent = t;
   };
   useFrame(() => {
-    const v = tunerNow();
+    const v = read();
     const { tuned } = v;
     const el = box.current;
     if (!el) return;
@@ -120,7 +133,7 @@ function Meter({ on, strings, a4 }: { on: boolean; strings?: number[]; a4: numbe
         – Hz
       </p>
       <p ref={words} role="status" className="mt-0.5 min-h-6 text-center text-sm text-dim group-data-[state=fine]:text-accent-high">
-        {on ? 'กำลังฟัง' : 'กดเปิดไมค์ แล้วเล่นหรือร้องทีละโน้ต'}
+        {on ? 'กำลังฟัง' : idle}
       </p>
       <span aria-hidden className="mt-3 block h-1 w-40 overflow-hidden rounded-full bg-control">
         <i ref={level} className="block h-full origin-left rounded-full bg-accent" style={{ transform: 'scaleX(0)' }} />
@@ -130,11 +143,23 @@ function Meter({ on, strings, a4 }: { on: boolean; strings?: number[]; a4: numbe
 }
 
 /** the open strings: the one that is heard lights up, and pressing one plays how it should sound */
-function Strings({ notes, preset, on, a4 }: { notes: number[]; preset: string; on: boolean; a4: number }) {
+export function Strings({
+  notes,
+  preset,
+  on,
+  read = tunerNow,
+  a4,
+}: {
+  notes: number[];
+  preset: string;
+  on: boolean;
+  read?: () => TunerView;
+  a4: number;
+}) {
   const row = useRef<HTMLDivElement>(null);
   const playing = useAudition();
   useFrame(() => {
-    const t = tunerNow().tuned;
+    const t = read().tuned;
     const near = t ? nearestString(t.hz, notes, a4) : null;
     row.current?.childNodes.forEach((c, i) => {
       const el = c as HTMLElement;
@@ -373,7 +398,7 @@ export function TunerTool() {
         )}
       >
         <section aria-label="หน้าปัดจูนเสียง" className={clsx('@container flex w-full flex-col items-center gap-5', wide && 'max-w-md')}>
-          <Meter key={status} on={on} strings={strings?.notes} a4={s.tunerPitch} />
+          <Dial key={status} on={on} strings={strings?.notes} a4={s.tunerPitch} />
           {strings && <Strings key={s.tunerRange} {...strings} on={on} a4={s.tunerPitch} />}
           <Button
             look={on ? 'normal' : 'primary'}

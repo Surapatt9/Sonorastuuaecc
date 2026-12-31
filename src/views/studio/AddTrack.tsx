@@ -9,6 +9,8 @@ import {
   type InstrumentCategory,
   type InstrumentPreset,
 } from '@/audio/instruments/presets';
+import { liveInfo } from '@/model/live';
+import type { LiveKind } from '@/model/types';
 import { addTrack } from '@/studio/actions/tracks';
 import { pickFiles } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
@@ -37,14 +39,27 @@ const sounds = (c: InstrumentCategory): MenuEntry[] =>
     : c === 'pad'
       ? PAD_LIBRARY.flatMap((f) => [{ heading: f.label }, ...f.sounds.map((s) => sound(getPreset(s.id)))])
       : presetsIn(c).map(sound);
+/** the real instrument through a microphone or an interface, before the sounds that are played on the screen */
+const outside = (...kinds: LiveKind[]): MenuEntry[] => [
+  { heading: 'อัดเองจากข้างนอก' },
+  ...kinds.map((live) => ({
+    label: `อัด${liveInfo(live)!.label}เอง`,
+    icon: <AudioIcon size={15} />,
+    run: () => {
+      addTrack({ type: 'audio', live });
+      openPanel('instrument');
+    },
+  })),
+  { heading: 'เล่นแบบ Virtual' },
+];
 /** one kind of instrument; more than one group of sounds goes another level down */
-function kind(label: string, note: string, groups: InstrumentCategory[]): MenuEntry {
+function kind(label: string, note: string, groups: InstrumentCategory[], live: LiveKind[]): MenuEntry {
   const Icon = CATEGORY_ICON[groups[0]];
   return {
     label,
     note,
     icon: <Icon size={16} data-tone={groups[0]} className="text-accent" />,
-    items: groups.length > 1 ? groups.map(group) : sounds(groups[0]),
+    items: [...outside(...live), ...(groups.length > 1 ? groups.map(group) : sounds(groups[0]))],
   };
 }
 const group = (c: InstrumentCategory): MenuEntry => {
@@ -86,27 +101,31 @@ export function addTrackItems(): MenuEntry[] {
         openPanel('instrument');
       },
     },
-    kind('Drum Track', 'ชุดกลอง ฉาบ และ Step Sequencer', ['drums']),
+    kind('Drum Track', 'ชุดกลอง ฉาบ และ Step Sequencer', ['drums'], ['drums']),
     {
       label: 'Keyboard Track',
       note: `${KEYBOARD_SOUNDS.length} เสียง ตั้งแต่เปียโนถึงคีย์แก้วและซินธ์`,
       icon: <Keys size={16} data-tone="keys" className="text-accent" />,
-      items: KEYBOARD_LIBRARY.map((f) => ({ label: f.label, items: [...f.sounds, ...f.more].map((id) => sound(getPreset(id))) })),
+      items: [
+        ...outside('keys'),
+        ...KEYBOARD_LIBRARY.map((f) => ({ label: f.label, items: [...f.sounds, ...f.more].map((id) => sound(getPreset(id))) })),
+      ],
     },
-    kind('Bass Track', 'เบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส', ['bass']),
-    kind('Guitar Track', 'กีตาร์โปร่ง ไฟฟ้า คลีน แตก ไนลอน', ['guitar']),
+    kind('Bass Track', 'เบสไฟฟ้า อะคูสติก Fretless ซินธ์เบส', ['bass'], ['bass']),
+    kind('Guitar Track', 'กีตาร์โปร่ง ไฟฟ้า คลีน แตก ไนลอน', ['guitar'], ['guitar', 'ukulele']),
     {
       label: 'Pad Track',
       note: `Synth Pad ${PAD_SOUNDS.length} เสียง สำหรับคอร์ดลากยาว`,
       icon: <Pads size={16} data-tone="pad" className="text-accent" />,
       items: PAD_LIBRARY.map((f) => ({ label: f.label, items: f.sounds.map((s) => sound(getPreset(s.id))) })),
     },
-    kind('Synth Track', 'Lead, Pad, Pluck, Ambient และ Pro Synth', ['synth', 'pro']),
+    kind('Synth Track', 'Lead, Pad, Pluck, Ambient และ Pro Synth', ['synth', 'pro'], ['synth']),
     {
       label: 'Instrument Track',
       note: 'ทุกหมวด รวมเครื่องสายและเครื่องเป่า',
       icon: <All size={16} data-tone="more" className="text-accent" />,
       items: [
+        ...outside('violin', 'strings'),
         virtual('drums', () => setFace('drums', 'kit')),
         virtual('bass', () => setFace('bass', 'neck')),
         virtual('guitar', () => setFace('guitar', 'neck')),

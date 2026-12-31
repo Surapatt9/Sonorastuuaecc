@@ -1,13 +1,15 @@
+import { useCallback, useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { hzToNote, noteToHz } from '@/audio/dsp/tuning';
 import { instrumentFromPreset } from '@/audio/instruments/presets';
 import { InputError, type InputErrorCode } from '@/audio/recording/inputs';
 import { TunerEar } from '@/audio/tuner/ear';
-import { bandOf, type Band } from '@/model/tuning';
+import { bandOf, rangeOf, type Band } from '@/model/tuning';
+import type { Id } from '@/model/types';
 import { useSettings } from '@/store/settings';
 import { useWindows } from '@/store/windows';
 import { engineNow, getEngine } from './engine';
-import { saveBeforePermission } from './recording';
+import { saveBeforePermission, stripOf, useRecording } from './recording';
 
 /** The tuner's microphone. It is the one the recorder uses, opened by the same manager. */
 export const useTuner = create<{ status: 'off' | 'opening' | 'on'; error: InputErrorCode | null }>(() => ({ status: 'off', error: null }));
@@ -19,7 +21,7 @@ export const tunerBand = (): Band => {
 const inBand = (hz: number, b: Band): boolean => hz >= b.low * 0.97 && hz <= b.high * 1.03;
 
 interface Open {
-  ear: TunerEar;
+  listener: Listener;
   close: () => void;
   alive: () => boolean;
 }
@@ -37,21 +39,20 @@ export async function startTuner(): Promise<void> {
     if (e.inputs.permission !== 'granted') await saveBeforePermission();
     const device = await e.inputs.acquire(useSettings.getState().tunerDevice);
     if (mine !== turn) return device.release();
-    const ear = new TunerEar(e.ctx, device.node, tunerBand());
+    const listener = new Listener(e.ctx, device.node, tunerBand());
     let lost = false;
     const gone = (): void => void (lost = true);
     const [track] = device.stream.getAudioTracks();
     track.addEventListener('ended', gone);
     open = {
-      ear,
+      listener,
       close: () => {
         track.removeEventListener('ended', gone);
-        ear.dispose();
+        listener.dispose();
         device.release();
       },
       alive: () => !lost && track.readyState === 'live',
     };
-    fresh();
     useTuner.setState({ status: 'on' });
   } catch (e) {
     if (mine === turn) useTuner.setState({ status: 'off', error: e instanceof InputError ? e.code : 'unknown' });
@@ -60,7 +61,6 @@ export async function startTuner(): Promise<void> {
 function shut(): void {
   open?.close();
   open = null;
-  fresh();
 }
 export function stopTuner(): void {
   turn++;
@@ -73,8 +73,7 @@ useSettings.subscribe((s, old) => {
   if (s.tunerDevice !== old.tunerDevice || s.inputProcessing !== old.inputProcessing) {
     if (useTuner.getState().status !== 'off') void startTuner();
   } else if (s.tunerRange !== old.tunerRange || s.tunerLow !== old.tunerLow || s.tunerHigh !== old.tunerHigh) {
-    open?.ear.setBand(tunerBand());
-    fresh();
+    open?.listener.setBand(tunerBand());
   }
 });
 if (typeof document !== 'undefined') {
@@ -103,37 +102,77 @@ export interface TunerView {
   level: number;
 }
 const NOTHING: TunerView = { tuned: null, outside: null, level: -120 };
-let view = NOTHING;
-let readAt = 0;
-let heardAt = 0;
-function fresh(): void {
-  view = NOTHING;
-  heardAt = 0;
-}
 const EVERY = 45;
 /** the last note stays in sight for a moment after the string has faded */
 const REMEMBER = 2500;
 
-/** for the frame loop: measures again when it is time to, else what it said last */
-export function tunerNow(now = performance.now()): TunerView {
+/** listens to one microphone and says what it hears in the chosen range */
+export class Listener {
+  private readonly ear: TunerEar;
+  private view = NOTHING;
+  private readAt = 0;
+  private heardAt = 0;
+
+  constructor(
+    ctx: BaseAudioContext,
+    source: AudioNode,
+    private band: Band,
+  ) {
+    this.ear = new TunerEar(ctx, source, band);
+  }
+  setBand(band: Band): void {
+    this.band = band;
+    this.ear.setBand(band);
+    this.view = NOTHING;
+    this.heardAt = 0;
+  }
+  /** for the frame loop: measures again when it is time to, else what it said last */
+  now(now = performance.now()): TunerView {
+    if (now - this.readAt < EVERY) return this.view;
+    this.readAt = now;
+    const { hz, level } = this.ear.read();
+    if (hz !== null && inBand(hz, this.band)) {
+      this.heardAt = now;
+      this.view = { tuned: { hz, ...hzToNote(hz, useSettings.getState().tunerPitch), now: true }, outside: null, level };
+    } else {
+      const old = this.view.tuned && now - this.heardAt < REMEMBER ? { ...this.view.tuned, now: false } : null;
+      this.view = { tuned: old, outside: hz, level };
+    }
+    return this.view;
+  }
+  dispose(): void {
+    this.ear.dispose();
+  }
+}
+
+export function tunerNow(): TunerView {
   if (!open) return NOTHING;
-  if (now - readAt < EVERY) return view;
-  readAt = now;
   if (!open.alive()) {
     turn++;
     shut();
     useTuner.setState({ status: 'off', error: 'lost' });
     return NOTHING;
   }
-  const { hz, level } = open.ear.read();
-  if (hz !== null && inBand(hz, tunerBand())) {
-    heardAt = now;
-    view = { tuned: { hz, ...hzToNote(hz, useSettings.getState().tunerPitch), now: true }, outside: null, level };
-  } else {
-    const old = view.tuned && now - heardAt < REMEMBER ? { ...view.tuned, now: false } : null;
-    view = { tuned: old, outside: hz, level };
-  }
-  return view;
+  return open.listener.now();
+}
+
+/** The tuner of the recorder: it hears the open microphone of a track, after its channel and gain, and opens none of its own. */
+export function useTrackTuner(id: Id | undefined, range: string | undefined): { on: boolean; read: () => TunerView } {
+  const strip = useRecording(() => (id ? stripOf.get(id) : undefined));
+  const listener = useRef<Listener | null>(null);
+  useEffect(() => {
+    const e = engineNow();
+    const band = range && rangeOf(range);
+    if (!strip || !band || !e) return;
+    const l = new Listener(e.ctx, strip.output, band);
+    listener.current = l;
+    return () => {
+      listener.current = null;
+      l.dispose();
+    };
+  }, [strip, range]);
+  const read = useCallback(() => listener.current?.now() ?? NOTHING, []);
+  return { on: !!strip && !!range, read };
 }
 
 /** an open string as it should sound, played by a recording of the instrument */

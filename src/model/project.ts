@@ -1,11 +1,14 @@
 import { createEffect } from '@/audio/effects/defs';
 import { getPreset, instrumentFromPreset, type InstrumentCategory } from '@/audio/instruments/presets';
 import { uid } from './id';
+import { liveInfo } from './live';
 import { repairMastering } from './mastering';
 import {
   PROJECT_VERSION,
   TRACK_COLORS,
+  type AudioInputConfig,
   type Clip,
+  type LiveKind,
   type MusicalKey,
   type Project,
   type TimeSignature,
@@ -62,9 +65,21 @@ const FAMILY_COLOR: Record<InstrumentCategory, string> = {
   strings: '#ea82a8',
   more: '#a9ba4f',
 };
+const LIVE_FAMILY: Record<LiveKind, InstrumentCategory | null> = {
+  voice: null,
+  guitar: 'guitar',
+  bass: 'bass',
+  ukulele: 'guitar',
+  violin: 'strings',
+  strings: 'strings',
+  drums: 'drums',
+  keys: 'keys',
+  synth: 'synth',
+};
 /** a new track has the colour of its family, or another one when a track of the song has that already */
-function trackColor(tracks: Track[], type: TrackType, presetId?: string): string {
-  const own = presetId && type !== 'midi' ? FAMILY_COLOR[getPreset(presetId).category] : type === 'audio' ? '#8f9ff5' : null;
+function trackColor(tracks: Track[], type: TrackType, presetId?: string, live?: LiveKind): string {
+  const family = live ? LIVE_FAMILY[live] : presetId && type !== 'midi' ? getPreset(presetId).category : null;
+  const own = family ? FAMILY_COLOR[family] : type === 'audio' ? '#8f9ff5' : null;
   return own && !tracks.some((t) => t.color === own) ? own : nextColor(tracks);
 }
 export function uniqueName(base: string, taken: string[]): string {
@@ -80,10 +95,14 @@ export interface NewTrack {
   name?: string;
   color?: string;
   clips?: Clip[];
+  /** on an audio track: what will be recorded */
+  live?: LiveKind;
+  input?: AudioInputConfig;
 }
 export function createTrack(tracks: Track[], o: NewTrack): Track {
   const presetId = o.type === 'audio' ? undefined : (o.presetId ?? (o.type === 'drum' ? 'kit-studio' : 'grand-piano'));
-  const base = o.name ?? (presetId && o.type !== 'midi' ? getPreset(presetId).name : o.type === 'midi' ? 'MIDI' : 'Audio');
+  const base =
+    o.name ?? liveInfo(o.live)?.label ?? (presetId && o.type !== 'midi' ? getPreset(presetId).name : o.type === 'midi' ? 'MIDI' : 'Audio');
   return {
     id: uid(),
     type: o.type,
@@ -91,7 +110,7 @@ export function createTrack(tracks: Track[], o: NewTrack): Track {
       base,
       tracks.map((t) => t.name),
     ),
-    color: o.color ?? trackColor(tracks, o.type, presetId),
+    color: o.color ?? trackColor(tracks, o.type, presetId, o.live),
     volume: 0,
     pan: 0,
     mute: false,
@@ -99,7 +118,8 @@ export function createTrack(tracks: Track[], o: NewTrack): Track {
     clips: o.clips ?? [],
     effects: [],
     instrument: presetId ? instrumentFromPreset(presetId) : undefined,
-    input: o.type === 'audio' ? { deviceId: '', channel: 'mono-1' } : undefined,
+    input: o.type === 'audio' ? { ...(o.input ?? { deviceId: '', channel: 'mono-1' }) } : undefined,
+    ...(o.live && { live: o.live }),
     midiOut: o.type === 'midi' ? { type: 'internal' } : undefined,
   };
 }

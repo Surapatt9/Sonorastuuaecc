@@ -13,6 +13,7 @@ import { tempoNow } from './metronome';
 import { startRecording, stopRecording, useRecording } from './recording';
 import { go } from './route';
 import { newProject, openProject } from './session';
+import { ensureLiveTrack, isOwn } from './live';
 import { trackFor, useFree, type SourceKind } from './sources';
 import { play, seek } from './transport';
 
@@ -62,7 +63,7 @@ export async function toggleToolRecord(kind: SourceKind | null): Promise<void> {
   }
   if (status !== 'idle') return;
   if (kind) {
-    const t = await ensureTrack(kind);
+    const t = await (isOwn(kind) ? ensureLiveTrack(kind) : ensureTrack(kind));
     if (!t) return;
     // only this instrument, whatever was armed in the studio
     setUi({ armed: useUi.getState().armed.includes(t.id) ? useUi.getState().armed : [] });

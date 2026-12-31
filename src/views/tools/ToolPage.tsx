@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { stopAudition } from '@/studio/audition';
 import { getEngine } from '@/studio/engine';
 import { setToolRecord } from '@/studio/keys';
+import { useOwn } from '@/studio/live';
 import { stopRecording } from '@/studio/recording';
 import { dropFocus, focusSource, trackFor, useFree } from '@/studio/sources';
 import { toggleToolRecord } from '@/studio/toolRecord';
@@ -20,11 +21,12 @@ export function ToolPage({ id }: { id: ToolId }) {
   const { label, source } = toolInfo(id);
   const song = useProject((s) => s.project);
   const selected = useUi((s) => s.track);
+  const own = useOwn(source ?? null);
   useEffect(() => {
     document.title = `${label} · SONORA STUDIO`;
     void getEngine().catch(() => {});
     // on a phone or tablet there is no keyboard to show the letters of
-    setUi({ typing: !!source && !window.matchMedia('(pointer: coarse)').matches });
+    setUi({ typing: !!source && !own && !window.matchMedia('(pointer: coarse)').matches });
     setToolRecord(source ? () => void toggleToolRecord(source) : null);
     return () => {
       document.title = 'SONORA STUDIO';
@@ -33,14 +35,15 @@ export function ToolPage({ id }: { id: ToolId }) {
       stopAudition();
       void stopRecording();
     };
-  }, [label, source]);
+  }, [label, source, own]);
   // the computer keyboard and MIDI devices play what this page shows, also after another song was opened
   const track = source ? (trackFor(source, song, selected)?.id ?? null) : null;
   useEffect(() => {
-    if (!source) return;
+    // a microphone is in front of the real one: nothing on the screen may sound
+    if (!source || own) return;
     focusSource(source);
     return dropFocus;
-  }, [source, track, song?.id]);
+  }, [source, own, track, song?.id]);
   useFree((s) => source && s[source].presetId);
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-base">

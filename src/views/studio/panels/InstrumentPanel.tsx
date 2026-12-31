@@ -21,6 +21,7 @@ import { FadeButtons, HoldButton } from '../../tools/PadTool';
 import { exchanged, setInstrument, setInstrumentState, setTrack } from '@/studio/actions/tracks';
 import { getEngine } from '@/studio/engine';
 import { fitsPreset } from '@/studio/insert';
+import { isLiveWay } from '@/studio/live';
 import { kindOf, trackSource, type Source } from '@/studio/sources';
 import { openTool } from '@/studio/tools';
 import { useMidi } from '@/studio/useInputs';
@@ -50,6 +51,7 @@ import { GearChooser } from '../../tools/GearChooser';
 import { useLowOctave } from '../../tools/Fretboard';
 import { Playing, SustainButton, useTouch, Wheels } from '../../tools/play';
 import { SynthView } from '../../tools/SynthTool';
+import { TrackWay } from '../../shared/WaySwitch';
 import { InputPanel } from './InputPanel';
 
 const PAD_KNOBS: NumberParam[] = [
@@ -331,6 +333,7 @@ function SynthPanel({ project, track, src }: { project: Project; track: Track; s
       src={src}
       extra={
         <>
+          <TrackWay track={track} />
           {track.type === 'midi' && (
             <Pop align="end" className="w-64" trigger={<Button size="sm">ปลายทาง MIDI</Button>}>
               <MidiRouting track={track} project={project} />
@@ -356,7 +359,8 @@ function SynthPanel({ project, track, src }: { project: Project; track: Track; s
 }
 
 export function InstrumentPanel({ project, track, compact }: { project: Project; track: Track; compact: boolean }) {
-  if (track.type === 'audio') return <InputPanel track={track} />;
+  if (track.type === 'audio')
+    return <InputPanel track={track} way={isLiveWay(track.live) ? <TrackWay track={track} className="w-full" /> : undefined} />;
   return <Playable project={project} track={track} compact={compact} />;
 }
 function Playable({ project, track, compact }: { project: Project; track: Track; compact: boolean }) {
@@ -401,6 +405,7 @@ function Playable({ project, track, compact }: { project: Project; track: Track;
     <div ref={box} className="flex min-h-0 flex-1 bg-base max-md:flex-col max-md:overflow-y-auto">
       <div className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto bg-panel p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-2 max-md:overflow-visible max-md:p-2">
         {track.type === 'midi' && <MidiRouting track={track} project={project} />}
+        {!remote && <TrackWay track={track} className="shrink-0" />}
         {!remote && <PresetPicker track={track} preset={preset} name={src.name} compact={compact} />}
         {!remote && (
           <div className="flex items-center gap-1.5">
