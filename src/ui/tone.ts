@@ -4,13 +4,14 @@ import type { Track } from '@/model/types';
 import type { Page } from '@/studio/route';
 
 /** Every family of instruments has a colour of its own, defined in globals.css. `brand` is the colour of the app. */
-export type Tone = InstrumentCategory | 'voice' | 'brand';
+export type Tone = InstrumentCategory | 'voice' | 'fire' | 'brand';
 
 /** the colour of a page; the library takes the one of the family it shows, and the studio stays neutral for the colours of its tracks */
 export const PAGE_TONE: Partial<Record<Page, Tone>> = {
   projects: 'brand',
   metronome: 'brand',
   export: 'brand',
+  master: 'brand',
   keys: 'keys',
   glass: 'glass',
   synth: 'pro',
@@ -35,6 +36,16 @@ export function usePageTone(tone: Tone | undefined): void {
       delete root.dataset.wash;
     };
   }, [tone]);
+}
+/** black surfaces for the whole window, for as long as the page is open */
+export function useNight(): void {
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.night = '';
+    return () => {
+      delete dataset.night;
+    };
+  }, []);
 }
 /** attributes that give a part of the studio the colour of its track */
 export const trackTone = (t: Pick<Track, 'color'> | undefined): React.HTMLAttributes<HTMLElement> & { 'data-tone'?: string } =>

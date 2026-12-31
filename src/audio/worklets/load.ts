@@ -27,7 +27,7 @@ async function add(ctx: BaseAudioContext, file: string): Promise<boolean> {
 }
 
 /** register an audio-thread module once per context; false when the browser cannot run it */
-export type WorkletFile = 'effects' | 'recorder' | 'synth';
+export type WorkletFile = 'effects' | 'recorder' | 'synth' | 'master';
 export function loadWorklet(ctx: BaseAudioContext, file: WorkletFile): Promise<boolean> {
   let m = loaded.get(ctx);
   if (!m) loaded.set(ctx, (m = new Map()));

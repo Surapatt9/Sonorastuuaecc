@@ -17,12 +17,17 @@ await Promise.all([
       recorder: 'src/audio/worklets/recorder.worklet.ts',
       effects: 'src/audio/worklets/effects.worklet.ts',
       synth: 'src/audio/worklets/synth.worklet.ts',
+      master: 'src/audio/worklets/master.worklet.ts',
     },
     outdir: 'public/worklets',
   }),
   build({
     ...shared,
-    entryPoints: { ticker: 'src/workers/ticker.worker.ts', encode: 'src/workers/encode.worker.ts' },
+    entryPoints: {
+      ticker: 'src/workers/ticker.worker.ts',
+      encode: 'src/workers/encode.worker.ts',
+      master: 'src/workers/master.worker.ts',
+    },
     outdir: 'public/workers',
   }),
 ]);

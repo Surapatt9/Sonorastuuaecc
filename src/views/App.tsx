@@ -14,6 +14,7 @@ import { PAGE_TONE, usePageTone } from '@/ui/tone';
 import { Dashboard } from './dashboard/Dashboard';
 import { ExportPage } from './export/ExportPage';
 import { LibraryPage } from './library/LibraryPage';
+import { MasterPage } from './master/MasterPage';
 import { SetlistPage } from './songs/SetlistPage';
 import { SetlistsPage } from './songs/SetlistsPage';
 import { SongPage } from './songs/SongPage';
@@ -74,7 +75,7 @@ export default function App() {
   // the song stays open while its owner looks through the library or exports it, and is put away on the project page
   useEffect(() => {
     if (route.page === 'projects') void closeProject().then(refreshProjects);
-    else if (route.page !== 'studio' && route.page !== 'export' && route.page !== 'stage') void reopenProject();
+    else if (!['studio', 'master', 'export', 'stage'].includes(route.page)) void reopenProject();
     return () => {
       stopAudition();
       void stopRecording().then(() => {
@@ -92,6 +93,8 @@ export default function App() {
     <>
       {route.page === 'studio' ? (
         <Studio key={route.id} id={route.id} />
+      ) : route.page === 'master' ? (
+        <MasterPage key={route.id} id={route.id} />
       ) : route.page === 'export' ? (
         <ExportPage key={route.id} id={route.id} />
       ) : route.page === 'library' ? (

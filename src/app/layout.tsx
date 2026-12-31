@@ -5,7 +5,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'SONORA STUDIO',
-  description: 'สตูดิโอทำเพลงบนเว็บ สร้างบีต อัดเสียงร้อง เล่นเครื่องดนตรี มิกซ์ และส่งออกเป็น WAV หรือ MP3 โดยไม่ต้องติดตั้งโปรแกรม',
+  description: 'สตูดิโอทำเพลงบนเว็บ สร้างบีต อัดเสียงร้อง เล่นเครื่องดนตรี มิกซ์ ทำ Mastering และส่งออกเป็น WAV, MP3 หรือ FLAC โดยไม่ต้องติดตั้งโปรแกรม',
   icons: { icon: 'icon.svg' },
 };
 export const viewport: Viewport = {

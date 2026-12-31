@@ -32,6 +32,13 @@ function highpass(fs: number): Biquad {
   return { b0: 1, b1: -2, b2: 1, a1: (2 * (K * K - 1)) / a0, a2: (1 - K / Q + K * K) / a0 };
 }
 
+/** both filters as [b0, b1, b2, a1, a2] of the shelf and [a1, a2] of the high-pass, whose numerator is 1 −2 1 */
+export function kFilter(fs: number): Float64Array {
+  const a = shelf(fs);
+  const b = highpass(fs);
+  return Float64Array.of(a.b0, a.b1, a.b2, a.a1, a.a2, b.a1, b.a2);
+}
+
 export interface LoudnessReport {
   integrated: number;
   peakDb: number;

@@ -2,6 +2,7 @@
 import { clsx } from 'clsx';
 import {
   CopyPlus,
+  Disc3,
   Ellipsis,
   FolderDown,
   HardDrive,
@@ -23,8 +24,9 @@ import { formatTime } from '@/model/time';
 import { storage, type JournalSession, type ProjectSummary } from '@/storage';
 import { summarize } from '@/storage/summary';
 import { pickFiles } from '@/studio/files';
-import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
+import { AUDIO_ACCEPT, IMPORT_ACCEPT, importFiles } from '@/studio/importer';
 import { formatBytes } from '@/studio/library';
+import { masterFile } from '@/studio/mastering';
 import { importProjectFile } from '@/studio/projectFile';
 import { unfinishedRecordings } from '@/studio/recording';
 import { dropRecording, restoreRecording } from '@/studio/recovery';
@@ -81,6 +83,7 @@ const items = (p: ProjectSummary, rename: () => void): MenuEntry[] => [
   { label: 'เปลี่ยนชื่อ', icon: <Pencil size={15} />, run: rename },
   { label: 'ทำสำเนา', icon: <CopyPlus size={15} />, run: () => void duplicateProject(p.id) },
   { label: 'ข้อมูลเพลงในคลังเพลง', icon: <Music size={15} />, run: () => void showSong(p.id) },
+  { label: 'Mastering', icon: <Disc3 size={15} />, run: () => go({ page: 'master', id: p.id }) },
   { label: 'ส่งออกเพลง', icon: <Share size={15} />, run: () => go({ page: 'export', id: p.id }) },
   { label: 'ดาวน์โหลดไฟล์โปรเจกต์', icon: <FolderDown size={15} />, run: () => void saveProjectFile(p.id) },
   'sep',
@@ -251,7 +254,7 @@ function Welcome({ onDemo }: { onDemo: () => void }) {
   const steps = [
     ['ตั้งจังหวะและคีย์', 'พิมพ์ BPM หรือเคาะปุ่ม Tap แล้วเลือกคีย์ที่ร้องถนัด'],
     ['ใส่กลอง เครื่องดนตรี และเสียงร้อง', 'คลิกวางจังหวะใน Step Sequencer เขียนทำนองใน Piano Roll หรืออัดผ่านไมค์'],
-    ['มิกซ์แล้วส่งออก', 'ปรับระดับเสียง ใส่เอฟเฟกต์ แล้วดาวน์โหลดเป็น WAV หรือ MP3'],
+    ['มิกซ์ ทำ Mastering แล้วส่งออก', 'ปรับระดับเสียง ใส่เอฟเฟกต์ ปรับเสียงทั้งเพลง แล้วดาวน์โหลดเป็น WAV, MP3 หรือ FLAC'],
   ];
   return (
     <section className="rounded-lg bg-panel p-7 max-sm:p-5">
@@ -320,6 +323,11 @@ export function Dashboard() {
       .then(open)
       .catch(() => toast('error', 'สร้างเพลงตัวอย่างไม่สำเร็จ'));
   const pick = (): void => void pickFiles(FILES_ACCEPT).then(openFiles);
+  const master = async (): Promise<void> => {
+    const [file] = await pickFiles(AUDIO_ACCEPT, false);
+    const id = file && (await masterFile(file));
+    if (id) go({ page: 'master', id });
+  };
   const [first, ...rest] = shown;
   return (
     <div
@@ -392,13 +400,13 @@ export function Dashboard() {
           </main>
           <aside className={clsx(!empty && 'max-lg:hidden')}>
             <div className="rounded-lg bg-panel p-5 max-sm:p-4">
-              <NewSong onOpenFile={pick} onDemo={empty ? undefined : demo} />
+              <NewSong onOpenFile={pick} onMaster={master} onDemo={empty ? undefined : demo} />
             </div>
           </aside>
         </div>
       </div>
       <Modal open={creating} onClose={() => setCreating(false)} title="สร้างเพลงใหม่">
-        <NewSong titled={false} onOpenFile={pick} onDemo={demo} />
+        <NewSong titled={false} onOpenFile={pick} onMaster={master} onDemo={demo} />
       </Modal>
       {over && (
         <div

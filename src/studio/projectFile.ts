@@ -1,5 +1,5 @@
 import { unzipSync, zip, type AsyncZippable } from 'fflate';
-import { assetIdsOf } from '@/model/clips';
+import { filesOf, mixKey, renameMasterFiles } from '@/model/mastering';
 import { uid } from '@/model/id';
 import { migrate, uniqueName } from '@/model/project';
 import type { AssetMeta, Id, Project } from '@/model/types';
@@ -15,7 +15,7 @@ export async function exportProjectFile(id: Id): Promise<SaveResult | null> {
   if (!p) return null;
   const files: AsyncZippable = {};
   const metas: AssetMeta[] = [];
-  for (const a of assetIdsOf(p)) {
+  for (const a of filesOf(p)) {
     const [m, d] = await Promise.all([s.assets.meta(a), s.assets.data(a)]);
     if (m && d) {
       metas.push(m);
@@ -67,6 +67,7 @@ export async function importProjectFile(file: Blob): Promise<Id> {
     ),
     createdAt: now,
     updatedAt: now,
+    mastering: p.mastering && renameMasterFiles(p.mastering, swap),
     tracks: p.tracks.map((t) => ({
       ...t,
       clips: t.clips.map((c) =>
@@ -74,6 +75,9 @@ export async function importProjectFile(file: Blob): Promise<Id> {
       ),
     })),
   };
+  // its files have new names, but the mix that was mastered is still the same
+  const applied = copy.mastering?.applied;
+  if (applied && applied.mix === mixKey(p)) copy.mastering = { ...copy.mastering!, applied: { ...applied, mix: mixKey(copy) } };
   await s.projects.put(copy);
   await refreshProjects();
   return id;

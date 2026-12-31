@@ -4,6 +4,7 @@ import type { InstrumentState, Project } from '@/model/types';
 import { AssetManager } from '../assets/assetManager';
 import { isDrumPreset } from '../instruments/presets';
 import type { Instrument } from '../instruments/types';
+import { MasterPlayer } from '../master/player';
 import { InputManager } from '../recording/inputs';
 import { MidiDevices } from '../recording/midiDevices';
 import { loadWorklet } from '../worklets/load';
@@ -28,6 +29,8 @@ export class AudioEngine {
   readonly inputs: InputManager;
   readonly midi: MidiDevices;
   readonly sequencer: Sequencer;
+  /** plays the finished mix on the mastering page */
+  readonly player: MasterPlayer;
   /** what live playing sounds through: a track, or a sound being tried out in the library */
   target: Target | null = null;
   project: Project;
@@ -85,6 +88,7 @@ export class AudioEngine {
       },
     });
     this.preview = new Preview(ctx, ctx.destination);
+    this.player = new MasterPlayer(ctx, ctx.destination);
     this.inputs = new InputManager(ctx);
     this.midi = new MidiDevices({
       noteOn: (p, v, t) => {

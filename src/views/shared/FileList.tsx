@@ -2,7 +2,7 @@
 import { clsx } from 'clsx';
 import { Ellipsis, FileUp, LoaderCircle, Play, Plus, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { assetIdsOf } from '@/model/clips';
+import { filesOf } from '@/model/mastering';
 import { formatTime } from '@/model/time';
 import type { AssetMeta } from '@/model/types';
 import { assetManager } from '@/studio/assets';
@@ -183,7 +183,7 @@ export function FileList({ query, canAdd }: { query: string; canAdd: boolean }) 
   };
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter((a) => !q || a.name.toLowerCase().includes(q));
-  const mine = p ? assetIdsOf(p) : new Set<string>();
+  const mine = p ? filesOf(p) : new Set<string>();
   const here = shown.filter((a) => a.projectId === p?.id || mine.has(a.id));
   const rest = shown.filter((a) => !here.includes(a));
   const group = (title: string, items: AssetMeta[]) =>

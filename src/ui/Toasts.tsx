@@ -15,12 +15,15 @@ export function Toasts() {
     <div
       role="region"
       aria-label="การแจ้งเตือน"
+      // each message speaks for itself; the attribute keeps them all within reach while a dialog is open
+      aria-live="off"
       className="pointer-events-none fixed inset-x-3 top-14 z-90 flex flex-col items-end gap-2 sm:left-auto sm:w-96"
     >
       {items.map((t) => (
         <div
           key={t.id}
           role={t.kind === 'error' ? 'alert' : 'status'}
+          data-toast
           className="pointer-events-auto flex w-full animate-pop items-start gap-2.5 rounded-md border border-line bg-raised py-2.5 pr-1.5 pl-3 text-xs shadow-pop"
         >
           <span className="mt-px shrink-0">{ICON[t.kind]}</span>

@@ -45,11 +45,11 @@ export const safeName = (s: string): string =>
     .slice(0, 80) || 'sonora';
 
 /**
- * Inside a claude.ai artifact files go through its download service, which takes MP3 as it is and WAV, MIDI and projects in a zip.
+ * Inside a claude.ai artifact files go through its download service, which takes MP3 as it is and WAV, FLAC, MIDI and projects in a zip.
  * The name of that zip, or null where the file is saved as it is. The WAV, the notes and the project of one song keep different names.
  */
 export const zipFor = (name: string): string | null =>
-  host() && /\.(wav|mid|sonora)$/i.test(name)
+  host() && /\.(wav|flac|mid|sonora)$/i.test(name)
     ? name.replace(/\.([^.]+)$/, (_, kind: string) => ` ${kind === 'mid' ? 'MIDI' : kind.toUpperCase()}.zip`)
     : null;
 

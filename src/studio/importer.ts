@@ -24,7 +24,7 @@ export const IMPORT_ACCEPT = `${AUDIO_ACCEPT},.mid,.midi`;
 const isMidi = (f: File): boolean => /\.midi?$/i.test(f.name) || f.type === 'audio/midi';
 const ext = (name: string): string => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toUpperCase() ?? 'ไฟล์นี้';
 
-const warnType = (name: string): void => {
+export const warnType = (name: string): void => {
   toast('error', `เบราว์เซอร์นี้เปิดไฟล์ ${ext(name)} “${name}” ไม่ได้ แปลงเป็น WAV หรือ MP3 แล้วลองใหม่`);
 };
 

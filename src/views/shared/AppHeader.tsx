@@ -25,7 +25,7 @@ import { BassClef, Logo } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
 import type { Tone } from '@/ui/tone';
 
-type Plain = Exclude<Page, 'studio' | 'export' | 'setlist' | 'song' | 'stage'>;
+type Plain = Exclude<Page, 'studio' | 'master' | 'export' | 'setlist' | 'song' | 'stage'>;
 interface Link {
   page: Plain;
   label: string;

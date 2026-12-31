@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const WITH_ID = ['studio', 'export', 'setlist', 'song', 'stage'] as const;
+const WITH_ID = ['studio', 'master', 'export', 'setlist', 'song', 'stage'] as const;
 const PLAIN = ['projects', 'library', 'keys', 'glass', 'synth', 'drums', 'bass', 'guitar', 'metronome', 'setlists', 'songs'] as const;
 export type Route =
   { [P in (typeof WITH_ID)[number]]: { page: P; id: string } }[(typeof WITH_ID)[number]] | { page: (typeof PLAIN)[number] };
@@ -20,7 +20,7 @@ export const go = (r: Route): void => {
 };
 export const pageNow = (): Page => parseRoute(window.location.hash).page;
 /** pages that keep the song open and sounding */
-export const isToolPage = (p: Page): boolean => !['projects', 'studio', 'export', 'library'].includes(p);
+export const isToolPage = (p: Page): boolean => !['projects', 'studio', 'master', 'export', 'library'].includes(p);
 
 const subscribe = (l: () => void): (() => void) => {
   window.addEventListener('hashchange', l);

@@ -238,6 +238,11 @@
     --tone-c: 0.122;
     --tone-h: 278;
   }
+  [data-tone='fire'] {
+    --tone-l: 0.735;
+    --tone-c: 0.17;
+    --tone-h: 33;
+  }
   /* the colour that was chosen for a track, given as --track */
   [data-tone='track'] {
     --color-accent: var(--track);
@@ -255,6 +260,20 @@
     --color-hover: oklch(0.362 calc(0.03 * var(--wash)) var(--dark-h));
     --color-line: oklch(0.286 calc(0.022 * var(--wash)) var(--dark-h));
     --color-edge: oklch(0.415 calc(0.03 * var(--wash)) var(--dark-h));
+  }
+  /* the mastering room: the lights are off, only the controls stand out of the dark */
+  [data-night] {
+    --color-well: oklch(0.115 0.003 250);
+    --color-base: oklch(0 0 0);
+    --color-panel: oklch(0.18 0.004 250);
+    --color-raised: oklch(0.218 0.006 245);
+    --color-control: oklch(0.268 0.01 240);
+    --color-hover: oklch(0.325 0.012 240);
+    --color-line: oklch(0.268 0.006 250);
+    --color-edge: oklch(0.4 0.012 250);
+    --color-ink: oklch(0.955 0.003 250);
+    --color-dim: oklch(0.755 0.017 250);
+    --color-faint: oklch(0.665 0.017 250);
   }
 }
 

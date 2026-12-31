@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { assetIdsOf } from '@/model/clips';
+import { filesOf } from '@/model/mastering';
 import type { AssetMeta, Id } from '@/model/types';
 import { storage } from '@/storage';
 import { getProject } from '@/store/project';
@@ -23,7 +23,7 @@ export async function removeFile(a: AssetMeta): Promise<void> {
   const open = getProject();
   const s = await storage();
   const used =
-    (open && assetIdsOf(open).has(a.id) ? open.name : null) ??
+    (open && filesOf(open).has(a.id) ? open.name : null) ??
     (await s.projects.list()).find((p) => p.assets.includes(a.id) && p.id !== open?.id)?.name;
   const song = (await s.songs.list()).find((x) => x.files.some((f) => f.assetId === a.id))?.title;
   if (!used && song) {
@@ -63,7 +63,7 @@ export async function unusedFiles(): Promise<AssetMeta[]> {
   const used = new Set((await s.projects.list()).flatMap((p) => p.assets));
   for (const x of await s.songs.list()) for (const f of x.files) used.add(f.assetId);
   const open = getProject();
-  if (open) for (const id of assetIdsOf(open)) used.add(id);
+  if (open) for (const id of filesOf(open)) used.add(id);
   return (await s.assets.list()).filter((a) => !used.has(a.id));
 }
 export async function removeUnused(): Promise<number> {

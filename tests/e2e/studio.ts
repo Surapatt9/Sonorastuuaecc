@@ -50,7 +50,7 @@ export async function inStudio(page: Page): Promise<void> {
 }
 
 /** the song as it is stored in the browser, after the autosave has finished */
-export async function saved(page: Page, id = page.url().split(/#(?:studio|export)-/)[1]): Promise<Project> {
+export async function saved(page: Page, id = page.url().split(/#(?:studio|master|export)-/)[1]): Promise<Project> {
   await page.waitForTimeout(60);
   await expect(page.getByText('บันทึกแล้ว').first()).toBeAttached({ timeout: 8000 });
   return stored(page, id);

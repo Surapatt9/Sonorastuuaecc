@@ -111,6 +111,17 @@ export class AssetManager {
     return meta;
   }
 
+  /** store a finished file that was made here, without keeping its sound in memory */
+  async addBlob(
+    blob: Blob,
+    o: { name: string; kind: AssetKind; projectId: Id | null; sampleRate: number; channels: number; duration: number },
+  ): Promise<AssetMeta> {
+    const meta: AssetMeta = { ...o, id: uid(), mime: blob.type, bytes: blob.size, createdAt: Date.now() };
+    await (await storage()).assets.put(meta, blob);
+    this.entry(meta.id).meta = meta;
+    return meta;
+  }
+
   /** store a file as it is; it is decoded only to check that this browser can play it */
   async addFile(file: Blob, name: string, projectId: Id | null): Promise<AssetMeta> {
     const buffer = await this.decode(await file.arrayBuffer());

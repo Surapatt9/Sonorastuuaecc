@@ -85,7 +85,19 @@ function connect(e: AudioEngine): void {
   });
   // one click at a time: the song brings its own
   e.transport.on(() => {
-    if (e.transport.rolling) e.click.stop();
+    if (!e.transport.rolling) return;
+    e.click.stop();
+    e.player.pause();
+  });
+  // the finished song is heard on its own
+  e.player.on(() => {
+    if (!e.player.playing) return;
+    if (e.transport.rolling) e.transport.stop();
+    e.click.stop();
+    e.preview.stop();
+  });
+  e.preview.on(() => {
+    if (e.preview.playing) e.player.pause();
   });
 
   const settings = (): void => {
@@ -137,7 +149,7 @@ function connect(e: AudioEngine): void {
     clearTimeout(timer);
     if (document.hidden)
       timer = setTimeout(() => {
-        if (!e.transport.rolling && !e.click.running && !useUi.getState().armed.length && e.ctx.state === 'running') {
+        if (!e.transport.rolling && !e.click.running && !e.player.playing && !useUi.getState().armed.length && e.ctx.state === 'running') {
           idle = true;
           void e.ctx.suspend();
         }

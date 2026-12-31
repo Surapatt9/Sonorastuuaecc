@@ -6,6 +6,7 @@ import {
   CloudCheck,
   Ellipsis,
   CopyPlus,
+  Disc3,
   FileAudio,
   FolderDown,
   FolderOpen,
@@ -22,7 +23,7 @@ import { setMasterVolume } from '@/studio/actions/tracks';
 import { setName } from '@/studio/actions/project';
 import { pickFiles, saveProblem } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
-import { MOD, openExport } from '@/studio/keys';
+import { MOD, openExport, openMaster } from '@/studio/keys';
 import { exportProjectFile } from '@/studio/projectFile';
 import { useRecording } from '@/studio/recording';
 import { go } from '@/studio/route';
@@ -108,6 +109,7 @@ export function projectItems(project: Project, rename: () => void): MenuEntry[] 
     { label: 'ดาวน์โหลดไฟล์โปรเจกต์', icon: <FolderDown size={I} />, run: () => void flushSave().then(() => saveProjectFile(project.id)) },
     'sep',
     { label: 'นำเข้าไฟล์เสียงหรือ MIDI', icon: <FileAudio size={I} />, run: () => void pickFiles(IMPORT_ACCEPT).then((f) => importFiles(f)) },
+    { label: 'Mastering', icon: <Disc3 size={I} />, run: openMaster },
     { label: 'ส่งออกเพลง', icon: <Share size={I} />, run: openExport },
     'sep',
     { label: 'กลับไปหน้าโปรเจกต์', icon: <FolderOpen size={I} />, run: () => go({ page: 'projects' }) },
@@ -117,7 +119,7 @@ export function projectItems(project: Project, rename: () => void): MenuEntry[] 
 export function TopBar({ project, width }: { project: Project; width: number }) {
   const [renaming, rename] = useState(false);
   const busy = useRecording((s) => s.status !== 'idle');
-  const wide = width >= 1290;
+  const wide = width >= 1340;
   const full = width >= 1130;
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-panel px-2">
@@ -170,7 +172,8 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
         <SongButton project={project} />
       )}
       <MetronomeControl />
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+      {/* never narrower than what is in it: the song name gives way before anything lies over the transport */}
+      <div className="flex flex-1 items-center justify-end gap-2">
         {wide && (
           <div className="flex items-center gap-1.5">
             <Fader
@@ -184,6 +187,15 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
             </Fader>
             <PeakReadout source="master" className="h-6 w-11 rounded-xs bg-well text-center text-2xs tabular-nums" />
           </div>
+        )}
+        {width >= 1520 ? (
+          <Button icon={<Disc3 size={16} />} disabled={busy} data-tip="ปรับเสียงทั้งเพลงก่อนส่งออก" onClick={openMaster}>
+            Mastering
+          </Button>
+        ) : (
+          <IconButton label="Mastering" disabled={busy} onClick={openMaster}>
+            <Disc3 size={18} />
+          </IconButton>
         )}
         <Button
           look="primary"
@@ -219,6 +231,9 @@ export function PhoneBar({ project }: { project: Project }) {
         <SaveState short />
       </div>
       <SongButton project={project} className="gap-1.5! px-2!" />
+      <IconButton label="Mastering" size={38} onClick={openMaster}>
+        <Disc3 size={18} />
+      </IconButton>
       <Menu align="end" items={() => projectItems(project, () => rename(true))}>
         <IconButton label="เมนูโปรเจกต์" size={38}>
           <Ellipsis size={19} />

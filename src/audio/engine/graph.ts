@@ -1,9 +1,11 @@
 import { audibleTracks } from '@/model/clips';
+import { activeMaster, type ChainSettings } from '@/model/mastering';
 import { dbToGain } from '@/model/time';
 import type { Id, InstrumentState, Project, Track } from '@/model/types';
 import { restValue, targetsOf } from '../automation/targets';
 import { write } from '../automate';
 import type { Instrument } from '../instruments/types';
+import { MasterNode } from '../master/node';
 import { loadWorklet } from '../worklets/load';
 import { Booth } from './booth';
 import { EffectChain } from './chain';
@@ -229,6 +231,11 @@ export class MixGraph {
   readonly masterChain: EffectChain;
   readonly masterFader: GainNode;
   readonly masterMeter: Meter | null;
+  /** the way from the fader to the speakers: straight on, or through the mastering of the song */
+  private readonly straight: GainNode;
+  private mastering: { node: MasterNode; gain: GainNode } | null = null;
+  private wanted: ChainSettings | null = null;
+  private readonly out: GainNode;
   private channels = new Map<Id, TrackChannel>();
   private project: Project | null = null;
   audible = new Set<Id>();
@@ -244,9 +251,11 @@ export class MixGraph {
     this.masterInput.channelCountMode = 'explicit';
     this.masterChain = new EffectChain(ctx, live, () => {});
     this.masterFader = ctx.createGain();
+    this.straight = ctx.createGain();
+    this.out = ctx.createGain();
     this.masterInput.connect(this.masterChain.input);
-    this.masterChain.output.connect(this.masterFader).connect(dest);
-    this.masterMeter = live ? new Meter(ctx, this.masterFader) : null;
+    this.masterChain.output.connect(this.masterFader).connect(this.straight).connect(this.out).connect(dest);
+    this.masterMeter = live ? new Meter(ctx, this.out) : null;
   }
 
   static async prepare(ctx: BaseAudioContext): Promise<boolean> {
@@ -268,6 +277,8 @@ export class MixGraph {
       if (!this.live || !prev) this.masterFader.gain.value = v;
       else this.masterFader.gain.setTargetAtTime(v, this.ctx.currentTime, TAU);
     }
+    // files are mastered after the mix, at their own sample rate; here it runs along with the song
+    if (this.live && prev?.mastering !== p.mastering) this.syncMastering(activeMaster(p)?.chain ?? null);
     if (prev?.tracks === p.tracks && prev.bpm === p.bpm) return;
     this.audible = audibleTracks(p.tracks);
     const ids = new Set(p.tracks.map((t) => t.id));
@@ -287,6 +298,52 @@ export class MixGraph {
     this.align();
   }
 
+  private syncMastering(chain: ChainSettings | null): void {
+    if (chain === this.wanted) return;
+    this.wanted = chain;
+    if (chain && this.mastering) this.mastering.node.set(chain);
+    else if (!chain) this.bypass();
+    else if (MasterNode.ready(this.ctx)) this.insert(chain);
+    else
+      void loadWorklet(this.ctx, 'master').then((ok) => {
+        // meanwhile it may have been changed or switched off again
+        if (ok && this.wanted && !this.mastering) this.insert(this.wanted);
+      });
+  }
+  /** one way fades into the other, so that nothing clicks while the song plays */
+  private swap(from: GainNode, to: GainNode, wait = 0): void {
+    const now = this.ctx.currentTime;
+    for (const [p, goal] of [[from.gain, 0] as const, [to.gain, 1] as const]) {
+      // a change of mind right after the last one
+      p.cancelScheduledValues(now);
+      p.setTargetAtTime(goal, now + wait, 0.008);
+    }
+  }
+  private insert(chain: ChainSettings): void {
+    const node = new MasterNode(this.ctx, { chain, mastered: true, warm: false, meter: false });
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    this.masterFader.connect(node.node).connect(gain).connect(this.out);
+    this.mastering = { node, gain };
+    // the sound needs its time through the chain: heard any sooner, it would begin with a jump
+    this.swap(this.straight, gain, node.latency + 0.03);
+  }
+  private bypass(): void {
+    const m = this.mastering;
+    if (!m) return;
+    this.mastering = null;
+    this.swap(m.gain, this.straight);
+    setTimeout(() => {
+      this.masterFader.disconnect(m.node.node);
+      m.node.dispose();
+      m.gain.disconnect();
+    }, 120);
+  }
+  /** the song is heard through its mastering right now */
+  get mastered(): boolean {
+    return !!this.mastering;
+  }
+
   /** effects that look ahead delay their own track; hold every other track back by the same amount */
   private align(): void {
     const max = this.trackLatency;
@@ -300,7 +357,7 @@ export class MixGraph {
   }
   /** seconds between scheduling a sound and hearing it at the output */
   get latency(): number {
-    return this.trackLatency + this.masterChain.latency;
+    return this.trackLatency + this.masterChain.latency + (this.mastering?.node.latency ?? 0);
   }
 
   /** the insert effects of a track or of the master */
@@ -331,7 +388,7 @@ export class MixGraph {
     this.channels.clear();
     this.masterChain.dispose();
     this.masterMeter?.dispose();
-    this.masterInput.disconnect();
-    this.masterFader.disconnect();
+    this.mastering?.node.dispose();
+    for (const x of [this.masterInput, this.masterFader, this.straight, this.mastering?.gain, this.out]) x?.disconnect();
   }
 }

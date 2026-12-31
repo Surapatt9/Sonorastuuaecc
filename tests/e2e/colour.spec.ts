@@ -1,3 +1,4 @@
+import { masterFile, songFile } from './master';
 import { addTrack, expect, home, newSong, panel, test, trackHead, type Locator, type Page } from './studio';
 
 /** One colour for each family of instruments, the same wherever that family appears, and text that stays readable on all of them. */
@@ -66,6 +67,21 @@ test('a track and its panels share one colour, also after it was changed', async
   expect(new Set(pads).size).toBe(5);
 });
 
+test('eight presets have eight colours, and the dark of the mastering page stays there', async ({ page }) => {
+  await masterFile(page, 'เพลง.wav', songFile({ seconds: 3 }));
+  const base = await signal(page.locator('html'), 'base');
+  const tiles = page.getByRole('radiogroup', { name: 'Mastering Preset' }).getByRole('radio');
+  await expect(tiles).toHaveCount(8);
+  const seen = new Set<string>();
+  for (const t of await tiles.all()) seen.add(await signal(t));
+  expect(seen.size).toBe(8);
+  await tiles.nth(1).click();
+  expect(await signal(page.getByRole('region', { name: 'Intensity' }))).toBe(await signal(tiles.nth(1)));
+  await home(page);
+  await expect.poll(() => signal(page.locator('html'), 'base')).not.toBe(base);
+  await expect(page.locator('html')).not.toHaveAttribute('data-night');
+});
+
 test('text is readable on every colour', async ({ page }) => {
   await home(page);
   const low = await page.evaluate(() => {
@@ -77,7 +93,7 @@ test('text is readable on every colour', async ({ page }) => {
       return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
     };
     const out: string[] = [];
-    const tones = ['brand', 'keys', 'glass', 'drums', 'bass', 'guitar', 'synth', 'pro', 'strings', 'more', 'voice'];
+    const tones = ['brand', 'keys', 'glass', 'drums', 'bass', 'guitar', 'synth', 'pro', 'strings', 'more', 'voice', 'fire'];
     const tracks = [
       '#ee8a7c',
       '#e79a55',
@@ -92,14 +108,17 @@ test('text is readable on every colour', async ({ page }) => {
       '#d986d3',
       '#ea82a8',
     ];
-    for (const t of [...tones, ...tracks]) {
-      const el = document.body.appendChild(document.createElement('div'));
+    // the last round is for the mastering page, where the surfaces are black
+    for (const [t, night] of [...[...tones, ...tracks].map((x) => [x, false] as const), ...tones.map((x) => [x, true] as const)]) {
+      const room = document.body.appendChild(document.createElement('div'));
+      if (night) room.dataset.night = '';
+      const el = room.appendChild(document.createElement('div'));
       if (t.startsWith('#')) {
         el.dataset.tone = 'track';
         el.style.setProperty('--track', t);
       } else {
         el.dataset.tone = t;
-        el.dataset.wash = '';
+        if (!night) el.dataset.wash = '';
       }
       for (const [text, on] of [
         ['accent-high', 'accent-low'],
@@ -114,9 +133,9 @@ test('text is readable on every colour', async ({ page }) => {
       ]) {
         const [a, b] = [light(el, text), light(el, on)];
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        if (!(ratio >= 4.5)) out.push(`${t}: ${text} on ${on} ${ratio.toFixed(2)}`);
+        if (!(ratio >= 4.5)) out.push(`${t}${night ? ' at night' : ''}: ${text} on ${on} ${ratio.toFixed(2)}`);
       }
-      el.remove();
+      room.remove();
     }
     return out;
   });

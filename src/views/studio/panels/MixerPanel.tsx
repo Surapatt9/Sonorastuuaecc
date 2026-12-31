@@ -4,7 +4,9 @@ import { Drum, Plus } from 'lucide-react';
 import { memo, useState } from 'react';
 import { EFFECTS } from '@/audio/effects/defs';
 import type { EffectInstance, Id, Project, Track } from '@/model/types';
+import { activeMaster } from '@/model/mastering';
 import { setMasterVolume, setTrack, toggleEffect } from '@/studio/actions/tracks';
+import { openMaster } from '@/studio/keys';
 import { roleOf } from '@/studio/roles';
 import { kindOf } from '@/studio/sources';
 import { openTool } from '@/studio/tools';
@@ -167,6 +169,7 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
 
 export function MixerPanel({ project }: { project: Project }) {
   const { master, tracks } = project;
+  const mastered = !!activeMaster(project);
   return (
     <div className="flex min-h-0 flex-1 bg-base">
       <div className="flex min-w-0 flex-1 overflow-auto">
@@ -210,6 +213,15 @@ export function MixerPanel({ project }: { project: Project }) {
           className="flex h-7 w-full shrink-0 items-center justify-center rounded-xs bg-ink text-2xs font-semibold text-well"
         >
           Master
+        </button>
+        <button
+          type="button"
+          data-tip={mastered ? 'ใช้ Mastering อยู่ เปิดหน้า Mastering' : 'เปิดหน้า Mastering'}
+          onClick={openMaster}
+          className="flex h-7 w-full shrink-0 items-center justify-center gap-1.5 rounded-xs bg-control text-2xs font-semibold hover:bg-hover"
+        >
+          <i aria-hidden className={clsx('size-1.5 rounded-full', mastered ? 'bg-accent' : 'bg-faint')} />
+          Mastering
         </button>
       </div>
     </div>

@@ -18,6 +18,7 @@ import { KITS } from '@/audio/instruments/kits';
 import { sampleState } from '@/audio/instruments/sampleBank';
 import { setRoom, sharedKeys } from '@/audio/instruments/shared';
 import { EffectChain } from '@/audio/engine/chain';
+import { MixGraph } from '@/audio/engine/graph';
 import { InstrumentUnit } from '@/audio/engine/unit';
 import { EFFECTS, createEffect } from '@/audio/effects/defs';
 import { Arpeggiator } from '@/audio/engine/arpeggiator';
@@ -34,6 +35,14 @@ import { encodeAudio } from '@/audio/render/encode';
 import { createProject, createTrack } from '@/model/project';
 import { uid } from '@/model/id';
 import { demoSong, STARTERS } from '@/library/starters';
+import { MASTER_PRESETS, PRESET_ORDER } from '@/audio/master/presets';
+import { MasterBench, sides } from '@/audio/master/bench';
+import { MasterChain, openChain } from '@/audio/master/chain';
+import { MasterNode } from '@/audio/master/node';
+import { MasterPlayer } from '@/audio/master/player';
+import { resolve } from '@/audio/master/resolve';
+import { analyze } from '@/audio/master/analyze';
+import { defaultSettings, newMastering } from '@/model/mastering';
 
 const api = {
   Arpeggiator,
@@ -78,6 +87,19 @@ const api = {
   uid,
   demoSong,
   STARTERS,
+  MASTER_PRESETS,
+  PRESET_ORDER,
+  MasterBench,
+  sides,
+  MasterChain,
+  openChain,
+  MasterNode,
+  MasterPlayer,
+  resolve,
+  analyze,
+  defaultSettings,
+  newMastering,
+  MixGraph,
 };
 export type Harness = typeof api;
 (globalThis as unknown as { H: Harness }).H = api;

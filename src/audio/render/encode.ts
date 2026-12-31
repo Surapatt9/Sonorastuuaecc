@@ -1,10 +1,17 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
-import { Limiter } from '../dsp/dynamics';
+import type { ChainSettings, MasterSettings, SoundReport } from '@/model/mastering';
+import { encodeFlac } from '../dsp/flac';
 import { measureLoudness, type LoudnessReport } from '../dsp/loudness';
 import { resample } from '../dsp/resample';
 import { encodeWav, type BitDepth } from '../dsp/wav';
+import { openChain } from '../master/chain';
+import { complete, finish, master, measure, type Stereo } from '../master/process';
+import { resolve } from '../master/resolve';
 
-export type Normalize = 'none' | 'peak' | 'stream' | 'loud';
+/** `target` aims at the loudness in the job, e.g. that of a streaming service */
+export type Normalize = 'none' | 'peak' | 'stream' | 'loud' | 'target';
+/** the song's mastering: fixed numbers, or settings that are worked out anew for the mix as it is now */
+export type MasterJob = { chain: ChainSettings } | { settings: MasterSettings; reference: SoundReport | null; trim?: number[] };
 export interface Tags {
   title?: string;
   artist?: string;
@@ -15,12 +22,17 @@ export interface EncodeJob {
   channels: Float32Array[];
   /** rate the audio was rendered at */
   sampleRate: number;
-  format: 'wav' | 'mp3';
+  format: 'wav' | 'mp3' | 'flac';
   targetRate: number;
   bitDepth: BitDepth;
   kbps: number;
   mono: boolean;
   normalize: Normalize;
+  /** LUFS and dBTP for `normalize: 'target'` */
+  target?: { lufs: number; peak: number };
+  master?: MasterJob;
+  /** keep peaks below this, dBTP, even when nothing else is changed */
+  guard?: number;
   tags?: Tags;
 }
 export interface EncodeResult {
@@ -30,20 +42,27 @@ export interface EncodeResult {
   before: LoudnessReport;
   after: LoudnessReport;
   gainDb: number;
+  /** everything measured on what was written, before a lossy format takes its share */
+  report: SoundReport;
 }
-export type Progress = (fraction: number, stage: 'resample' | 'level' | 'encode') => void;
+export type Progress = (fraction: number, stage: 'resample' | 'master' | 'level' | 'encode') => void;
 
 export const NORMALIZE_TARGETS: Record<Normalize, { lufs?: number; peak?: number }> = {
   none: {},
   peak: { peak: -1 },
   stream: { lufs: -14, peak: -1 },
   loud: { lufs: -9.5, peak: -1 },
+  target: { lufs: -14, peak: -1 },
 };
 
 /** raise or lower the mix to its target; loud targets go through the look-ahead limiter so nothing clips */
-function level(ch: Float32Array[], rate: number, mode: Normalize): { before: LoudnessReport; after: LoudnessReport; gainDb: number } {
+function level(
+  ch: Float32Array[],
+  rate: number,
+  mode: Normalize,
+  t: { lufs?: number; peak?: number },
+): { before: LoudnessReport; after: LoudnessReport; gainDb: number } {
   const before = measureLoudness(ch, rate);
-  const t = NORMALIZE_TARGETS[mode];
   if (mode === 'none' || !Number.isFinite(before.peakDb)) return { before, after: before, gainDb: 0 };
   if (t.lufs === undefined || !Number.isFinite(before.integrated)) {
     const gainDb = (t.peak ?? -1) - before.peakDb;
@@ -51,18 +70,13 @@ function level(ch: Float32Array[], rate: number, mode: Normalize): { before: Lou
     for (const c of ch) for (let i = 0; i < c.length; i++) c[i] *= g;
     return { before, after: { integrated: before.integrated + gainDb, peakDb: before.peakDb + gainDb }, gainDb };
   }
-  const ceiling = t.peak ?? -1;
   const src = ch.map((c) => c.slice());
   let gainDb = t.lufs - before.integrated;
   let after = before;
   // limiting takes a little loudness away again: correct once or twice
   for (let pass = 0; pass < 3; pass++) {
-    if (before.peakDb + gainDb <= ceiling) {
-      const g = 10 ** (gainDb / 20);
-      ch.forEach((c, k) => {
-        for (let i = 0; i < c.length; i++) c[i] = src[k][i] * g;
-      });
-    } else limit(src, ch, rate, gainDb, ceiling);
+    ch.forEach((c, k) => c.set(src[k]));
+    limit(ch, rate, gainDb, t.peak ?? -1);
     after = measureLoudness(ch, rate);
     const miss = t.lufs - after.integrated;
     if (Math.abs(miss) < 0.2 || (miss < 0 && pass > 0)) break;
@@ -71,32 +85,36 @@ function level(ch: Float32Array[], rate: number, mode: Normalize): { before: Lou
   return { before, after, gainDb };
 }
 
-function limit(src: Float32Array[], out: Float32Array[], rate: number, gain: number, ceiling: number): void {
-  const l = new Limiter(rate);
-  l.set({ gain, ceiling, release: 90 });
-  const L = src[0];
-  const R = src[1] ?? src[0];
-  const n = L.length;
-  const lat = l.latency;
-  const B = 4096;
-  const il = new Float32Array(B);
-  const ir = new Float32Array(B);
-  const ol = new Float32Array(B);
-  const or = new Float32Array(B);
-  for (let p = 0; p < n + lat; p += B) {
-    for (let i = 0; i < B; i++) {
-      const k = p + i;
-      il[i] = k < n ? L[k] : 0;
-      ir[i] = k < n ? R[k] : 0;
-    }
-    l.process(il, ir, ol, or);
-    for (let i = 0; i < B; i++) {
-      const k = p + i - lat;
-      if (k >= 0 && k < n) {
-        out[0][k] = ol[i];
-        if (out[1]) out[1][k] = or[i];
-      }
-    }
+/** gain and ceiling in place; peaks between the samples count too, and what stays below the ceiling is not touched */
+function limit(ch: Float32Array[], rate: number, gain: number, ceiling: number): void {
+  const chain = openChain();
+  chain.on.limiter = chain.on.truepeak = true;
+  chain.values.limiter = { drive: gain, release: 90 };
+  chain.values.truepeak = { ceiling };
+  complete(finish({ l: ch[0], r: ch[1] ?? ch[0].slice() }, rate, chain));
+}
+
+/** the last step of the song: every stage of its mastering, in place */
+function mastered(s: Stereo, rate: number, job: EncodeJob, progress: Progress): void {
+  const m = job.master!;
+  const aim = job.normalize === 'target' ? job.target : undefined;
+  let chain: ChainSettings;
+  let goal: { aim: number; most: number } | null = null;
+  if ('chain' in m) chain = m.chain;
+  else {
+    const r = resolve(m.settings, complete(measure(s, rate)).report, m.reference, 0, m.trim);
+    chain = r.chain;
+    goal = r.aim === null ? null : { aim: r.aim, most: r.most };
+  }
+  if (aim) {
+    chain = { ...chain, on: { ...chain.on, limiter: true, truepeak: true }, values: { ...chain.values, truepeak: { ceiling: aim.peak } } };
+    goal = { aim: aim.lufs, most: aim.lufs > -11 ? 10 : 7 };
+  }
+  const steps = master(s, rate, chain, goal);
+  for (let last = -1; ;) {
+    const step = steps.next();
+    if (step.done) return;
+    if (step.value - last > 0.01) progress((last = step.value), 'master');
   }
 }
 
@@ -168,20 +186,54 @@ function mp3(ch: Float32Array[], rate: number, kbps: number, tags: Tags | undefi
   return all.buffer;
 }
 
+const mono = (ch: Float32Array[]): Float32Array[] => {
+  if (ch.length < 2) return ch;
+  const m = new Float32Array(ch[0].length);
+  for (let i = 0; i < m.length; i++) m[i] = (ch[0][i] + ch[1][i]) / 2;
+  return [m];
+};
+const MIME = { wav: 'audio/wav', mp3: 'audio/mpeg', flac: 'audio/flac' } as const;
+
 export function encodeAudio(job: EncodeJob, progress: Progress = () => {}): EncodeResult {
+  const rate = job.targetRate;
   let ch = job.channels;
-  if (job.mono && ch.length > 1) {
-    const m = new Float32Array(ch[0].length);
-    for (let i = 0; i < m.length; i++) m[i] = (ch[0][i] + ch[1][i]) / 2;
-    ch = [m];
-  }
-  if (job.targetRate !== job.sampleRate)
-    ch = ch.map((c, k) => resample(c, job.sampleRate, job.targetRate, (f) => progress((k + f) / ch.length, 'resample')));
+  // mastering works on the stereo image, so both sides are brought together only behind it
+  if (job.mono && !job.master) ch = mono(ch);
+  if (rate !== job.sampleRate) ch = ch.map((c, k) => resample(c, job.sampleRate, rate, (f) => progress((k + f) / ch.length, 'resample')));
   else ch = ch.map((c) => c.slice());
+  if (job.master) {
+    progress(0, 'master');
+    if (ch.length < 2) ch = [ch[0], ch[0].slice()];
+    mastered({ l: ch[0], r: ch[1] }, rate, job, progress);
+    if (job.mono) ch = mono(ch);
+  }
   progress(0, 'level');
-  const report = level(ch, job.targetRate, job.normalize);
+  const mode = job.master ? 'none' : job.normalize;
+  const target = mode === 'target' && job.target ? job.target : NORMALIZE_TARGETS[mode];
+  const levels = level(ch, rate, mode, target);
+  if (job.guard !== undefined) limit(ch, rate, 0, job.guard);
+  const { report } = complete(measure({ l: ch[0], r: ch[1] ?? ch[0] }, rate));
   progress(0, 'encode');
-  const data = job.format === 'wav' ? encodeWav(ch, job.targetRate, job.bitDepth) : mp3(ch, job.targetRate, job.kbps, job.tags, progress);
+  const { tags } = job;
+  const data =
+    job.format === 'wav'
+      ? encodeWav(ch, rate, job.bitDepth)
+      : job.format === 'flac'
+        ? encodeFlac(
+            ch,
+            rate,
+            job.bitDepth === 16 ? 16 : 24,
+            {
+              TITLE: tags?.title,
+              ARTIST: tags?.artist,
+              BPM: tags?.bpm ? String(Math.round(tags.bpm)) : undefined,
+              INITIALKEY: tags?.key,
+              ENCODER: 'SONORA STUDIO',
+            },
+            (f) => progress(f, 'encode'),
+          )
+        : mp3(ch, rate, job.kbps, tags, progress);
   progress(1, 'encode');
-  return { data, mime: job.format === 'wav' ? 'audio/wav' : 'audio/mpeg', seconds: ch[0].length / job.targetRate, ...report };
+  const after = job.guard !== undefined || job.master ? { integrated: report.lufs, peakDb: report.peak } : levels.after;
+  return { data, mime: MIME[job.format], seconds: ch[0].length / rate, ...levels, after, report };
 }

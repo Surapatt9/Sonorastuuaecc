@@ -1,4 +1,5 @@
-import { assetIdsOf, clipLength, songEnd } from '@/model/clips';
+import { clipLength, songEnd } from '@/model/clips';
+import { filesOf } from '@/model/mastering';
 import { beatsToSeconds } from '@/model/time';
 import type { Project } from '@/model/types';
 import type { ProjectSummary } from './types';
@@ -21,6 +22,6 @@ export function summarize(p: Project): ProjectSummary {
       color: t.color,
       clips: t.clips.map((c): [number, number] => [c.start, clipLength(c, p.bpm)]),
     })),
-    assets: [...assetIdsOf(p)],
+    assets: [...filesOf(p)],
   };
 }

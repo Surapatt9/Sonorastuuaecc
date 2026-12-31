@@ -2,6 +2,7 @@ import { KEYBOARD_LIBRARY } from '../../src/audio/instruments/keyboardLibrary';
 import { getPreset } from '../../src/audio/instruments/presets';
 import { audit, song } from './audit';
 import { addSetlist, addSong, dump, restore } from './band';
+import { masteredSong, part, type Part } from './master';
 import { clips, expect, home, inStudio, newSong, panel, saved, test, trackHead, type Page } from './studio';
 
 test.describe.configure({ mode: 'parallel' });
@@ -140,7 +141,7 @@ for (const [n, category] of [
         .click();
     });
   });
-for (const format of ['MP3', 'WAV', 'MIDI', 'แยกแทร็ก'])
+for (const format of ['MP3', 'WAV', 'FLAC', 'MIDI', 'แยกแทร็ก'])
   test(`export, ${format}`, async ({ page }) => {
     test.setTimeout(120_000);
     await newSong(page, { name: 'ตรวจปุ่ม', starter: 'บีต' });
@@ -152,6 +153,48 @@ for (const format of ['MP3', 'WAV', 'MIDI', 'แยกแทร็ก'])
       await page.getByRole('radio', { name: new RegExp(`^${format}`) }).click();
     });
   });
+test('export of a mastered song', async ({ page }) => {
+  test.setTimeout(180_000);
+  await masteredSong(page);
+  const url = page.url().replace('#master-', '#export-');
+  await audit(page, 'main', async () => {
+    await page.goto('about:blank');
+    await page.goto(url);
+    await page.getByRole('radio', { name: /^FLAC/ }).click();
+    await page.getByRole('radio', { name: 'ตามแพลตฟอร์ม' }).click();
+  });
+});
+
+/* ---- mastering: what is always in view, and each of the parts beside it ---- */
+for (const name of ['EQ', 'Processing', 'Reference', 'ไฟล์ Master'] as Part[])
+  test(`mastering, ${name}`, async ({ page }) => {
+    test.setTimeout(300_000);
+    const reset = await masteredSong(page);
+    const open = async (): Promise<void> => {
+      await reset();
+      const box = await part(page, name);
+      if (name === 'Processing') await box.getByRole('button', { name: 'Multiband Compressor', exact: true }).click();
+    };
+    // the handles are dragged, or moved with the arrow keys: mastering.spec.ts
+    await audit(page, name === 'EQ' ? 'body' : '[data-focus]', open, /^button\|ย้าย /);
+  });
+test('mastering, how it is applied', async ({ page }) => {
+  test.setTimeout(120_000);
+  const reset = await masteredSong(page);
+  for (const way of [/^ใช้กับเพลงนี้/, /^สร้างไฟล์ Master/])
+    await audit(page, '[role="dialog"]', async () => {
+      await reset();
+      await page.getByRole('button', { name: 'Apply', exact: true }).click();
+      await page.getByRole('radio', { name: way }).click();
+    });
+});
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('mastering', async ({ page }) => {
+    test.setTimeout(300_000);
+    await audit(page, 'body', await masteredSong(page));
+  });
+});
 for (const [name, open] of [
   ['settings', 'ตั้งค่า'],
   ['shortcuts', 'คีย์ลัด'],

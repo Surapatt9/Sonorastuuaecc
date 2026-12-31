@@ -5,7 +5,8 @@ const cache = new Map<string, string>();
  */
 export function color(name: string, alpha = 1, at: HTMLElement = document.documentElement): string {
   const place = at.closest<HTMLElement>('[data-tone]');
-  const key = `${name}/${alpha}/${place ? place.dataset.tone! + place.style.getPropertyValue('--track') : ''}`;
+  const night = document.documentElement.dataset.night === undefined ? '' : '/night';
+  const key = `${name}/${alpha}/${place ? place.dataset.tone! + place.style.getPropertyValue('--track') : ''}${night}`;
   let v = cache.get(key);
   if (!v) {
     const raw = getComputedStyle(at).getPropertyValue(`--color-${name}`).trim() || '#888';

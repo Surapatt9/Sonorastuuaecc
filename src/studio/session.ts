@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { assetIdsOf } from '@/model/clips';
+import { filesOf } from '@/model/mastering';
 import { uid } from '@/model/id';
 import { createProject, migrate, uniqueName, type NewProject } from '@/model/project';
 import type { Id, Project } from '@/model/types';
@@ -225,7 +226,7 @@ export async function deleteProject(id: Id): Promise<void> {
   await s.projects.remove(id);
   await refreshProjects();
   const wait = 8000;
-  const purge = setTimeout(() => void purgeAssets([...assetIdsOf(p)]), wait);
+  const purge = setTimeout(() => void purgeAssets([...filesOf(p)]), wait);
   toast('info', `ลบ “${p.name}” แล้ว`, {
     ms: wait,
     action: {
@@ -243,7 +244,7 @@ export async function purgeAssets(ids: Id[]): Promise<void> {
   const [projects, songs] = await Promise.all([s.projects.list(), s.songs.list()]);
   const used = new Set([...projects.flatMap((p) => p.assets ?? []), ...songs.flatMap((x) => x.files.map((f) => f.assetId))]);
   const open = getProject();
-  if (open) for (const a of assetIdsOf(open)) used.add(a);
+  if (open) for (const a of filesOf(open)) used.add(a);
   for (const id of ids)
     if (!used.has(id)) {
       await s.assets.remove(id);

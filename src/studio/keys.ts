@@ -170,6 +170,15 @@ export const SHORTCUTS: { title: string; keys: [string, string][] }[] = [
     ],
   },
   {
+    title: 'Mastering',
+    keys: [
+      ['Space', 'เล่น / หยุดชั่วคราว'],
+      ['B', 'สลับ Original กับ Mastered'],
+      ['← →', 'เลื่อนทีละ 5 วินาที'],
+      ['Enter', 'หยุดและกลับไปต้นเพลง'],
+    ],
+  },
+  {
     title: 'Setlist Mode',
     keys: [
       ['PageDown', 'เพลงถัดไป'],
@@ -423,6 +432,19 @@ function toolKeys(e: KeyboardEvent): boolean {
   return ['Enter', 'ArrowLeft', 'ArrowRight'].includes(e.code) && shortcut(e);
 }
 
+/** a page with a player of its own takes the keys that play; undo and saving stay the same everywhere */
+let pageKeys: Handler | null = null;
+export function setPageKeys(f: Handler): () => void {
+  pageKeys = f;
+  return () => {
+    if (pageKeys === f) pageKeys = null;
+  };
+}
+function masterKeys(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey) return !e.altKey && ['KeyZ', 'KeyY', 'KeyS'].includes(e.code) && shortcut(e);
+  return pageKeys?.(e) ?? false;
+}
+
 const PRESSABLE = 'button, [role="button"], [role="tab"], [role="radio"], [role="switch"]';
 const bound = new WeakSet<Window>();
 /** listen in this window; a tool that was moved to a window of its own gets the same keys there */
@@ -456,7 +478,8 @@ export function startKeys(win: Window = window): void {
     if (win === window && (route === 'projects' || route === 'export')) return;
     if (u.dialog || t.closest?.('[role="dialog"], [role="menu"]')) return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-    if (u.typing && plain && !(e.code.startsWith('Arrow') && t.closest?.('input, [role="slider"], [role="radio"]'))) {
+    const own = win === window && route === 'master';
+    if (u.typing && !own && plain && !(e.code.startsWith('Arrow') && t.closest?.('input, [role="slider"], [role="radio"]'))) {
       if (e.code === 'KeyZ' || e.code === 'KeyX') {
         shiftOctave(e.code === 'KeyZ' ? -1 : 1);
         e.preventDefault();
@@ -479,8 +502,8 @@ export function startKeys(win: Window = window): void {
       e.preventDefault();
       return;
     }
-    const own = areas.get(area);
-    if (own?.(e) || (isToolPage(route) || win !== window ? toolKeys(e) : timelineKeys(e) || shortcut(e))) {
+    const here = own ? masterKeys : areas.get(area);
+    if (here?.(e) || (!own && (isToolPage(route) || win !== window ? toolKeys(e) : timelineKeys(e) || shortcut(e)))) {
       e.preventDefault();
       swallow = e.code === 'Space';
     }
@@ -490,6 +513,10 @@ export function startKeys(win: Window = window): void {
     for (const c of [...held.keys(), ...ownHeld.keys()]) lift(c, performance.now());
   });
 }
+export const openMaster = (): void => {
+  const p = getProject();
+  if (p) void flushSave().then(() => go({ page: 'master', id: p.id }));
+};
 export const openExport = (): void => {
   const p = getProject();
   if (p) void flushSave().then(() => go({ page: 'export', id: p.id }));

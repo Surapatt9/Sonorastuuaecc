@@ -1,6 +1,6 @@
 'use client';
 import { clsx } from 'clsx';
-import { ChevronDown, FileUp, Guitar, Hand, Mic, Minus, Music4, Plus, Drum, AudioWaveform, Square } from 'lucide-react';
+import { ChevronDown, Disc3, FileUp, Guitar, Hand, Mic, Minus, Music4, Plus, Drum, AudioWaveform, Square } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { STARTERS, type Starter } from '@/library/starters';
 import { keyName } from '@/model/theory';
@@ -22,7 +22,18 @@ const ICON = { blank: Square, voice: Mic, beat: Drum, band: Guitar, edm: AudioWa
 const TONE: Record<Starter['id'], Tone> = { blank: 'brand', voice: 'voice', beat: 'drums', band: 'guitar', edm: 'pro' };
 
 /** everything a song needs to begin: name, starting point, tempo, metre and key */
-export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () => void; onDemo?: () => void; titled?: boolean }) {
+export function NewSong({
+  onOpenFile,
+  onMaster,
+  onDemo,
+  titled = true,
+}: {
+  onOpenFile: () => void;
+  /** a finished song only needs its last step */ onMaster: () => Promise<void>;
+  onDemo?: () => void;
+  titled?: boolean;
+}) {
+  const [reading, setReading] = useState(false);
   const [name, setName] = useState('');
   const [from, setFrom] = useState<Starter['id']>('blank');
   const [own, setOwn] = useState<number | null>(null);
@@ -189,6 +200,19 @@ export function NewSong({ onOpenFile, onDemo, titled = true }: { onOpenFile: () 
       <div className="flex flex-col gap-0.5 border-t border-line pt-3">
         <Button look="quiet" size="sm" className="h-9! justify-start!" icon={<FileUp size={16} />} onClick={onOpenFile}>
           เปิดไฟล์โปรเจกต์ เสียง หรือ MIDI
+        </Button>
+        <Button
+          look="quiet"
+          size="sm"
+          className="h-9! justify-start!"
+          icon={<Disc3 size={16} />}
+          busy={reading}
+          onClick={() => {
+            setReading(true);
+            void onMaster().finally(() => setReading(false));
+          }}
+        >
+          Mastering ไฟล์เพลงที่ทำเสร็จแล้ว
         </Button>
         {onDemo && (
           <Button look="quiet" size="sm" className="h-9! justify-start!" icon={<Music4 size={16} />} onClick={onDemo}>

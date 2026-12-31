@@ -1,4 +1,5 @@
 import { changes, fileEvents, settled, song } from './audit';
+import { masteredSong, part } from './master';
 import { clips, expect, home, middle, newSong, panel, saved, test, trackHead, type Locator, type Page } from './studio';
 
 /** Every entry of every menu does something: a menu is opened anew for each of its entries, one from each list below it. */
@@ -301,6 +302,24 @@ for (const [name, n] of [
           .getByRole('button', { name: /^เมนูของ/ })
           .nth(n)
           .click(),
+    );
+  });
+
+for (const [name, where, button] of [
+  ['page', 'EQ', 'เมนู Mastering'],
+  ['reference', 'Reference', 'จัดการเพลงอ้างอิง'],
+  ['finished file', 'ไฟล์ Master', /^เมนูของ/],
+] as const)
+  test(`mastering, ${name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const reset = await masteredSong(page);
+    await check(
+      page,
+      async () => {
+        await reset();
+        await part(page, where);
+      },
+      () => page.getByRole('button', { name: button }).click(),
     );
   });
 

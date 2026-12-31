@@ -33,6 +33,10 @@ export function Modal({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-well/70" />
         <Dialog.Content
           aria-describedby={undefined}
+          onInteractOutside={(e) => {
+            // a message lies on top of everything: its button is no press beside the dialog
+            if ((e.target as HTMLElement | null)?.closest('[data-toast]')) e.preventDefault();
+          }}
           className={clsx(
             'fixed z-50 flex flex-col border-line bg-panel shadow-pop max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:animate-sheet max-sm:rounded-t-lg max-sm:border-t sm:top-1/2 sm:left-1/2 sm:max-h-[86dvh] sm:w-[calc(100vw-2rem)] sm:-translate-1/2 sm:rounded-lg sm:border',
             wide ? 'sm:max-w-3xl' : 'sm:max-w-md',

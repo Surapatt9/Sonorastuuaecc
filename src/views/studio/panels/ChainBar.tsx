@@ -4,9 +4,11 @@ import { ArrowRight, Layers } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { buildChain, FACTORY_CHAINS } from '@/audio/effects/chains';
 import { EFFECTS } from '@/audio/effects/defs';
+import { activeMaster } from '@/model/mastering';
 import type { EffectInstance, Id } from '@/model/types';
 import { moveEffect, setChain } from '@/studio/actions/tracks';
 import { engineNow } from '@/studio/engine';
+import { openMaster } from '@/studio/keys';
 import { useProject } from '@/store/project';
 import { setUi } from '@/store/ui';
 import { toast } from '@/store/toasts';
@@ -21,6 +23,7 @@ type Owner = Id | 'master';
 export function SignalFlow({ owner, effects }: { owner: Owner; effects: EffectInstance[] }) {
   const row = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<{ id: Id; to: number } | null>(null);
+  const mastered = useProject((s) => !!s.project && !!activeMaster(s.project));
   const press = useRef<{ id: Id; x: number; moved: boolean } | null>(null);
   const slot = (x: number): number => {
     const chips = [...(row.current?.querySelectorAll<HTMLElement>('[data-chip]') ?? [])];
@@ -95,6 +98,26 @@ export function SignalFlow({ owner, effects }: { owner: Owner; effects: EffectIn
       <li aria-hidden className="shrink-0 text-faint">
         <ArrowRight size={12} />
       </li>
+      {owner === 'master' && (
+        <>
+          <li className="shrink-0">
+            <button
+              type="button"
+              data-tip={mastered ? 'ใช้ Mastering อยู่ เปิดหน้า Mastering' : 'เปิดหน้า Mastering'}
+              onClick={openMaster}
+              className={clsx(
+                'h-6 rounded-xs border border-transparent px-2 whitespace-nowrap transition-colors hover:border-accent',
+                mastered ? 'bg-accent-low text-accent-high' : 'bg-control',
+              )}
+            >
+              Mastering
+            </button>
+          </li>
+          <li aria-hidden className="shrink-0 text-faint">
+            <ArrowRight size={12} />
+          </li>
+        </>
+      )}
       <li className="shrink-0">{owner === 'master' ? 'Output' : 'Master'}</li>
     </ol>
   );

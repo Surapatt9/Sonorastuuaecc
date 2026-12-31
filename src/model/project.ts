@@ -1,6 +1,7 @@
 import { createEffect } from '@/audio/effects/defs';
 import { getPreset, instrumentFromPreset, type InstrumentCategory } from '@/audio/instruments/presets';
 import { uid } from './id';
+import { repairMastering } from './mastering';
 import {
   PROJECT_VERSION,
   TRACK_COLORS,
@@ -117,5 +118,6 @@ export function migrate(raw: unknown): Project {
     markers: p.markers ?? [],
     master: p.master ?? base.master,
     tracks: p.tracks.map((t) => ({ ...t, clips: t.clips ?? [], effects: t.effects ?? [] })),
+    mastering: repairMastering(p.mastering),
   };
 }

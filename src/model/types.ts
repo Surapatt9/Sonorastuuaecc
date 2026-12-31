@@ -4,6 +4,7 @@
  * Musical time is stored in beats (1 beat = one quarter note) and audio time in seconds, so tempo can change at any
  * moment without touching recorded material. The document holds no audio: clips point at assets by id.
  */
+import type { Mastering } from './mastering';
 
 export const PROJECT_VERSION = 2;
 
@@ -229,6 +230,8 @@ export interface Project {
   songId?: Id;
   /** files of that song which have been brought into this project */
   songFiles?: Id[];
+  /** the last step of the song; undefined until its mastering page is opened */
+  mastering?: Mastering;
 }
 
 export type AssetKind = 'recording' | 'import' | 'render' | 'library';
