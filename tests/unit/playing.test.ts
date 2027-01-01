@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ArpClock, ArpNote } from '@/audio/engine/arpeggiator';
 import { patternsFor, STRUM_PATTERNS, strokes, Strummer, type StrumState } from '@/audio/engine/strummer';
 import { fretPitches, guitarFrets, QUALITIES, splitChord, TUNING } from '@/model/fretting';
-import { diatonicChords } from '@/model/theory';
-import { NOTE_KEYS, noteKeyMap } from '@/studio/noteKeys';
+import { ALL_KEYS, diatonicChords, inScale } from '@/model/theory';
+import { KEY_LAYOUTS, NOTE_KEYS, noteKeyMap, notesOfKeys } from '@/studio/noteKeys';
 import { canAssign, PAD_KEYS } from '@/studio/padKeys';
 
 describe('chords under the hand', () => {
@@ -116,9 +116,31 @@ describe('computer keys for notes', () => {
     expect(new Set(m.values()).size).toBe(m.size);
     expect(m.get(2)).toBe('KeyS');
   });
+  it('has layouts where every key plays once, a scale that stays in the key and chords of it', () => {
+    for (const { id } of KEY_LAYOUTS)
+      for (const key of ALL_KEYS) {
+        const all = notesOfKeys({}, id, key);
+        expect(new Set(all.map((x) => x.code)).size, id).toBe(all.length);
+        if (id === 'scale' || id === 'chords')
+          for (const x of all) for (const o of x.offsets) expect(inScale(60 + o, key), `${id} ${x.code}`).toBe(true);
+      }
+    const piano = new Set(notesOfKeys({}, 'piano').map((x) => x.offsets[0]));
+    expect([...piano].sort((a, b) => a - b)).toEqual(Array.from({ length: 32 }, (_, i) => i - 12));
+    const chords = notesOfKeys({}, 'chords').filter((x) => x.chord);
+    expect(chords.map((x) => x.chord).slice(0, 7)).toEqual(['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim']);
+    expect(chords[0]).toMatchObject({ code: 'KeyZ', offsets: [-12, -8, -5] });
+    expect(chords[7]).toMatchObject({ code: 'Digit1', chord: 'Cmaj7' });
+  });
+  it('keeps the keys that were chosen in one layout out of the others', () => {
+    const own = { '0': 'KeyQ', 'piano:0': 'KeyA' };
+    expect(noteKeyMap(own).get(0)).toBe('KeyQ');
+    expect(noteKeyMap(own, 'piano').get(0)).toBe('KeyA');
+    expect(noteKeyMap(own, 'scale').get(0)).toBe('KeyA');
+    expect(noteKeyMap(own, 'scale').get(12)).toBe('KeyK');
+  });
   it('leaves play, record, octave and velocity alone', () => {
     for (const k of ['Space', 'Enter', 'Escape', 'Tab', 'ArrowUp', 'KeyR', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'F5', 'Delete'])
       expect(canAssign(k), k).toBe(false);
-    expect([...PAD_KEYS, ...NOTE_KEYS].every(canAssign)).toBe(true);
+    expect([...PAD_KEYS, ...NOTE_KEYS].every((k) => canAssign(k))).toBe(true);
   });
 });

@@ -43,6 +43,8 @@ export interface Settings {
   padNotes: Record<string, string>;
   /** computer keys chosen for notes: semitones above the C of the octave → key code */
   noteKeys: Record<string, string>;
+  /** how the computer keyboard is laid over the notes */
+  keyLayout: 'row' | 'piano' | 'scale' | 'chords';
   faces: Faces;
   /** instruments that are recorded from outside instead of being played on the screen */
   ownTake: string[];
@@ -116,6 +118,7 @@ const DEFAULTS: Settings = {
   padKeys: {},
   padNotes: {},
   noteKeys: {},
+  keyLayout: 'row',
   faces: { drums: 'kit', bass: 'neck', guitar: 'neck' },
   ownTake: [],
   keySize: 0,

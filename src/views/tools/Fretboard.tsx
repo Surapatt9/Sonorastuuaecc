@@ -10,7 +10,7 @@ import type { MusicalKey } from '@/model/types';
 import { engineNow, getEngine } from '@/studio/engine';
 import { dampString, pluck, setFinger, useHands } from '@/studio/guitar';
 import { keyLetter } from '@/studio/keys';
-import { noteKeyMap } from '@/studio/noteKeys';
+import { useNoteKeys } from '@/studio/noteKeys';
 import { useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
 import { IconButton } from '@/ui/Button';
@@ -65,7 +65,7 @@ export function Fretboard({
   const slide = useSettings((s) => s.slide);
   const typing = useUi((s) => s.typing);
   const octave = useUi((s) => s.octave);
-  const chosen = useSettings((s) => s.noteKeys);
+  const keys = useNoteKeys();
   const frets_ = useHands((s) => s.frets);
   const strings = TUNING[kind];
   const flats = usesFlats(songKey);
@@ -245,7 +245,6 @@ export function Fretboard({
 
   /* ---- drawing ---- */
 
-  const keys = noteKeyMap(chosen);
   const base = (octave + 1) * 12;
   const lettered = new Set<number>();
   const cell = (s: number, fret: number) => {

@@ -6,7 +6,7 @@ import { ENGINE_PARAMS } from '@/audio/instruments/presets';
 import type { Fretted } from '@/model/fretting';
 import { n, type NumberParam } from '@/model/params';
 import { engineNow, getEngine } from '@/studio/engine';
-import { resetNoteKeys } from '@/studio/noteKeys';
+import { hasOwnKeys, KEY_LAYOUTS, resetNoteKeys } from '@/studio/noteKeys';
 import type { Source } from '@/studio/sources';
 import { useMidi } from '@/studio/useInputs';
 import { setSettings, useSettings } from '@/store/settings';
@@ -16,6 +16,7 @@ import { BAR_BUTTON, Button, IconButton, Switch } from '@/ui/Button';
 import { Select } from '@/ui/Fields';
 import { formatDb } from '@/ui/level';
 import { Pop, PopClose } from '@/ui/Overlay';
+import { openKeyLayouts } from './KeyLayouts';
 import { useNoteLearning } from './learn';
 import { NeckOptions } from './Stage';
 
@@ -161,6 +162,7 @@ export function PlayOptions({
   side?: 'top' | 'bottom';
 }) {
   const midi = useMidi();
+  const layout = useSettings((s) => s.keyLayout);
   // something here makes the instrument sound or play differently from what the hand does
   const changed = useSettings(
     (s) => s.evenTouch || (!drum && (s.transpose !== 0 || s.noteLength > 0)) || midi.outputs.some((o) => o.id === s.midiThru),
@@ -197,6 +199,21 @@ export function PlayOptions({
         <Touch drum={drum} />
       </Part>
       <Part className="border-t border-line pt-3">
+        {!drum && (
+          <div className="flex min-h-8 items-center justify-between gap-3 text-sm">
+            ผังปุ่มคีย์บอร์ด
+            <PopClose asChild>
+              <Button
+                size="sm"
+                aria-label="เลือกผังปุ่มคีย์บอร์ด"
+                icon={<KeyboardIcon size={14} />}
+                onClick={() => void setTimeout(openKeyLayouts)}
+              >
+                {KEY_LAYOUTS.find((l) => l.id === layout)!.label}
+              </Button>
+            </PopClose>
+          </div>
+        )}
         {onLearn && (
           <div className={clsx('flex min-h-8 items-center justify-between gap-3 text-sm', !drum && 'max-md:hidden')}>
             {drum ? 'ปุ่มหรือแพดของแต่ละชิ้น' : 'ปุ่มของแต่ละโน้ต'}
@@ -254,7 +271,7 @@ export function Learning({ hint, own, onReset, onDone }: { hint: string; own: bo
 }
 /** play a note, then press the key that should play it */
 export function KeyLearning({ box, to, onDone }: { box: React.RefObject<HTMLElement | null>; to: Target; onDone: () => void }) {
-  const own = useSettings((s) => Object.keys(s.noteKeys).length > 0);
+  const own = useSettings((s) => hasOwnKeys(s.noteKeys, s.keyLayout));
   const hint = useNoteLearning(box, to, true);
   return (
     <Learning

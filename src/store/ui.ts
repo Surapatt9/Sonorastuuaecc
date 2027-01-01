@@ -4,7 +4,7 @@ import type { Clip, Id } from '@/model/types';
 export type Panel = 'editor' | 'instrument' | 'effects' | 'mixer' | 'automation';
 export type Tool = 'select' | 'split' | 'erase';
 export type BrowserTab = 'instruments' | 'patterns' | 'samples' | 'files';
-export type Dialog = null | 'settings' | 'shortcuts' | 'song' | 'find';
+export type Dialog = null | 'settings' | 'shortcuts' | 'song' | 'find' | 'keys';
 
 export interface ClipboardClip {
   clip: Clip;

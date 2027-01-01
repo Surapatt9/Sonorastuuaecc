@@ -228,6 +228,7 @@ export function PlayControls({
 }) {
   const { typing, octave } = useUi();
   const velocity = useSettings((s) => s.typingVelocity);
+  const row = useSettings((s) => s.keyLayout === 'row');
   return (
     <div className="flex shrink-0 items-center gap-x-3 text-xs text-dim">
       <button
@@ -235,7 +236,7 @@ export function PlayControls({
         role="switch"
         aria-checked={typing}
         aria-label="เล่นด้วยคีย์บอร์ดคอม"
-        data-tip={`${typing ? 'ปิด' : 'เปิด'}การเล่นด้วยคีย์บอร์ดคอม ${drum ? 'ปุ่ม A S D F… ตีกลอง' : 'ปุ่ม A W S E D… เล่นโน้ต'}`}
+        data-tip={`${typing ? 'ปิด' : 'เปิด'}การเล่นด้วยคีย์บอร์ดคอม ${drum ? 'ปุ่ม A S D F… ตีกลอง' : row ? 'ปุ่ม A W S E D… เล่นโน้ต' : 'เปลี่ยนผังปุ่มได้ในตัวเลือกการเล่น'}`}
         onClick={() => setUi({ typing: !typing })}
         className={clsx(
           BAR_BUTTON,
@@ -247,16 +248,16 @@ export function PlayControls({
       </button>
       {!drum && (
         <span className="flex items-center gap-0.5">
-          <IconButton label="ลดคู่แปด" keys="Z" size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(-1)}>
+          <IconButton label="ลดคู่แปด" keys={row ? 'Z' : '↓'} size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(-1)}>
             <ChevronLeft size={15} />
           </IconButton>
           <span className="w-16 text-center whitespace-nowrap tabular-nums max-sm:w-14">Octave {octave}</span>
-          <IconButton label="เพิ่มคู่แปด" keys="X" size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(1)}>
+          <IconButton label="เพิ่มคู่แปด" keys={row ? 'X' : '↑'} size={30} className="pointer-coarse:size-10!" onClick={() => shiftOctave(1)}>
             <ChevronRight size={15} />
           </IconButton>
         </span>
       )}
-      {typing && !plain && (
+      {typing && !plain && (row || drum) && (
         <span className="flex items-center gap-0.5 max-md:hidden">
           <IconButton label="เบาลง" keys="C" size={26} onClick={() => shiftVelocity(-10)}>
             <ChevronLeft size={15} />

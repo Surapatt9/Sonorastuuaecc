@@ -1,7 +1,7 @@
 'use client';
 import { clsx } from 'clsx';
 import { Search } from 'lucide-react';
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findInstruments, firstInstruments, takeFound, type Found } from '@/studio/finder';
 import { MOD } from '@/studio/keys';
 import { pageNow } from '@/studio/route';
@@ -55,9 +55,8 @@ function Row({ x, id, on, onPick, onPoint }: { x: Found; id: string; on: boolean
 }
 function Body() {
   const [text, setText] = useState('');
-  const query = useDeferredValue(text);
   const stars = useSettings((s) => s.favorites);
-  const list = useMemo(() => (query.trim() ? findInstruments(query) : firstInstruments(stars)), [query, stars]);
+  const list = useMemo(() => (text.trim() ? findInstruments(text) : firstInstruments(stars)), [text, stars]);
   const [at, setAt] = useState(0);
   const id = useId();
   const box = useRef<HTMLUListElement>(null);
@@ -95,8 +94,7 @@ function Body() {
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') move(e.key === 'ArrowDown' ? 1 : -1);
-            // what was typed last counts, also when the list on the screen is a moment behind
-            else if (e.key === 'Enter') take(query === text ? list[at] : findInstruments(text)[0]);
+            else if (e.key === 'Enter') take(list[at]);
             else return;
             e.preventDefault();
           }}
@@ -115,7 +113,7 @@ function Body() {
         ))}
         {!list.length && (
           <li role="presentation" className="px-2.5 py-6 text-center text-sm text-dim">
-            ไม่พบเครื่องดนตรีที่ตรงกับ “{query.trim()}” ลองพิมพ์ให้สั้นลง
+            ไม่พบเครื่องดนตรีที่ตรงกับ “{text.trim()}” ลองพิมพ์ให้สั้นลง
           </li>
         )}
       </ul>
@@ -124,7 +122,7 @@ function Body() {
         <span className="pointer-coarse:hidden">↑ ↓ เลื่อน · Enter เลือก · Esc ปิด</span>
       </p>
       <span role="status" className="sr-only">
-        {query.trim() && `พบ ${list.length} รายการ`}
+        {text.trim() && `พบ ${list.length} รายการ`}
       </span>
     </>
   );

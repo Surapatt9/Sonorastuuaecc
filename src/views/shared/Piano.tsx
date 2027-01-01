@@ -8,7 +8,7 @@ import { keyWidth, nextKeySize, whiteAt, whiteIndex } from '@/model/keyboard';
 import { isBlackKey, noteName, pitchClassName, scalePitchClasses, usesFlats } from '@/model/theory';
 import type { MusicalKey } from '@/model/types';
 import { keyLetter } from '@/studio/keys';
-import { noteKeyMap } from '@/studio/noteKeys';
+import { useNoteKeys } from '@/studio/noteKeys';
 import { setSettings, useSettings } from '@/store/settings';
 import { useUi } from '@/store/ui';
 import { IconButton } from '@/ui/Button';
@@ -44,7 +44,6 @@ export function PianoKeys({
   const [box, { w, h }] = useSize<HTMLDivElement>();
   const octave = useUi((s) => s.octave);
   const typing = useUi((s) => s.typing);
-  const chosen = useSettings((s) => s.noteKeys);
   const size = useSettings((s) => s.keySize);
   const flats = usesFlats(songKey);
   // the notes of the key are marked, unless they are simply all white keys
@@ -56,7 +55,7 @@ export function PianoKeys({
   const white = keys.filter((p) => !isBlackKey(p));
   const kw = keyWidth(w, white.length, size);
   const base = (octave + 1) * 12;
-  const letters = noteKeyMap(chosen);
+  const letters = useNoteKeys();
   const letter = (p: number): string => (typing && letters.has(p - base) ? keyLetter(letters.get(p - base)!) : '');
   // what is in the middle of the view, in white keys from the lowest C: it stays there when the keys or the sound change
   const first = whiteIndex(keys[0]);

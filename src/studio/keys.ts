@@ -11,7 +11,7 @@ import { addMarker, toggleSongLoop } from './actions/project';
 import { setTrack } from './actions/tracks';
 import { engineNow, getEngine } from './engine';
 import { liveKit } from './liveKit';
-import { typedNote } from './noteKeys';
+import { allKeysPlay, typedNotes } from './noteKeys';
 import { typedPad } from './padKeys';
 import { toggleClick } from './metronome';
 import { toggleTuner } from './tuner';
@@ -51,13 +51,18 @@ export function useKeyArea(name: string, handler: Handler): { 'data-area': strin
 
 export { keyLetter } from './padKeys';
 
-const held = new Map<string, number>();
-export function typedPitch(code: string): number | null {
+const held = new Map<string, number[]>();
+/** what a key plays: a note, a drum or a whole chord */
+export function typedPitches(code: string): number[] {
   const kit = liveKit();
-  if (kit) return typedPad(kit, code);
-  const i = typedNote(code);
-  const pitch = i === null ? -1 : (useUi.getState().octave + 1) * 12 + i;
-  return pitch < 0 || pitch > 127 ? null : pitch;
+  if (kit) {
+    const pad = typedPad(kit, code);
+    return pad === null ? [] : [pad];
+  }
+  const base = (useUi.getState().octave + 1) * 12;
+  return typedNotes(code)
+    .map((i) => base + i)
+    .filter((p) => p >= 0 && p <= 127);
 }
 /** keys an instrument on screen has for itself, e.g. the chords of the guitar; asked before the notes */
 type OwnKeys = (code: string, down: boolean, at: number) => boolean;
@@ -74,34 +79,35 @@ export function addOwnKeys(f: OwnKeys): () => void {
       }
   };
 }
-const press = (code: string, at: number): boolean => {
+export const pressTyped = (code: string, at: number): boolean => {
   if (ownHeld.has(code)) return true;
   for (const f of ownKeys)
     if (f(code, true, at)) {
       ownHeld.set(code, f);
       return true;
     }
-  const pitch = typedPitch(code);
-  if (pitch === null) return false;
   if (held.has(code)) return true;
-  held.set(code, pitch);
+  const pitches = typedPitches(code);
+  if (!pitches.length) return false;
+  held.set(code, pitches);
   void getEngine().then(async (e) => {
     await e.resume();
-    if (held.has(code)) e.performer.noteOn(pitch, useSettings.getState().typingVelocity, `key-${code}`, at);
+    if (held.get(code) !== pitches) return;
+    for (const p of pitches) e.performer.noteOn(p, useSettings.getState().typingVelocity, `key-${code}`, at);
   });
   return true;
 };
-const lift = (code: string, at: number): void => {
+export const liftTyped = (code: string, at: number): void => {
   const own = ownHeld.get(code);
   if (own) {
     ownHeld.delete(code);
     own(code, false, at);
     return;
   }
-  const p = held.get(code);
-  if (p === undefined) return;
+  const pitches = held.get(code);
+  if (!pitches) return;
   held.delete(code);
-  engineNow()?.performer.noteOff(p, `key-${code}`, at);
+  for (const p of pitches) engineNow()?.performer.noteOff(p, `key-${code}`, at);
 };
 export function shiftOctave(d: number): void {
   setUi({ octave: Math.min(8, Math.max(0, useUi.getState().octave + d)) });
@@ -192,8 +198,9 @@ export const SHORTCUTS: { title: string; keys: [string, string][] }[] = [
     title: 'เล่นด้วยคีย์บอร์ดคอมพิวเตอร์',
     keys: [
       ['A W S E D F …', 'เล่นโน้ตหรือแผ่นกลอง'],
-      ['Z X', 'ลดเพิ่มคู่แปด'],
-      ['C V', 'ลดเพิ่มน้ำหนักเสียง'],
+      ['Z X', 'ลดเพิ่มคู่แปด (ผังแถวเดียวและกลอง)'],
+      ['C V', 'ลดเพิ่มน้ำหนักเสียง (ผังแถวเดียวและกลอง)'],
+      ['↑ ↓', 'ลดเพิ่มคู่แปดในผังปุ่มอื่น'],
       ['1 – 7', 'คอร์ดของกีตาร์ (โหมด Chord และ Strum)'],
       ['↓ ↑', 'ตีคอร์ดลงและขึ้น (โหมด Strum)'],
       ['Shift + ตัวอักษร', 'ใช้คีย์ลัดเดิมระหว่างเปิดโหมดนี้'],
@@ -490,17 +497,23 @@ export function startKeys(win: Window = window): void {
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     const own = win === window && route === 'master';
     if (u.typing && !own && plain && !(e.code.startsWith('Arrow') && t.closest?.('input, [role="slider"], [role="radio"]'))) {
-      if (e.code === 'KeyZ' || e.code === 'KeyX') {
+      const all = allKeysPlay() && !liveKit();
+      if (!all && (e.code === 'KeyZ' || e.code === 'KeyX')) {
         shiftOctave(e.code === 'KeyZ' ? -1 : 1);
         e.preventDefault();
         return;
       }
-      if (e.code === 'KeyC' || e.code === 'KeyV') {
+      if (!all && (e.code === 'KeyC' || e.code === 'KeyV')) {
         shiftVelocity(e.code === 'KeyC' ? -10 : 10);
         e.preventDefault();
         return;
       }
-      if (press(e.code, mainTime(e.timeStamp, win))) {
+      if (pressTyped(e.code, mainTime(e.timeStamp, win))) {
+        e.preventDefault();
+        return;
+      }
+      if (all && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+        shiftOctave(e.code === 'ArrowUp' ? 1 : -1);
         e.preventDefault();
         return;
       }
@@ -518,9 +531,9 @@ export function startKeys(win: Window = window): void {
       swallow = e.code === 'Space';
     }
   });
-  win.addEventListener('keyup', (e) => lift(e.code, mainTime(e.timeStamp, win)));
+  win.addEventListener('keyup', (e) => liftTyped(e.code, mainTime(e.timeStamp, win)));
   win.addEventListener('blur', () => {
-    for (const c of [...held.keys(), ...ownHeld.keys()]) lift(c, performance.now());
+    for (const c of [...held.keys(), ...ownHeld.keys()]) liftTyped(c, performance.now());
   });
 }
 export const openMaster = (): void => {
