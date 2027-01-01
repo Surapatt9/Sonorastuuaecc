@@ -6,7 +6,7 @@ import { edit, getProject } from '@/store/project';
 import { setSettings, useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
 import { addTrack } from './actions/tracks';
-import { toggleArm, toggleMonitor } from './recording';
+import { setMicrophone } from './recording';
 import { focusSource, kindOf, trackFor, tracksOf, type SourceKind } from './sources';
 import { addToolTrack, ensureSong } from './toolRecord';
 
@@ -45,8 +45,13 @@ export function setWay(kind: SourceKind, way: Way): void {
 }
 
 /** what is chosen for the next recording while the song has no track for it yet */
-export const useDraft = create<{ live: Partial<Record<SourceKind, LiveKind>>; input: AudioInputConfig }>(() => ({
+export const useDraft = create<{
+  live: Partial<Record<SourceKind, LiveKind>>;
+  input: AudioInputConfig;
+  /** hear oneself as soon as a microphone is opened */ hear: boolean;
+}>(() => ({
   live: {},
+  hear: false,
   input: { deviceId: '', channel: 'mono-1' },
 }));
 
@@ -113,14 +118,10 @@ export function changeWay(t: Track, way: Way): void {
 
 const armed = (id: Id): boolean => useUi.getState().armed.includes(id);
 const monitoring = (id: Id): boolean => useUi.getState().monitoring.includes(id);
-export async function toggleLiveArm(kind: SourceKind): Promise<Id | null> {
-  const t = await ensureLiveTrack(kind);
-  if (t) toggleArm(t.id);
-  return t?.id ?? null;
-}
-export async function toggleLiveMonitor(kind: SourceKind): Promise<Id | null> {
-  const t = await ensureLiveTrack(kind);
-  if (t) toggleMonitor(t.id);
+/** open or close the microphone of the track, or of the one that is made for the instrument */
+export async function setLiveMic(at: { track?: Track | null; kind?: SourceKind }, open: boolean, hear: boolean): Promise<Id | null> {
+  const t = at.kind ? await ensureLiveTrack(at.kind) : (at.track ?? null);
+  if (t) setMicrophone(t.id, open, hear);
   return t?.id ?? null;
 }
 /** nobody looks at the instrument any more, so its microphone is closed */

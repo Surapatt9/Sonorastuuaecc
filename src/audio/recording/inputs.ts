@@ -230,8 +230,9 @@ export class InputStrip {
   setGain(g: number): void {
     this.output.gain.setTargetAtTime(g, this.ctx.currentTime, 0.01);
   }
-  setMonitor(on: boolean): void {
-    this.monitor.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.01);
+  /** how loud the player hears the input; 0 is off */
+  setMonitor(gain: number): void {
+    this.monitor.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.01);
   }
   close(): void {
     try {

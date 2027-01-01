@@ -74,6 +74,8 @@ export interface Settings {
   instrumentRecord: 'midi' | 'audio';
   /** hear an instrument while its sound is recorded */
   monitorInstruments: boolean;
+  /** dB, how loud one hears oneself through the microphone; the recording does not change with it */
+  monitorLevel: number;
   /** what the tuner listens to: a range by its name, or `own` with the two ends below, in Hz */
   tunerRange: string;
   tunerLow: number;
@@ -135,6 +137,7 @@ const DEFAULTS: Settings = {
   bufferSize: 0,
   instrumentRecord: 'midi',
   monitorInstruments: true,
+  monitorLevel: 0,
   tunerRange: 'all',
   tunerLow: 80,
   tunerHigh: 640,

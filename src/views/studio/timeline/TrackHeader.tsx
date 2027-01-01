@@ -11,7 +11,7 @@ import { retrySound, useSoundState } from '@/studio/useSound';
 import { openPanel, setUi, useUi } from '@/store/ui';
 import { IconButton } from '@/ui/Button';
 import { EditableText } from '@/ui/Fields';
-import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
+import { AudioIcon, CATEGORY_ICON, LIVE_ICON, MidiIcon } from '@/ui/icons';
 import { Menu, RightClick } from '@/ui/Menu';
 import { Meter } from '@/ui/Meter';
 import { trackTone } from '@/ui/tone';
@@ -20,10 +20,12 @@ import { trackMenu } from '../menus';
 import { rowAt } from './pointer';
 import { setTl } from './state';
 
-export function TrackIcon({ track, size = 17 }: { track: Pick<Track, 'type' | 'instrument'>; size?: number }) {
+export function TrackIcon({ track, size = 17 }: { track: Pick<Track, 'type' | 'instrument' | 'live'>; size?: number }) {
   const Icon =
     track.type === 'audio'
-      ? AudioIcon
+      ? track.live
+        ? LIVE_ICON[track.live].icon
+        : AudioIcon
       : track.type === 'midi'
         ? MidiIcon
         : CATEGORY_ICON[getPreset(track.instrument?.presetId ?? '').category];
@@ -78,7 +80,7 @@ export function MonitorButton({ track, size = 24 }: { track: Track; size?: numbe
   const on = useUi((s) => s.monitoring.includes(track.id));
   return (
     <IconButton
-      label="ฟังเสียงไมค์ของแทร็กนี้สด ๆ"
+      label="ฟังเสียงตัวเองจากไมค์ของแทร็กนี้ (Monitor)"
       size={size}
       active={on}
       tone="copper"

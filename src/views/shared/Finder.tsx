@@ -8,7 +8,7 @@ import { pageNow } from '@/studio/route';
 import { useSettings } from '@/store/settings';
 import { setUi, useUi } from '@/store/ui';
 import { IconButton } from '@/ui/Button';
-import { AudioIcon, CATEGORY_ICON } from '@/ui/icons';
+import { CATEGORY_ICON, LIVE_ICON } from '@/ui/icons';
 import { Modal } from '@/ui/Overlay';
 
 export const openFinder = (): void => setUi({ dialog: 'find' });
@@ -36,7 +36,7 @@ export function FinderButton({ words, size = 34 }: { words?: boolean; size?: num
 
 const keyOf = (x: Found): string => `${x.type}-${x.id}`;
 function Row({ x, id, on, onPick, onPoint }: { x: Found; id: string; on: boolean; onPick: () => void; onPoint: () => void }) {
-  const Icon = x.type === 'live' ? AudioIcon : CATEGORY_ICON[x.tone];
+  const Icon = x.type === 'live' ? LIVE_ICON[x.id].icon : CATEGORY_ICON[x.tone];
   return (
     <li
       id={id}

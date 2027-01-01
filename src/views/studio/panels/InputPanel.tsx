@@ -1,15 +1,16 @@
 'use client';
 import { clsx } from 'clsx';
-import { Circle, Headphones, Mic, MicOff, Square } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ChevronDown, Circle, Headphones, Mic, MicOff, Square } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { num } from '@/model/params';
 import { LIVE, liveInfo, type LiveInfo } from '@/model/live';
 import type { Id, InputChannel, LiveKind, Track } from '@/model/types';
 import { INPUT_MESSAGES } from '@/audio/recording/inputs';
 import { setTrack } from '@/studio/actions/tracks';
-import { closeLive, LIVE_OF, setLive, toggleLiveArm, toggleLiveMonitor, useDraft } from '@/studio/live';
+import { closeLive, LIVE_OF, setLive, setLiveMic, useDraft } from '@/studio/live';
 import type { SourceKind } from '@/studio/sources';
-import { startRecording, stopRecording, stripOf, toggleArm, toggleMonitor, useRecording } from '@/studio/recording';
+import { useEngine } from '@/studio/engine';
+import { startRecording, stopRecording, stripOf, useRecording } from '@/studio/recording';
 import { useAdvice, useInputs, type Advice } from '@/studio/useInputs';
 import { endGesture } from '@/store/project';
 import { setSettings, useSettings } from '@/store/settings';
@@ -17,12 +18,15 @@ import { useUi } from '@/store/ui';
 import { Button, Segmented, Switch } from '@/ui/Button';
 import { useSize } from '@/ui/canvas';
 import { Select } from '@/ui/Fields';
+import { LIVE_ICON, LiveIcon } from '@/ui/icons';
 import { Knob } from '@/ui/Knob';
 import { METER_FLOOR } from '@/ui/level';
+import { Menu } from '@/ui/Menu';
 import { Meter, PeakReadout } from '@/ui/Meter';
 import { StringTuner } from '../../shared/StringTuner';
 
 const GAIN = num('gain', 'Gain', -20, 30, 0, { unit: 'dB', step: 0.5, origin: 0, hint: 'ปรับก่อนบันทึก ใช้เมื่อไมค์เบาหรือดังไป' });
+const HEARD = num('hear', 'ความดังที่ได้ยิน', -40, 12, 0, { unit: 'dB', step: 0.5, origin: 0, hint: 'ดังแค่ในหูฟัง ไม่เปลี่ยนเสียงที่อัด' });
 const ADVICE: Record<Advice, { text: string; tone: string }> = {
   none: { text: 'ยังไม่มีสัญญาณ ลองพูดหรือเล่นเครื่องดนตรี', tone: 'text-dim' },
   low: { text: 'เบาไป เพิ่ม Gain ที่อุปกรณ์หรือเข้าใกล้ไมค์', tone: 'text-warn' },
@@ -73,6 +77,13 @@ export function InputPanel({
     if (track) setTrack(track.id, { input: next });
     if (kind) useDraft.setState({ input: next });
   };
+  const mic = (open: boolean, hear: boolean): void => {
+    // closing the microphone does not change whether one wants to hear oneself the next time
+    if (open) useDraft.setState({ hear });
+    void setLiveMic({ track, kind }, open, hear).then((id) => {
+      if (kind) mine.current = id;
+    });
+  };
   const live = track ? track.live : kind && (draft.live[kind] ?? LIVE_OF[kind][0]);
   const kinds = kind ? LIVE.filter((x) => LIVE_OF[kind].includes(x.id)) : LIVE;
   const range = liveInfo(live)?.tuner;
@@ -91,9 +102,11 @@ export function InputPanel({
           kind && !narrow && 'mx-auto max-w-6xl py-6',
         )}
       >
-        <div className={clsx('flex shrink-0 flex-col gap-3', narrow ? 'order-last w-full' : 'w-72 max-lg:w-60')}>
+        <div
+          className={clsx('flex shrink-0 flex-col gap-3', narrow ? 'order-last w-full' : kind ? 'w-80 max-lg:w-72' : 'w-72 max-lg:w-60')}
+        >
           {!narrow && way}
-          {kinds.length > 1 && !narrow && <What {...{ track, kind, live, kinds, busy }} />}
+          {!narrow && <What {...{ track, kind, live, kinds, busy }} />}
           <label className="block text-xs text-dim">
             อุปกรณ์รับเสียง
             <Select
@@ -152,15 +165,14 @@ export function InputPanel({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {narrow && way}
-          {kinds.length > 1 && narrow && <What {...{ track, kind, live, kinds, busy }} />}
+          {narrow && <What {...{ track, kind, live, kinds, busy }} />}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               look={armed ? 'normal' : 'primary'}
               disabled={busy}
               icon={armed ? <MicOff size={16} /> : <Mic size={16} />}
               onClick={() => {
-                if (kind) void toggleLiveArm(kind).then((id) => (mine.current = id));
-                else if (track) toggleArm(track.id);
+                mic(!armed, draft.hear);
               }}
             >
               {armed ? 'ปิดไมค์' : range ? 'เปิดไมค์เพื่อจูนและเช็กระดับ' : 'เปิดไมค์เพื่อเช็กระดับ'}
@@ -175,17 +187,11 @@ export function InputPanel({
                 {recording ? 'หยุดบันทึก' : 'บันทึกลงแทร็กนี้'}
               </Button>
             )}
-            <Button
-              icon={<Headphones size={16} className={monitoring ? 'text-copper' : ''} />}
-              aria-pressed={monitoring}
-              onClick={() => {
-                if (kind) void toggleLiveMonitor(kind).then((id) => (mine.current = id));
-                else if (track) toggleMonitor(track.id);
-              }}
-            >
-              {monitoring ? 'หยุดฟังเสียงไมค์' : 'ฟังเสียงไมค์ (ใส่หูฟัง)'}
-            </Button>
           </div>
+          <Hear
+            {...{ track, on: monitoring, loud: open && (advice === ADVICE.hot || advice === ADVICE.clip) }}
+            onChange={(hear) => mic(armed || hear, hear)}
+          />
           {narrow && tuner}
           <div className="flex items-start gap-4">
             <Knob def={GAIN} value={input.gain ?? 0} onChange={(gain) => set({ gain })} onEnd={endGesture} />
@@ -218,7 +224,47 @@ export function InputPanel({
     </div>
   );
 }
-/** what is in front of the microphone; instruments with strings get a tuner */
+/** hearing oneself while playing, through the same effects and mixer as the track */
+function Hear({ track, on, loud, onChange }: { track: Track | null; on: boolean; loud: boolean; onChange: (on: boolean) => void }) {
+  const level = useSettings((s) => s.monitorLevel);
+  const engine = useEngine((s) => s.engine);
+  const [late, setLate] = useState(0);
+  const id = track?.id;
+  useEffect(() => {
+    if (!on || !id || !engine) return;
+    const read = (): void => {
+      // unlike the clips, what is played live does not wait for slower tracks
+      const way = (engine.graph.channel(id)?.latency ?? 0) + engine.graph.latency - engine.graph.trackLatency;
+      const s = stripOf.get(id);
+      setLate(s ? Math.round((s.latency + way + engine.transport.outputLatency) * 1000) : 0);
+    };
+    read();
+    const t = setInterval(read, 1000);
+    return () => clearInterval(t);
+  }, [on, id, engine]);
+  const unheard = !!track && (track.mute || track.volume <= -60);
+  return (
+    <div className="flex items-center gap-4">
+      <Headphones size={20} className={clsx('shrink-0', on ? 'text-accent' : 'text-dim')} />
+      <div className="min-w-0 flex-1">
+        <Switch label="ฟังเสียงตัวเอง (Monitor)" hint="ได้ยินเสียงที่เล่นสด ๆ ใส่หูฟังก่อนเปิดเพื่อไม่ให้เสียงหอน" checked={on} onChange={onChange} />
+        {on && (
+          <p role="status" className={clsx('mt-1 text-xs tabular-nums', unheard || loud || late > 30 ? 'text-warn' : 'text-dim')}>
+            {unheard
+              ? 'แทร็กนี้ปิดเสียงอยู่ จึงยังไม่ได้ยิน'
+              : loud
+                ? 'ถ้าเสียงหอน ให้ใส่หูฟังหรือลดความดังที่ได้ยิน'
+                : late > 30
+                  ? `ได้ยินช้ากว่าที่เล่นราว ${late} ms ตั้งความหน่วงเป็นต่ำสุดในการตั้งค่า และเลี่ยงหูฟังบลูทูธ`
+                  : late > 0 && `ได้ยินช้ากว่าที่เล่นราว ${late} ms`}
+          </p>
+        )}
+      </div>
+      {on && <Knob def={HEARD} value={level} onChange={(monitorLevel) => setSettings({ monitorLevel })} />}
+    </div>
+  );
+}
+/** what is in front of the microphone, by its picture; instruments with strings get a tuner */
 function What({
   track,
   kind,
@@ -232,28 +278,71 @@ function What({
   kinds: LiveInfo[];
   busy: boolean;
 }) {
+  const pick = (next: LiveKind | undefined): void => {
+    if (next === live) return;
+    if (track) setLive(track, next);
+    if (kind && next) useDraft.setState((s) => ({ live: { ...s.live, [kind]: next } }));
+  };
+  const now = liveInfo(live);
+  const Icon = live && LIVE_ICON[live].icon;
+  if (kind)
+    return (
+      <div className="flex flex-col gap-3">
+        <div data-tone={live && LIVE_ICON[live].tone} className="flex items-center gap-3">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
+            {Icon && <Icon size={26} />}
+          </span>
+          <h2 className="text-lg font-semibold">อัด{now?.label}เอง</h2>
+        </div>
+        {kinds.length > 1 && (
+          <div role="radiogroup" aria-label="เครื่องที่อัด" className="grid grid-cols-4 gap-1.5">
+            {kinds.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={x.id === live}
+                disabled={busy}
+                onClick={() => pick(x.id)}
+                className={clsx(
+                  'flex h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-sm text-2xs transition-colors disabled:opacity-50',
+                  x.id === live ? 'bg-accent-low font-semibold text-ink' : 'bg-control/60 text-dim hover:bg-control hover:text-ink',
+                )}
+              >
+                <LiveIcon live={x.id} size={22} />
+                <span className="max-w-full truncate">{x.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
   return (
-    <label className="block text-xs text-dim">
+    <div className="text-xs text-dim">
       เครื่องที่อัด
-      <Select
-        label="เครื่องที่อัด"
-        value={live ?? ''}
-        disabled={busy}
-        onChange={(e) => {
-          const next = (e.target.value || undefined) as LiveKind | undefined;
-          if (track) setLive(track, next);
-          if (kind && next) useDraft.setState((s) => ({ live: { ...s.live, [kind]: next } }));
-        }}
-        className="mt-1 h-9! w-full text-ink"
+      <Menu
+        items={() => [
+          { label: 'ไม่ระบุ', icon: <LiveIcon size={16} />, checked: !live || undefined, run: () => pick(undefined) },
+          ...kinds.map((x) => ({
+            label: x.label,
+            icon: <LiveIcon live={x.id} size={16} />,
+            checked: x.id === live || undefined,
+            run: () => pick(x.id),
+          })),
+        ]}
       >
-        {!kind && <option value="">ไม่ระบุ</option>}
-        {kinds.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.label}
-          </option>
-        ))}
-      </Select>
-    </label>
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`เครื่องที่อัด: ${now?.label ?? 'ไม่ระบุ'}`}
+          className="field mt-1 flex h-9! w-full items-center gap-2 text-left text-ink disabled:opacity-50"
+        >
+          <LiveIcon live={live} size={17} />
+          <span className="min-w-0 flex-1 truncate">{now?.label ?? 'ไม่ระบุ'}</span>
+          <ChevronDown size={14} className="shrink-0 text-dim" />
+        </button>
+      </Menu>
+    </div>
   );
 }
 const Message = ({ text }: { text: string }) => (

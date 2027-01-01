@@ -65,6 +65,7 @@ export function returnToMicrophone(p: Project): void {
 const strips = new Map<Id, { key: string; strip: Promise<InputStrip> }>();
 export const stripOf = new Map<Id, InputStrip>();
 const inputKey = (t: Track): string => JSON.stringify([t.input?.deviceId, t.input?.channel, useSettings.getState().inputProcessing]);
+const monitorGain = (id: Id): number => (useUi.getState().monitoring.includes(id) ? dbToGain(useSettings.getState().monitorLevel, -60) : 0);
 const bump = (): void => useRecording.setState((s) => ({ strips: s.strips + 1 }));
 
 export function reportInputError(e: unknown): void {
@@ -95,7 +96,7 @@ async function openStrip(e: AudioEngine, t: Track): Promise<InputStrip> {
       return await openStrip(e, findTrack(t.id) ?? t);
     }
     s.setGain(dbToGain(t.input?.gain ?? 0, -90));
-    s.setMonitor(useUi.getState().monitoring.includes(t.id));
+    s.setMonitor(monitorGain(t.id));
     stripOf.set(t.id, s);
     bump();
     return s;
@@ -141,7 +142,7 @@ function syncStrips(): void {
           });
     } else {
       s?.setGain(dbToGain(t.input?.gain ?? 0, -90));
-      s?.setMonitor(monitoring.includes(id));
+      s?.setMonitor(monitorGain(id));
     }
   }
 }
@@ -163,7 +164,7 @@ function watch(): void {
     if (s.project?.tracks !== prev.project?.tracks && strips.size) syncStrips();
   });
   useSettings.subscribe((s, prev) => {
-    if (s.inputProcessing !== prev.inputProcessing && strips.size) syncStrips();
+    if ((s.inputProcessing !== prev.inputProcessing || s.monitorLevel !== prev.monitorLevel) && strips.size) syncStrips();
   });
 }
 export function toggleArm(id: Id): void {
@@ -171,12 +172,19 @@ export function toggleArm(id: Id): void {
   const { armed } = useUi.getState();
   setUi({ armed: armed.includes(id) ? armed.filter((x) => x !== id) : [...armed, id], track: id });
 }
+/** the microphone as the recorder shows it: open for a take, with or without hearing oneself; closed, nothing is heard either */
+export function setMicrophone(id: Id, open: boolean, hear: boolean): void {
+  watch();
+  const { armed, monitoring } = useUi.getState();
+  const put = (list: Id[], on: boolean): Id[] => (on === list.includes(id) ? list : on ? [...list, id] : list.filter((x) => x !== id));
+  setUi({ armed: put(armed, open), monitoring: put(monitoring, open && hear), track: id });
+}
 export function toggleMonitor(id: Id): void {
   watch();
   const { monitoring } = useUi.getState();
   const on = !monitoring.includes(id);
   setUi({ monitoring: on ? [...monitoring, id] : monitoring.filter((x) => x !== id) });
-  if (on) toast('info', 'กำลังส่งเสียงจากไมค์ออกลำโพง ใส่หูฟังเพื่อไม่ให้เสียงหอน');
+  if (on) toast('info', 'กำลังส่งเสียงจากไมค์ออกมาให้ได้ยิน ใส่หูฟังเพื่อไม่ให้เสียงหอน');
 }
 
 /* ---- a take in progress ---- */

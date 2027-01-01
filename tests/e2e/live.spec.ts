@@ -5,6 +5,7 @@ import {
   heard,
   home,
   newSong,
+  outputDb,
   panel,
   saved,
   silent,
@@ -97,11 +98,11 @@ for (const [device, use] of [
       expect(await mics(page), 'tuner and recorder share one').toEqual([1, 1]);
 
       // another instrument in front of the same microphone
-      await page.getByRole('combobox', { name: 'เครื่องที่อัด' }).selectOption({ label: 'อูคูเลเล่' });
+      await page.getByRole('radiogroup', { name: 'เครื่องที่อัด' }).getByRole('radio', { name: 'อูคูเลเล่' }).click();
       await expect(tuner(page).getByRole('button', { name: /^ฟังสาย/ })).toHaveCount(4);
       await tune(page, 440);
       await expect(tuner(page)).toContainText('สาย A4 ตรงแล้ว');
-      await page.getByRole('combobox', { name: 'เครื่องที่อัด' }).selectOption({ label: 'กีตาร์' });
+      await page.getByRole('radiogroup', { name: 'เครื่องที่อัด' }).getByRole('radio', { name: 'กีตาร์' }).click();
 
       await tune(page, 110);
       await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
@@ -141,6 +142,7 @@ for (const [device, use] of [
 test('every instrument has the choice; only strings get a tuner, and leaving the page closes the microphone', async ({ page }) => {
   await rig(page);
   await home(page);
+  const pictures = new Set<string>();
   for (const [hash, strings] of [
     ['keys', null],
     ['glass', null],
@@ -153,9 +155,22 @@ test('every instrument has the choice; only strings get a tuner, and leaving the
     await page.goto(`./#${hash}`);
     await way(page, 'อัดเอง').click();
     await expect(openMic(page)).toBeVisible();
+    pictures.add(
+      await page
+        .getByRole('heading', { name: /^อัด.+เอง$/ })
+        .locator('xpath=..')
+        .locator('svg')
+        .first()
+        .innerHTML(),
+    );
     if (strings) await expect(tuner(page).getByRole('button', { name: /^ฟังสาย/ }), hash).toHaveCount(strings);
     else await expect(tuner(page), hash).toHaveCount(0);
   }
+  // keys, glass keys, and both synthesizers are recorded as two kinds of instrument
+  expect(pictures.size, 'every kind has its own picture').toBe(5);
+  const row = page.getByRole('radiogroup', { name: 'เครื่องที่อัด' }).getByRole('radio');
+  const four = await row.evaluateAll((all) => all.map((x) => x.querySelector('svg')!.innerHTML));
+  expect(new Set(four).size).toBe(4);
   await openMic(page).click();
   await expect.poll(async () => (await mics(page))[0]).toBe(1);
   await way(page, 'Virtual').click();
@@ -167,6 +182,54 @@ test('every instrument has the choice; only strings get a tuner, and leaving the
   await expect.poll(async () => (await mics(page))[0]).toBe(0);
   await page.goto('./#guitar');
   await expect(way(page, 'อัดเอง'), 'the choice is remembered').toHaveAttribute('aria-checked', 'true');
+});
+
+test('hearing oneself: on with the microphone, as loud as one likes, and the take does not change with it', async ({ page }) => {
+  await rig(page);
+  await tapOutput(page);
+  await page.addInitScript(() => localStorage.setItem('sonora.settings', JSON.stringify({ countInBars: 0 })));
+  await page.goto('./#guitar');
+  await way(page, 'อัดเอง').click();
+  const hear = page.getByRole('switch', { name: /^ฟังเสียงตัวเอง/ });
+  const closeMic = page.getByRole('button', { name: 'ปิดไมค์', exact: true });
+  await expect(hear).toHaveAttribute('aria-checked', 'false');
+  await openMic(page).click();
+  await expect.poll(async () => (await mics(page))[0]).toBe(1);
+  await silent(page, 'an open microphone alone is not heard');
+  await hear.click();
+  await heard(page, 'the guitar in the headphones', -30);
+  await expect(page.getByText(/^ได้ยินช้ากว่าที่เล่นราว \d+ ms/)).toBeVisible();
+  expect(await mics(page), 'the same microphone').toEqual([1, 1]);
+
+  // closing the microphone ends it, opening it again brings it back, also on another instrument
+  await closeMic.click();
+  await silent(page, 'closed');
+  await expect.poll(async () => (await mics(page))[0]).toBe(0);
+  await expect(hear).toHaveAttribute('aria-checked', 'false');
+  await page.goto('./#bass');
+  await way(page, 'อัดเอง').click();
+  await silent(page, 'nothing opens by itself');
+  await openMic(page).click();
+  await expect(hear).toHaveAttribute('aria-checked', 'true');
+  await heard(page, 'the bass in the headphones', -30);
+
+  // quiet in the headphones, as loud as before in the recording
+  const level = page.getByRole('slider', { name: 'ความดังที่ได้ยิน' });
+  await level.focus();
+  await page.keyboard.press('Home');
+  await expect.poll(() => outputDb(page), { timeout: 8000 }).toBeLessThan(-40);
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  const stop = page.getByRole('button', { name: 'หยุดบันทึก' }).first();
+  await expect(stop).toBeVisible();
+  await page.waitForTimeout(1500);
+  await stop.click();
+  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled();
+  await hear.click();
+  await silent(page, 'off again');
+  await closeMic.click();
+  await page.getByRole('button', { name: 'กลับไปต้นเพลง' }).first().click();
+  await page.getByRole('button', { name: 'เล่น', exact: true }).first().click();
+  await heard(page, 'the take', -30);
 });
 
 test('in the studio: a bass from outside, its tuner in the panel, and the way to the virtual one and back', async ({ page }) => {
@@ -203,15 +266,24 @@ test('in the studio: a bass from outside, its tuner in the panel, and the way to
   // a plain audio track may be told what it holds, and forgets it again
   await addTrack(page, 'Audio Track');
   await expect(tuner(page)).toHaveCount(0);
-  const what = page.getByRole('combobox', { name: 'เครื่องที่อัด' });
-  await what.selectOption({ label: 'ไวโอลิน' });
+  const head = trackHead(page, 'Audio');
+  await expect(head.locator('.lucide-mic').first()).toBeVisible();
+  const what = async (name: string): Promise<void> => {
+    await page.getByRole('button', { name: /^เครื่องที่อัด:/ }).click();
+    const item = page.getByRole('menuitem', { name, exact: true });
+    await expect(item.locator('svg'), 'its picture').toBeVisible();
+    await item.click();
+    await expect(page.getByRole('button', { name: `เครื่องที่อัด: ${name}` })).toBeVisible();
+  };
+  await what('ไวโอลิน');
   await expect(tuner(page).getByRole('button', { name: 'ฟังสาย E5' })).toBeVisible();
   await expect(trackHead(page, 'ไวโอลิน')).toBeVisible();
-  await what.selectOption({ label: 'เครื่องสายอื่น' });
+  await expect(trackHead(page, 'ไวโอลิน').locator('.lucide-mic'), 'the violin instead of the microphone').toHaveCount(0);
+  await what('เครื่องสายอื่น');
   await tune(page, 65.41);
   await openMic(page).click();
   await expect(tuner(page).getByLabel('โน้ตที่ได้ยิน')).toHaveText('C2');
   await expect(tuner(page)).toContainText('ตรงแล้ว');
-  await what.selectOption({ label: 'เสียงร้อง' });
+  await what('เสียงร้อง');
   await expect(tuner(page)).toHaveCount(0);
 });

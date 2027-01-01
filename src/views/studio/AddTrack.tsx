@@ -18,7 +18,7 @@ import { MOD } from '@/studio/keys';
 import { focusSource, type SourceKind } from '@/studio/sources';
 import { addToolTrack } from '@/studio/toolRecord';
 import { openPanel, setUi } from '@/store/ui';
-import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
+import { AudioIcon, CATEGORY_ICON, LiveIcon, MidiIcon } from '@/ui/icons';
 import type { MenuEntry } from '@/ui/Menu';
 import { openFinder } from '../shared/Finder';
 import { setFace } from '../play/Stage';
@@ -46,7 +46,7 @@ const outside = (...kinds: LiveKind[]): MenuEntry[] => [
   { heading: 'อัดเองจากข้างนอก' },
   ...kinds.map((live) => ({
     label: `อัด${liveInfo(live)!.label}เอง`,
-    icon: <AudioIcon size={15} />,
+    icon: <LiveIcon live={live} size={15} />,
     run: () => {
       addTrack({ type: 'audio', live });
       openPanel('instrument');

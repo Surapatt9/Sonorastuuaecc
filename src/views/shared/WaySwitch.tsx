@@ -8,6 +8,7 @@ import type { SourceKind } from '@/studio/sources';
 import { useProject } from '@/store/project';
 import { setUi, useUi } from '@/store/ui';
 import { BAR_BUTTON, Segmented } from '@/ui/Button';
+import { LiveIcon } from '@/ui/icons';
 import { Menu } from '@/ui/Menu';
 
 /** played on the screen, or recorded from the real instrument */
@@ -51,6 +52,7 @@ export function LiveTrackMenu({ kind }: { kind: SourceKind }) {
         { heading: 'บันทึกลงแทร็ก' },
         ...liveTracks(kind, song).map((t) => ({
           label: t.name,
+          icon: <LiveIcon live={t.live} size={15} />,
           checked: t.id === track.id,
           disabled: !idle,
           run: () => setUi({ track: t.id, effectsOf: t.id }),
@@ -65,7 +67,7 @@ export function LiveTrackMenu({ kind }: { kind: SourceKind }) {
         data-tip="แทร็กที่บันทึกลง"
         className={clsx(BAR_BUTTON, 'max-w-44 min-w-0 shrink! gap-1.5 px-2! text-ink hover:bg-control data-[state=open]:bg-control')}
       >
-        <i aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: track.color }} />
+        <LiveIcon live={track.live} size={15} />
         <span className="truncate">{track.name}</span>
         <ChevronDown size={13} strokeWidth={2.4} className="shrink-0 text-dim" />
       </button>
