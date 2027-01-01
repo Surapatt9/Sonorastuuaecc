@@ -37,6 +37,7 @@ import { useWindows } from '@/store/windows';
 import { Select } from '@/ui/Fields';
 import { Menu } from '@/ui/Menu';
 import { TOOLS as WINDOWS } from '../../tools/registry';
+import { FinderButton } from '../../shared/Finder';
 import { soundItems } from './soundItems';
 
 const S = 30;
@@ -105,6 +106,7 @@ export function ToolBar() {
           เครื่องมือ
         </button>
       </Menu>
+      <FinderButton size={S} />
       <Line />
       <IconButton size={S} label={canUndo ? `เลิกทำ: ${canUndo}` : 'เลิกทำ'} keys={`${MOD} Z`} disabled={!canUndo} onClick={doUndo}>
         <Undo2 size={I} />

@@ -35,6 +35,8 @@ export const go = (r: Route): void => {
 export const pageNow = (): Page => parseRoute(window.location.hash).page;
 /** pages that keep the song open and sounding */
 export const isToolPage = (p: Page): boolean => !['projects', 'studio', 'master', 'export', 'library'].includes(p);
+/** pages where instruments can be searched for; a song on stage, its master and its export are left alone */
+export const canFind = (p: Page): boolean => !['master', 'export', 'stage'].includes(p);
 
 const subscribe = (l: () => void): (() => void) => {
   window.addEventListener('hashchange', l);

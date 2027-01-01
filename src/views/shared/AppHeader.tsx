@@ -28,6 +28,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { HostButtons } from '@/ui/Host';
 import { BassClef, Logo, PadIcon } from '@/ui/icons';
 import { Menu, type MenuEntry } from '@/ui/Menu';
+import { FinderButton } from './Finder';
 import type { Tone } from '@/ui/tone';
 
 type Plain = Exclude<Page, 'studio' | 'master' | 'export' | 'setlist' | 'song' | 'stage'>;
@@ -103,6 +104,11 @@ export function AppHeader() {
     () => window.innerWidth >= 980,
     () => true,
   );
+  const roomy = useSyncExternalStore(
+    onResize,
+    () => window.innerWidth >= 1280,
+    () => true,
+  );
   const here = [...SONGS, ...PLAY, ...MORE].find((p) => p.page === page || p.inside?.includes(page)) ?? SONGS[0];
   const playing = PLAY.includes(here);
   const items = (list: Link[]): MenuEntry[] =>
@@ -172,6 +178,7 @@ export function AppHeader() {
           <span className="truncate">{song.name}</span>
         </Button>
       )}
+      <FinderButton words={roomy} />
       <IconButton label="ตั้งค่า" size={34} onClick={() => setUi({ dialog: 'settings' })}>
         <Settings2 size={18} />
       </IconButton>

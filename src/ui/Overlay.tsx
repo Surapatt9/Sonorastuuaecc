@@ -12,6 +12,7 @@ export function Modal({
   title,
   children,
   wide,
+  top,
   footer,
 }: {
   open: boolean;
@@ -19,6 +20,7 @@ export function Modal({
   title: string;
   children: ReactNode;
   wide?: boolean;
+  /** at the top of a phone, where the keyboard on the screen leaves it in view */ top?: boolean;
   footer?: ReactNode;
 }) {
   const container = usePortal();
@@ -38,7 +40,10 @@ export function Modal({
             if ((e.target as HTMLElement | null)?.closest('[data-toast]')) e.preventDefault();
           }}
           className={clsx(
-            'fixed z-50 flex flex-col border-line bg-panel shadow-pop max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:animate-sheet max-sm:rounded-t-lg max-sm:border-t sm:top-1/2 sm:left-1/2 sm:max-h-[86dvh] sm:w-[calc(100vw-2rem)] sm:-translate-1/2 sm:rounded-lg sm:border',
+            'fixed z-50 flex flex-col border-line bg-panel shadow-pop max-sm:inset-x-0 max-sm:max-h-[92dvh] sm:top-1/2 sm:left-1/2 sm:max-h-[86dvh] sm:w-[calc(100vw-2rem)] sm:-translate-1/2 sm:rounded-lg sm:border',
+            top
+              ? 'max-sm:top-0 max-sm:rounded-b-lg max-sm:border-b'
+              : 'max-sm:bottom-0 max-sm:animate-sheet max-sm:rounded-t-lg max-sm:border-t',
             wide ? 'sm:max-w-3xl' : 'sm:max-w-md',
           )}
         >

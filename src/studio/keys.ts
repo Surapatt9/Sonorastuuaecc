@@ -15,7 +15,7 @@ import { typedNote } from './noteKeys';
 import { typedPad } from './padKeys';
 import { toggleClick } from './metronome';
 import { toggleTuner } from './tuner';
-import { go, isToolPage, pageNow } from './route';
+import { canFind, go, isToolPage, pageNow } from './route';
 import { flushSave, saveByHand } from './session';
 import { stageStep } from './songLink';
 import { nudgeBar, position, seek, togglePlay, toggleRecord } from './transport';
@@ -153,6 +153,7 @@ export const SHORTCUTS: { title: string; keys: [string, string][] }[] = [
       ['+ −', 'ซูม'],
       ['F', 'ซูมให้เห็นทั้งเพลง'],
       ['↑ ↓', 'เลือกแทร็ก'],
+      [`${MOD} K`, 'ค้นหาเครื่องดนตรี'],
       ['T', 'Mute แทร็กที่เลือก'],
       ['O', 'Solo แทร็กที่เลือก'],
       ['Esc', 'ยกเลิกการเลือก'],
@@ -473,7 +474,14 @@ export function startKeys(win: Window = window): void {
     true,
   );
   win.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.isComposing || inField(e)) return;
+    if (e.defaultPrevented || e.isComposing) return;
+    // the search for instruments opens from everywhere, also out of a field
+    if (win === window && e.code === 'KeyK' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && canFind(pageNow())) {
+      e.preventDefault();
+      if (!useUi.getState().dialog && !(e.target as HTMLElement).closest?.('[role="dialog"], [role="menu"]')) setUi({ dialog: 'find' });
+      return;
+    }
+    if (inField(e)) return;
     const route = pageNow();
     const u = useUi.getState();
     const t = e.target as HTMLElement;

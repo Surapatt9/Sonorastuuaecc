@@ -1,4 +1,4 @@
-import { AudioLines, FileAudio } from 'lucide-react';
+import { AudioLines, FileAudio, Search } from 'lucide-react';
 import { familyOf, KEYBOARD_LIBRARY } from '@/audio/instruments/keyboardLibrary';
 import { PAD_LIBRARY, PAD_SOUNDS } from '@/audio/instruments/padPresets';
 import {
@@ -14,11 +14,13 @@ import type { LiveKind } from '@/model/types';
 import { addTrack } from '@/studio/actions/tracks';
 import { pickFiles } from '@/studio/files';
 import { IMPORT_ACCEPT, importFiles } from '@/studio/importer';
+import { MOD } from '@/studio/keys';
 import { focusSource, type SourceKind } from '@/studio/sources';
 import { addToolTrack } from '@/studio/toolRecord';
 import { openPanel, setUi } from '@/store/ui';
 import { AudioIcon, CATEGORY_ICON, MidiIcon } from '@/ui/icons';
 import type { MenuEntry } from '@/ui/Menu';
+import { openFinder } from '../shared/Finder';
 import { setFace } from '../play/Stage';
 import { toolInfo } from '../tools/registry';
 
@@ -92,6 +94,9 @@ export function addTrackItems(): MenuEntry[] {
   const Keys = CATEGORY_ICON.keys;
   const Pads = CATEGORY_ICON.pad;
   return [
+    // once the menu is gone: it gives the focus back first
+    { label: 'ค้นหาเครื่องดนตรี', keys: `${MOD} K`, icon: <Search size={16} />, run: () => void setTimeout(openFinder) },
+    'sep',
     {
       label: 'Audio Track',
       note: 'อัดเสียงหรือวางไฟล์เสียง',

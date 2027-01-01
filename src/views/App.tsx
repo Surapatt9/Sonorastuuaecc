@@ -12,6 +12,7 @@ import { Toasts } from '@/ui/Toasts';
 import { FONT } from '@/ui/theme';
 import { PAGE_TONE, usePageTone } from '@/ui/tone';
 import { Dashboard } from './dashboard/Dashboard';
+import { Finder } from './shared/Finder';
 import { ExportPage } from './export/ExportPage';
 import { LibraryPage } from './library/LibraryPage';
 import { MasterPage } from './master/MasterPage';
@@ -116,6 +117,7 @@ export default function App() {
       )}
       <Windows />
       <Dialogs />
+      <Finder />
       <Tips />
       <Toasts />
     </>
