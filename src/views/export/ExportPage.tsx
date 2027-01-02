@@ -162,10 +162,10 @@ function Export({ project: p }: { project: Project }) {
                       className={clsx(
                         'flex items-center gap-3.5 rounded-md px-4 py-3 text-left transition-colors max-sm:col-span-1',
                         i < 3 ? 'col-span-2' : 'col-span-3',
-                        on ? 'bg-accent-low' : 'bg-panel hover:bg-raised',
+                        on ? 'lamp bg-control' : 'bg-panel hover:bg-raised',
                       )}
                     >
-                      <span className={on ? 'text-accent-high' : 'text-dim'}>{f.icon}</span>
+                      <span className={on ? 'text-accent' : 'text-dim'}>{f.icon}</span>
                       <span className="min-w-0">
                         <span className="block text-md font-semibold">{f.name}</span>
                         <span className={clsx('block text-xs', on ? 'text-ink/85' : 'text-dim')}>{f.about}</span>
@@ -329,12 +329,12 @@ function Export({ project: p }: { project: Project }) {
                 </Field>
               )}
             </fieldset>
-            <aside className="sticky top-0 rounded-lg bg-panel p-5 max-lg:static max-sm:p-4">
+            <aside className="module sticky top-0 p-5 max-lg:static max-sm:p-4">
               {status === 'done' && result ? (
                 <Result r={result} onAgain={resetExport} onGuard={() => void runExport(p, o, span, true)} />
               ) : (
                 <>
-                  <div className="relative h-24 overflow-hidden rounded-sm bg-well p-1.5">
+                  <div className="readout relative h-24 overflow-hidden rounded-sm p-1.5">
                     <Arrangement song={sum} className="size-full" />
                     <i
                       aria-hidden
@@ -643,7 +643,7 @@ function Player({ buffer }: { buffer: AudioBuffer }) {
               play(0);
             }
           }}
-          className="relative h-16 cursor-pointer overflow-hidden rounded-sm bg-well"
+          className="readout relative h-16 cursor-pointer overflow-hidden rounded-sm"
         >
           <canvas ref={cv} aria-hidden className="block size-full" />
           {playing && <div ref={line} aria-hidden className="absolute inset-y-0 left-0 w-px bg-ink" />}

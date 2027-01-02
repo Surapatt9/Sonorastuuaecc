@@ -152,7 +152,7 @@ export function EqGraph({
       ref={box}
       role="img"
       aria-label="กราฟ EQ ลากจุดเพื่อปรับ"
-      className="relative h-full min-h-24 w-full touch-none overflow-hidden rounded-sm bg-well"
+      className="relative h-full min-h-24 w-full touch-none overflow-hidden readout rounded-sm"
       onPointerDown={(e) => {
         if (e.button) return;
         const b = nearest(e);

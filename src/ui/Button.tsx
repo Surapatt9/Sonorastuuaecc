@@ -6,11 +6,11 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 type Base = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
 const LOOK = {
-  primary: 'bg-accent text-on-accent font-semibold hover:bg-accent-high active:bg-accent',
-  normal: 'bg-control text-ink font-medium hover:bg-hover active:bg-control',
+  primary: 'face bg-key text-on-key font-semibold hover:bg-key-high active:bg-dim',
+  normal: 'face bg-control text-ink font-medium hover:bg-hover active:bg-raised',
   quiet: 'text-dim font-medium hover:bg-control hover:text-ink active:bg-raised',
   danger: 'bg-rec-low text-rec-high font-medium hover:bg-rec hover:text-ink',
-  record: 'bg-rec text-ink font-semibold hover:brightness-110',
+  record: 'face bg-rec text-ink font-semibold hover:brightness-110',
 } as const;
 
 export function Button({
@@ -102,7 +102,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={clsx('inline-flex rounded-sm bg-well p-0.5', className)}>
+    <div role="radiogroup" aria-label={label} className={clsx('readout inline-flex rounded-sm p-0.5', className)}>
       {options.map((o, i) => (
         <button
           key={o.value}
@@ -125,7 +125,7 @@ export function Segmented<T extends string>({
           className={clsx(
             'flex flex-1 items-center justify-center gap-1.5 rounded-xs whitespace-nowrap transition-colors duration-150',
             size === 'sm' ? 'h-6 px-2 text-2xs' : size === 'bar' ? 'h-7 px-2.5 text-xs pointer-coarse:h-9 max-sm:px-2' : 'h-8 px-3 text-xs',
-            o.value === value ? 'bg-control font-semibold text-ink' : 'font-medium text-dim hover:text-ink',
+            o.value === value ? 'face bg-control font-semibold text-ink' : 'font-medium text-dim hover:text-ink',
           )}
         >
           {o.label}

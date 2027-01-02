@@ -102,9 +102,9 @@ const Card = ({
   wrap?: boolean;
   children: React.ReactNode;
 }) => (
-  <section aria-label={title} className="flex grow flex-col rounded-md bg-panel px-1.5 py-2">
+  <section aria-label={title} className="module flex grow flex-col px-1.5 py-2">
     <div className="mb-0.5 flex h-5 items-center justify-between gap-2 pl-2">
-      <h3 className="text-xs font-semibold text-dim">{title}</h3>
+      <h3 className="legend">{title}</h3>
       {action}
     </div>
     <div className={clsx('flex flex-1 items-center justify-around gap-y-2', wrap && 'flex-wrap')}>{children}</div>

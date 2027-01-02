@@ -252,7 +252,7 @@ export function StagePage({ id }: { id: Id }) {
           data-tip="เพลงก่อนหน้า"
           data-keys="PageUp"
           onClick={() => void stageStep(-1)}
-          className="flex h-14 min-w-0 items-center gap-2 justify-self-start rounded-md bg-control px-4 text-left text-sm transition-colors hover:bg-hover disabled:opacity-35 max-sm:px-3"
+          className="face flex h-14 min-w-0 items-center gap-2 justify-self-start rounded-sm bg-control px-4 text-left text-sm transition-colors hover:bg-hover disabled:opacity-35 max-sm:px-3"
         >
           <ChevronLeft size={20} className="shrink-0" />
           <span className="truncate max-md:hidden">ก่อนหน้า</span>
@@ -268,7 +268,10 @@ export function StagePage({ id }: { id: Id }) {
             data-keys="Space"
             disabled={!loaded}
             onClick={togglePlay}
-            className="flex size-14 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-high disabled:opacity-40"
+            className={clsx(
+              'face flex h-14 w-20 items-center justify-center rounded-sm transition-colors disabled:opacity-40',
+              rolling ? 'bg-accent text-on-accent hover:bg-accent-high' : 'bg-key text-on-key hover:bg-key-high',
+            )}
           >
             {rolling ? <Square size={19} fill="currentColor" /> : <Play size={23} fill="currentColor" className="ml-0.5" />}
           </button>
@@ -281,7 +284,7 @@ export function StagePage({ id }: { id: Id }) {
           data-tip="เพลงถัดไป"
           data-keys="PageDown"
           onClick={() => void stageStep(1)}
-          className="flex h-14 w-full max-w-80 min-w-0 items-center gap-2 justify-self-end rounded-md bg-control px-4 text-left transition-colors hover:bg-hover disabled:opacity-60 max-sm:px-3"
+          className="face flex h-14 w-full max-w-80 min-w-0 items-center gap-2 justify-self-end rounded-sm bg-control px-4 text-left transition-colors hover:bg-hover disabled:opacity-60 max-sm:px-3"
         >
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{next ? next.title : 'เพลงสุดท้าย'}</span>

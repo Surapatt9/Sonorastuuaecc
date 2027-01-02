@@ -348,7 +348,7 @@ export function MetronomeTool() {
       onPointerUp={letGo}
       onPointerLeave={letGo}
       onPointerCancel={letGo}
-      className="flex size-11 items-center justify-center rounded-full bg-control text-ink transition-colors hover:bg-hover active:bg-raised disabled:opacity-40"
+      className="face flex size-11 items-center justify-center rounded-sm bg-control text-ink transition-colors hover:bg-hover active:bg-raised disabled:opacity-40"
     >
       {icon}
     </button>
@@ -357,30 +357,32 @@ export function MetronomeTool() {
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto bg-base">
       <div
         className={clsx(
-          'mx-auto flex max-w-5xl gap-x-12 gap-y-6 p-5 max-sm:p-3',
+          'mx-auto flex max-w-5xl gap-x-6 gap-y-5 p-5 max-sm:p-3',
           wide ? 'items-start justify-center py-8' : 'flex-col items-center',
         )}
       >
         <section aria-label="จังหวะ" className={clsx('flex w-full flex-col items-center gap-4', wide && 'max-w-md')}>
-          <Dial accents={accents}>
-            <NumberInput
-              label="BPM"
-              value={bpm}
-              min={MIN_BPM}
-              max={MAX_BPM}
-              digits={2}
-              disabled={locked}
-              onCommit={(v) => {
-                changeBpm(v);
-                endGesture();
-              }}
-              style={{ fontSize: bpm % 1 ? 44 : 64 }}
-              className="w-44 rounded-sm bg-transparent text-center leading-none font-semibold tracking-tight tabular-nums outline-accent"
-            />
-            <span className="mt-1 text-xs text-dim">BPM</span>
-            <Count />
-          </Dial>
-          <BeatLights accents={accents} />
+          <div className="readout flex w-full max-w-md flex-col items-center gap-5 rounded-md p-5 max-sm:p-4">
+            <Dial accents={accents}>
+              <NumberInput
+                label="BPM"
+                value={bpm}
+                min={MIN_BPM}
+                max={MAX_BPM}
+                digits={2}
+                disabled={locked}
+                onCommit={(v) => {
+                  changeBpm(v);
+                  endGesture();
+                }}
+                style={{ fontSize: bpm % 1 ? 44 : 64 }}
+                className="w-44 rounded-sm bg-transparent text-center leading-none font-semibold tracking-tight tabular-nums outline-accent"
+              />
+              <span className="mt-1 text-xs text-dim">BPM</span>
+              <Count />
+            </Dial>
+            <BeatLights accents={accents} />
+          </div>
           <div className="flex w-full max-w-md items-center gap-3">
             {nudge(-1, 'ลด 1 BPM', <Minus size={19} />)}
             <div className="min-w-0 flex-1">
@@ -426,7 +428,7 @@ export function MetronomeTool() {
           />
           {song && <p className="text-center text-2xs text-faint">BPM และ Time Signature ตรงกับเพลงที่เปิดอยู่ เปลี่ยนที่นี่เพลงเปลี่ยนตาม</p>}
         </section>
-        <section aria-label="ตั้งค่าคลิก" className={clsx('flex w-full flex-col gap-6', wide ? 'max-w-sm pt-2' : 'max-w-md')}>
+        <section aria-label="ตั้งค่าคลิก" className="module flex w-full max-w-md flex-col gap-6 p-5 max-sm:p-4">
           <ClickSettings />
           {usual && (
             <Button size="sm" look="quiet" className="-mt-3 self-start" onClick={() => setSettings({ clickAccents: [] })}>

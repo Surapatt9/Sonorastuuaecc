@@ -199,8 +199,8 @@ function PresetStrip({ lib, src }: { lib: KeyboardLibrary; src: Source }) {
             aria-pressed={s.id === preset.id}
             onClick={() => src.pick(s.id)}
             className={clsx(
-              'h-11 shrink-0 rounded-md px-3.5 text-sm font-medium transition-colors',
-              s.id === preset.id ? 'bg-accent text-on-accent' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+              'h-11 shrink-0 rounded-sm px-3.5 text-sm font-medium transition-colors',
+              s.id === preset.id ? 'bg-accent-low text-accent-high' : 'face bg-control text-dim hover:bg-hover hover:text-ink',
             )}
           >
             {s.name}
@@ -354,7 +354,7 @@ function LiveButton({ large }: { large?: boolean }) {
       className={clsx(
         'flex h-8 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-xs font-semibold transition-colors pointer-coarse:h-10',
         large && 'h-11!',
-        live ? 'bg-accent text-on-accent' : 'bg-control hover:bg-hover',
+        live ? 'bg-accent-low text-accent-high' : 'face bg-control hover:bg-hover',
       )}
     >
       <Radio size={14} />

@@ -182,7 +182,7 @@ export function Strings({
             onClick={() => void playString(n, preset)}
             className={clsx(
               'h-11 max-w-14 min-w-0 flex-1 rounded-sm text-sm font-semibold transition-colors data-[near=fine]:bg-accent data-[near=fine]:text-on-accent data-[near=near]:bg-hover data-[near=near]:text-ink',
-              sounds ? 'bg-accent-low text-accent-high' : 'bg-panel text-dim hover:bg-control hover:text-ink',
+              sounds ? 'bg-accent-low text-accent-high' : 'face bg-control text-dim hover:bg-hover hover:text-ink',
             )}
           >
             {noteName(n)}
@@ -240,7 +240,7 @@ function BandLine({ band, on, onChange }: { band: Band; on: boolean; onChange: (
       style={{ left: `${toPart(band[end]) * 100}%` }}
       className="absolute top-1/2 z-1 flex h-11 w-8 -translate-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm"
     >
-      <i className="h-6 w-2.5 rounded-full bg-accent" />
+      <i className="h-6 w-2.5 rounded-xs bg-linear-to-r from-dim via-ink to-dim shadow-[0_0_0_1px_oklch(0_0_0/0.45)]" />
     </div>
   );
   return (
@@ -393,12 +393,14 @@ export function TunerTool() {
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto bg-base">
       <div
         className={clsx(
-          'mx-auto flex max-w-5xl gap-x-14 gap-y-7 p-5 max-sm:p-3',
+          'mx-auto flex max-w-5xl gap-x-6 gap-y-5 p-5 max-sm:p-3',
           wide ? 'items-start justify-center py-8' : 'flex-col items-center',
         )}
       >
         <section aria-label="หน้าปัดจูนเสียง" className={clsx('@container flex w-full flex-col items-center gap-5', wide && 'max-w-md')}>
-          <Dial key={status} on={on} strings={strings?.notes} a4={s.tunerPitch} />
+          <div className="readout w-full rounded-md p-5 max-sm:p-4">
+            <Dial key={status} on={on} strings={strings?.notes} a4={s.tunerPitch} />
+          </div>
           {strings && <Strings key={s.tunerRange} {...strings} on={on} a4={s.tunerPitch} />}
           <Button
             look={on ? 'normal' : 'primary'}
@@ -416,7 +418,7 @@ export function TunerTool() {
             </p>
           )}
         </section>
-        <div className={clsx('flex w-full flex-col gap-6', wide ? 'max-w-sm pt-2' : 'max-w-md')}>
+        <div className="module flex w-full max-w-md flex-col gap-6 p-5 max-sm:p-4">
           <Range band={band} on={on} />
           <Listening on={on} />
         </div>

@@ -156,6 +156,18 @@ const Device = memo(function Device({
   }, [open]);
   const dynamic = effect.type === 'compressor' || effect.type === 'gate' || effect.type === 'limiter';
   const eq = effect.type === 'eq';
+  // a small unit has its name above the list of presets, so that it can be read
+  const small = !eq && def.params.length <= 6;
+  const presets = (
+    <EffectPresets
+      type={effect.type}
+      params={params}
+      enabled={effect.enabled}
+      onPick={(p) => setEffectParams(owner, effect.id, p, false)}
+      className={small ? 'h-6! min-w-0 flex-1 pointer-coarse:h-8!' : undefined}
+    />
+  );
+  const name = <h3 className={clsx('legend truncate', effect.enabled ? 'text-ink!' : 'text-faint!', !small && 'flex-1')}>{def.name}</h3>;
   const limits = Object.fromEntries(
     def.params.filter((d): d is NumberParam => d.kind === 'number').map((d) => [d.key, [d.min, d.max] as [number, number]]),
   );
@@ -166,12 +178,12 @@ const Device = memo(function Device({
       aria-label={def.name}
       data-tone={EFFECT_TONE[effect.type]}
       className={clsx(
-        'flex shrink-0 outline-none flex-col rounded-md border bg-panel transition-colors duration-300 max-md:w-full',
-        shown ? 'border-accent' : 'border-line',
-        eq ? 'w-[43rem]' : def.params.length > 6 ? 'w-[26rem]' : def.params.length > 4 ? 'w-[21rem]' : 'w-[16.5rem]',
+        'module flex shrink-0 outline-none flex-col border transition-colors duration-300 max-md:w-full',
+        shown ? 'border-accent' : 'border-transparent',
+        eq ? 'w-[43rem]' : !small ? 'w-[26rem]' : def.params.length > 4 ? 'w-[21rem]' : 'w-[17.5rem]',
       )}
     >
-      <header className="flex h-9 shrink-0 items-center gap-1.5 border-b border-line pr-1 pl-1.5">
+      <header className={clsx('flex shrink-0 items-center gap-1.5 border-b border-line pr-1 pl-1.5', small ? 'py-1.5' : 'h-9')}>
         <IconButton
           label={effect.enabled ? `ปิด ${def.name}` : `เปิด ${def.name}`}
           size={26}
@@ -180,14 +192,18 @@ const Device = memo(function Device({
         >
           <Power size={14} strokeWidth={2.4} />
         </IconButton>
-        <I size={15} className={effect.enabled ? 'text-accent' : 'text-faint'} />
-        <h3 className={clsx('min-w-0 flex-1 truncate text-xs font-semibold', !effect.enabled && 'text-faint')}>{def.name}</h3>
-        <EffectPresets
-          type={effect.type}
-          params={params}
-          enabled={effect.enabled}
-          onPick={(p) => setEffectParams(owner, effect.id, p, false)}
-        />
+        {small ? (
+          <div className="min-w-0 flex-1">
+            {name}
+            <div className="mt-0.5 flex items-center gap-1">{presets}</div>
+          </div>
+        ) : (
+          <>
+            <I size={15} className={effect.enabled ? 'text-accent' : 'text-faint'} />
+            {name}
+            {presets}
+          </>
+        )}
         <IconButton label="เลื่อนไปก่อนหน้า" size={24} disabled={index === 0} onClick={() => moveEffect(owner, effect.id, index - 1)}>
           <ChevronLeft size={14} />
         </IconButton>

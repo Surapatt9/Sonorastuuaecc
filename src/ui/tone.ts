@@ -26,16 +26,14 @@ export const PAGE_TONE: Partial<Record<Page, Tone>> = {
   setlist: 'voice',
 };
 
-/** gives the whole window a tone, with the menus and popovers that are attached to it */
+/** gives the whole window a tone, with the menus and popovers that are attached to it; the surfaces stay neutral */
 export function usePageTone(tone: Tone | undefined): void {
   useLayoutEffect(() => {
     if (!tone) return;
     const root = document.documentElement;
     root.dataset.tone = tone;
-    root.dataset.wash = '';
     return () => {
       delete root.dataset.tone;
-      delete root.dataset.wash;
     };
   }, [tone]);
 }

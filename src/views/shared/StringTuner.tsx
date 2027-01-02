@@ -1,4 +1,5 @@
 'use client';
+import { clsx } from 'clsx';
 import { useRef } from 'react';
 import { pitchClassName } from '@/model/theory';
 import { rangeOf } from '@/model/tuning';
@@ -76,11 +77,13 @@ export function StringTuner({ track, range, big, className }: { track: Id | unde
   const show = { on, read, strings: strings?.notes, a4 };
   return (
     <section aria-label="Tuner ของแทร็กนี้" className={className}>
-      <h3 className="mb-2 flex items-baseline justify-between text-xs font-semibold text-dim">
-        Tuner <span className="font-normal tabular-nums">A4 {a4} Hz</span>
+      <h3 className="legend mb-2 flex items-baseline justify-between">
+        Tuner <span className="font-normal tracking-normal normal-case tabular-nums">A4 {a4} Hz</span>
       </h3>
       <div className="@container flex flex-col items-center gap-3">
-        {big ? <Dial key={String(on)} {...show} idle={IDLE} /> : <Line key={String(on)} {...show} />}
+        <div className={clsx('readout w-full rounded-md', big ? 'p-4' : 'px-4 pt-3 pb-2')}>
+          {big ? <Dial key={String(on)} {...show} idle={IDLE} /> : <Line key={String(on)} {...show} />}
+        </div>
         {strings && <Strings {...strings} on={on} read={read} a4={a4} />}
       </div>
     </section>

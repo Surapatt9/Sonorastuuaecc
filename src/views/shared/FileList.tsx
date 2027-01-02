@@ -61,7 +61,7 @@ export function FileWave({ id, className }: { id: string; className?: string }) 
       role="button"
       tabIndex={0}
       aria-label="ฟังจากจุดที่คลิก"
-      className={clsx('relative cursor-pointer overflow-hidden rounded-xs bg-well', className)}
+      className={clsx('relative cursor-pointer overflow-hidden readout rounded-xs', className)}
       onClick={(e) => {
         const at = ((e.clientX - e.currentTarget.getBoundingClientRect().left) / w) * (assetManager.buffer(id)?.duration ?? 0);
         engineNow()?.preview.stop();

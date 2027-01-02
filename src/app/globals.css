@@ -1,31 +1,36 @@
 @import 'tailwindcss';
 
-/* Warm graphite with one signal colour at a time: turquoise around the song, and the colour of its family on the page
-   of an instrument (see [data-tone] below). Copper marks loop and solo, red marks recording. */
+/* A control room: the same neutral graphite on every page, so that a colour always says something. It is kept for what is
+   lit, chosen or played: turquoise around the song, the colour of its family on the page of an instrument (see [data-tone]
+   below), copper for loop and solo, red for recording. The key of the next step is the colour of aluminium. */
 @theme static {
   --color-*: initial;
-  --color-well: oklch(0.158 0.004 75);
-  --color-base: oklch(0.192 0.005 75);
-  --color-panel: oklch(0.226 0.006 75);
-  --color-raised: oklch(0.266 0.007 75);
-  --color-control: oklch(0.312 0.008 75);
-  --color-hover: oklch(0.362 0.009 75);
-  --color-line: oklch(0.286 0.006 75);
-  --color-edge: oklch(0.415 0.01 75);
-  --color-ink: oklch(0.925 0.008 85);
-  --color-dim: oklch(0.775 0.01 80);
-  --color-faint: oklch(0.675 0.01 80);
-  --color-brand: oklch(0.81 0.122 180);
-  --color-accent: oklch(0.81 0.122 180);
-  --color-accent-high: oklch(0.875 0.09 180);
-  --color-accent-low: oklch(0.34 0.052 183);
-  --color-on-accent: oklch(0.2 0.035 185);
-  --color-copper: oklch(0.79 0.125 62);
-  --color-copper-low: oklch(0.38 0.055 60);
-  --color-rec: oklch(0.63 0.215 25);
-  --color-rec-high: oklch(0.77 0.14 25);
-  --color-rec-low: oklch(0.33 0.068 25);
-  --color-warn: oklch(0.84 0.14 88);
+  --color-well: oklch(0.143 0.003 255);
+  --color-base: oklch(0.176 0.003 255);
+  --color-panel: oklch(0.212 0.004 255);
+  --color-raised: oklch(0.25 0.005 255);
+  --color-control: oklch(0.294 0.006 255);
+  --color-hover: oklch(0.348 0.007 255);
+  --color-line: oklch(0.27 0.005 255);
+  --color-edge: oklch(0.415 0.008 255);
+  --color-ink: oklch(0.935 0.003 255);
+  --color-dim: oklch(0.765 0.008 255);
+  --color-faint: oklch(0.665 0.009 255);
+  --color-key: oklch(0.885 0.004 255);
+  --color-key-high: oklch(0.95 0.003 255);
+  --color-on-key: oklch(0.2 0.006 255);
+  --color-brand: oklch(0.79 0.1 180);
+  --color-accent: oklch(0.79 0.1 180);
+  --color-accent-high: oklch(0.88 0.065 180);
+  --color-accent-low: oklch(0.322 0.036 190);
+  --color-on-accent: oklch(0.2 0.035 180);
+  --color-copper: oklch(0.77 0.108 62);
+  --color-copper-low: oklch(0.355 0.042 60);
+  --color-rec: oklch(0.54 0.19 25);
+  --color-rec-lamp: oklch(0.64 0.21 25);
+  --color-rec-high: oklch(0.755 0.135 25);
+  --color-rec-low: oklch(0.315 0.055 25);
+  --color-warn: oklch(0.83 0.125 88);
 
   --font-sans: 'Anuphan Variable', 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', ui-sans-serif, system-ui, sans-serif;
 
@@ -44,10 +49,10 @@
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.35;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
 
   --shadow-pop: 0 10px 28px -6px oklch(0.08 0 0 / 0.65), 0 2px 6px oklch(0.08 0 0 / 0.4);
   --shadow-clip: 0 6px 14px -4px oklch(0.08 0 0 / 0.6);
@@ -177,101 +182,86 @@
    Dark shades of gold turn green and those of pink turn red; `--dark-h` keeps them what they are. */
 @layer base {
   [data-tone] {
-    --wash: 1;
     --dark-h: var(--tone-h);
     --color-accent: oklch(var(--tone-l) var(--tone-c) var(--tone-h));
-    --color-accent-high: oklch(0.885 0.075 var(--tone-h));
-    --color-accent-low: oklch(0.345 0.058 var(--dark-h));
+    --color-accent-high: oklch(0.88 0.065 var(--tone-h));
+    --color-accent-low: oklch(0.322 0.036 var(--dark-h));
     --color-on-accent: oklch(0.2 0.035 var(--tone-h));
   }
   [data-tone='brand'] {
-    --tone-l: 0.81;
-    --tone-c: 0.122;
+    --tone-l: 0.79;
+    --tone-c: 0.1;
     --tone-h: 180;
     --dark-h: 190;
-    --wash: 0.6;
   }
   [data-tone='keys'] {
-    --tone-l: 0.765;
-    --tone-c: 0.128;
+    --tone-l: 0.755;
+    --tone-c: 0.104;
     --tone-h: 245;
   }
   [data-tone='glass'] {
-    --tone-l: 0.81;
-    --tone-c: 0.122;
+    --tone-l: 0.79;
+    --tone-c: 0.098;
     --tone-h: 210;
   }
   [data-tone='drums'] {
-    --tone-l: 0.785;
-    --tone-c: 0.14;
+    --tone-l: 0.77;
+    --tone-c: 0.114;
     --tone-h: 58;
   }
   [data-tone='bass'] {
-    --tone-l: 0.79;
-    --tone-c: 0.15;
+    --tone-l: 0.775;
+    --tone-c: 0.112;
     --tone-h: 150;
   }
   [data-tone='guitar'] {
-    --tone-l: 0.835;
-    --tone-c: 0.15;
+    --tone-l: 0.815;
+    --tone-c: 0.122;
     --tone-h: 90;
     --dark-h: 76;
   }
   [data-tone='synth'] {
-    --tone-l: 0.755;
-    --tone-c: 0.142;
+    --tone-l: 0.745;
+    --tone-c: 0.112;
     --tone-h: 300;
   }
   [data-tone='pro'] {
-    --tone-l: 0.765;
-    --tone-c: 0.155;
+    --tone-l: 0.755;
+    --tone-c: 0.118;
     --tone-h: 328;
   }
   [data-tone='pad'] {
-    --tone-l: 0.755;
-    --tone-c: 0.13;
+    --tone-l: 0.745;
+    --tone-c: 0.11;
     --tone-h: 28;
-    --wash: 0.75;
   }
   [data-tone='strings'] {
-    --tone-l: 0.765;
-    --tone-c: 0.142;
+    --tone-l: 0.755;
+    --tone-c: 0.112;
     --tone-h: 2;
     --dark-h: 352;
-    --wash: 0.65;
   }
   [data-tone='more'] {
-    --tone-l: 0.83;
-    --tone-c: 0.155;
+    --tone-l: 0.81;
+    --tone-c: 0.118;
     --tone-h: 118;
   }
   [data-tone='voice'] {
-    --tone-l: 0.755;
-    --tone-c: 0.122;
+    --tone-l: 0.745;
+    --tone-c: 0.1;
     --tone-h: 278;
   }
   [data-tone='fire'] {
-    --tone-l: 0.735;
-    --tone-c: 0.17;
+    --tone-l: 0.72;
+    --tone-c: 0.145;
     --tone-h: 33;
   }
   /* the colour that was chosen for a track, given as --track */
   [data-tone='track'] {
     --color-accent: var(--track);
     --color-accent-high: color-mix(in oklab, var(--track) 58%, white);
-    --color-accent-low: color-mix(in oklab, var(--track) 27%, oklch(0.2 0.005 75));
-    --color-on-accent: oklch(0.2 0.01 75);
-  }
-  /* a breath of the same hue in the surfaces of a whole page; lightness stays, so contrast does too */
-  [data-wash] {
-    --color-well: oklch(0.158 calc(0.012 * var(--wash)) var(--dark-h));
-    --color-base: oklch(0.192 calc(0.016 * var(--wash)) var(--dark-h));
-    --color-panel: oklch(0.226 calc(0.02 * var(--wash)) var(--dark-h));
-    --color-raised: oklch(0.266 calc(0.023 * var(--wash)) var(--dark-h));
-    --color-control: oklch(0.312 calc(0.026 * var(--wash)) var(--dark-h));
-    --color-hover: oklch(0.362 calc(0.03 * var(--wash)) var(--dark-h));
-    --color-line: oklch(0.286 calc(0.022 * var(--wash)) var(--dark-h));
-    --color-edge: oklch(0.415 calc(0.03 * var(--wash)) var(--dark-h));
+    --color-accent-low: color-mix(in oklab, var(--track) 17%, oklch(0.215 0.004 255));
+    --color-on-accent: oklch(0.19 0.008 255);
   }
   /* the mastering room: the lights are off, only the controls stand out of the dark */
   [data-night] {
@@ -287,6 +277,49 @@
     --color-dim: oklch(0.755 0.017 250);
     --color-faint: oklch(0.665 0.017 250);
   }
+}
+
+/* ---- what the panels are made of ----
+   Light falls from above on everything, and only as much of it as is needed to tell a key from a panel. */
+
+/* a key of the console */
+@utility face {
+  background-image: linear-gradient(oklch(1 0 0 / 0.045), transparent 70%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.06),
+    0 1px 1px oklch(0 0 0 / 0.35);
+}
+/* a key that plays: neutral at rest, with a line of light in the colour of its sound */
+@utility lamp {
+  background-image: linear-gradient(oklch(1 0 0 / 0.045), transparent 70%);
+  box-shadow:
+    inset 0 -2px 0 color-mix(in oklab, var(--color-accent) 72%, transparent),
+    inset 0 1px 0 oklch(1 0 0 / 0.06),
+    0 1px 1px oklch(0 0 0 / 0.35);
+}
+/* a unit in the rack, with a seam around it */
+@utility module {
+  border-radius: var(--radius-md);
+  background-color: var(--color-panel);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.04),
+    0 0 0 1px oklch(0 0 0 / 0.32);
+}
+/* a display behind glass */
+@utility readout {
+  background-color: var(--color-well);
+  box-shadow:
+    inset 0 1px 3px oklch(0 0 0 / 0.5),
+    0 1px 0 oklch(1 0 0 / 0.045);
+}
+/* the name engraved on a unit */
+@utility legend {
+  color: var(--color-dim);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-weight: 600;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
 }
 
 /* text and number fields, selects */
@@ -314,7 +347,7 @@
   appearance: none;
   padding-right: 1.6rem;
   text-overflow: ellipsis;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b8b2a8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23adb1b7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.45rem center;
   & option,

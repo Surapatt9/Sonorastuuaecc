@@ -69,7 +69,7 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
         aria-valuemax={100}
         aria-valuenow={Math.round(v * 100)}
         data-tip={WHEELS[wheel].tip}
-        className="relative min-h-10 w-8 flex-1 cursor-ns-resize touch-none overflow-hidden rounded-md bg-well"
+        className="relative min-h-10 w-8 flex-1 cursor-ns-resize touch-none overflow-hidden readout rounded-sm"
         onPointerDown={(e) => {
           if (e.button) return;
           e.preventDefault();
@@ -103,14 +103,23 @@ function WheelStrip({ wheel, to, name }: { wheel: Wheel; to: Target; name: strin
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') back();
         }}
       >
-        {wheel === 'pitch' && <i aria-hidden className="absolute inset-x-1.5 top-1/2 h-px bg-edge" />}
-        {wheel !== 'pitch' && <i aria-hidden className="absolute inset-x-0 bottom-0 bg-accent-low" style={{ height: `${v * 100}%` }} />}
+        {/* a metal cap on a rail, which is lit as far as the wheel is turned up */}
+        <i aria-hidden className="absolute inset-y-1.5 left-1/2 w-0.5 -translate-x-1/2 bg-control" />
+        {wheel === 'pitch' ? (
+          <i aria-hidden className="absolute inset-x-1.5 top-1/2 h-px bg-edge" />
+        ) : (
+          <i
+            aria-hidden
+            className="absolute bottom-1.5 left-1/2 w-0.5 -translate-x-1/2 bg-accent"
+            style={{ height: `calc((100% - 12px) * ${v})` }}
+          />
+        )}
         <i
           aria-hidden
-          className={clsx('absolute inset-x-1 h-3 rounded-xs', Math.abs(v) > 0.001 ? 'bg-accent' : 'bg-hover')}
-          style={{ bottom: `calc(${u * 100}% - ${2 + u * 8}px)` }}
+          className="absolute inset-x-1 h-3.5 rounded-xs bg-linear-to-b from-edge to-control shadow-[inset_0_1px_0_oklch(1_0_0/0.14),0_2px_4px_oklch(0_0_0/0.5)]"
+          style={{ bottom: `calc(${u * 100}% - ${2 + u * 10}px)` }}
         >
-          <i className="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-well/60" />
+          <i className={clsx('absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2', Math.abs(v) > 0.001 ? 'bg-accent' : 'bg-dim')} />
         </i>
       </div>
       <span className="text-2xs leading-none text-dim">{WHEELS[wheel].short}</span>
@@ -256,7 +265,7 @@ export function ChordRow({ to, low }: { to: Target; low: number }) {
               if (e.key === 'Enter' || e.key === ' ') lift(i);
             }}
             onBlur={() => lift(i)}
-            className="flex h-11 min-w-0 touch-none flex-col items-center justify-center rounded-sm bg-accent-low leading-tight transition select-none hover:brightness-125 active:bg-accent active:text-on-accent"
+            className="flex h-11 min-w-0 touch-none flex-col items-center justify-center rounded-sm bg-control lamp leading-tight transition-colors select-none hover:bg-hover active:bg-accent active:text-on-accent"
           >
             <span className="max-w-full truncate px-0.5 text-sm font-semibold max-sm:px-0 max-sm:text-xs">{c.name}</span>
             <span className="text-2xs opacity-65">{c.roman}</span>
@@ -270,7 +279,7 @@ export function ChordRow({ to, low }: { to: Target; low: number }) {
         onClick={() => setSeventh(!seventh)}
         className={clsx(
           'h-11 w-10 shrink-0 rounded-sm text-sm font-semibold transition-colors',
-          seventh ? 'bg-accent-low text-accent-high' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+          seventh ? 'bg-accent-low text-accent-high' : 'face bg-control text-dim hover:bg-hover hover:text-ink',
         )}
       >
         +7

@@ -273,7 +273,7 @@ function Marker({ id, name, x, beat }: { id: string; name: string; x: number; be
       ]}
     >
       <div
-        className="pointer-events-auto absolute flex h-[17px] max-w-40 cursor-pointer touch-none items-center rounded-xs bg-ink px-1.5 text-2xs leading-none font-medium text-well"
+        className="pointer-events-auto absolute flex h-[17px] max-w-40 cursor-pointer touch-none items-center rounded-xs bg-edge px-1.5 text-2xs leading-none font-medium text-ink"
         style={{ left: x, top: LOOP_H + 1 }}
         onPointerDown={move}
         onDoubleClick={() => edit_(true)}

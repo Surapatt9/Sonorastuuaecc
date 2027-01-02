@@ -63,16 +63,15 @@ const onResize = (l: () => void): (() => void) => {
   return () => window.removeEventListener('resize', l);
 };
 
-const TAB = 'flex h-8 items-center rounded-sm px-2.5 text-sm whitespace-nowrap transition-colors';
-const ON = 'bg-accent-low font-semibold text-accent-high';
-const OFF = 'text-dim hover:bg-control/60 hover:text-ink';
+const TAB = 'relative flex h-full items-center px-3 text-sm whitespace-nowrap transition-colors';
+/** the page in view is lit from below, like the lamp of a chosen channel */
+const ON = 'font-semibold text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-accent';
+const OFF = 'text-dim hover:text-ink';
 
-const Colored = ({
-  icon: I,
-  tone,
-  tab,
-}: Link & { /** in a row of tabs, which has no room for icons in a narrow window */ tab?: boolean }) => (
-  <I size={15} data-tone={tone} className={clsx('text-accent', tab && 'max-[1100px]:hidden')} />
+const Colored = ({ icon: I, tone }: Link) => <I size={15} data-tone={tone} className="text-accent" />;
+/** in the row of tabs only the page in view has its colour; a narrow window has no room for icons */
+const TabIcon = ({ icon: I, tone, on }: Link & { on: boolean }) => (
+  <I size={15} data-tone={on ? tone : undefined} className={clsx('max-[1100px]:hidden', on ? 'text-accent' : 'text-faint')} />
 );
 
 /** a pad goes on under other instruments; it can be stopped from everywhere */
@@ -125,18 +124,18 @@ export function AppHeader() {
       aria-current={p === here ? 'page' : undefined}
       className={clsx(TAB, 'gap-1.5', p === here ? ON : OFF)}
     >
-      <Colored {...p} tab />
+      <TabIcon {...p} on={p === here} />
       {p.label}
     </a>
   );
   return (
-    <header className="flex h-[52px] shrink-0 items-center gap-1 bg-panel px-3 max-sm:px-2">
-      <a href="#projects" className="mr-4 flex shrink-0 items-center gap-2 rounded-sm max-sm:mr-1">
+    <header className="flex h-[52px] shrink-0 items-center gap-1 border-b border-well bg-panel px-3 max-sm:px-2">
+      <a href="#projects" className="mr-3 flex shrink-0 items-center gap-2 rounded-sm max-sm:mr-1">
         <Logo size={26} className="text-brand" />
-        <span className="text-sm font-bold tracking-wide max-md:sr-only">SONORA STUDIO</span>
+        <span className="text-sm font-semibold tracking-[0.12em] max-md:sr-only">SONORA STUDIO</span>
       </a>
       {wide ? (
-        <nav aria-label="หน้าหลัก" className="flex shrink-0 gap-1">
+        <nav aria-label="หน้าหลัก" className="flex h-full shrink-0">
           {SONGS.map(link)}
           <Menu items={() => items(PLAY)}>
             <button
@@ -144,7 +143,7 @@ export function AppHeader() {
               aria-label={playing ? `เครื่องดนตรี: ${here.label}` : 'เครื่องดนตรี'}
               className={clsx(TAB, 'gap-1.5', playing ? ON : OFF)}
             >
-              <Colored {...(playing ? here : PLAY[0])} tab />
+              <TabIcon {...(playing ? here : PLAY[0])} on={playing} />
               {playing ? here.label : 'เครื่องดนตรี'}
               <ChevronDown size={14} className="opacity-70" />
             </button>

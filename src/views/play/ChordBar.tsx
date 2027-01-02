@@ -223,7 +223,7 @@ export function ChordBar({
         <ChordPicker flats={flats} play={() => !useHands.getState().strumming && strum(false, v, to, strumMode ? spread : 14)} />
         <output
           aria-label="คอร์ดที่จับอยู่"
-          className="flex h-11 min-w-14 items-center justify-center rounded-sm bg-well px-2 text-md font-semibold tabular-nums"
+          className="flex h-11 min-w-14 items-center justify-center readout rounded-sm px-2 text-md font-semibold tabular-nums"
         >
           {name || <span className="text-xs font-medium text-dim">จับเอง</span>}
         </output>

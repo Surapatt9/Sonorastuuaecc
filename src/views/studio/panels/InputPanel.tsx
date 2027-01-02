@@ -92,18 +92,23 @@ export function InputPanel({
   const narrow = w < 700;
   const tuner = range && <StringTuner track={track?.id} range={range} big={h >= 520 && !narrow} className="w-full" />;
   // a third column for the tuner where there is room, else it stands under the level
-  const third = w >= 1000;
+  const framed = !!kind && !narrow;
+  const third = w >= (framed ? 1100 : 1000);
+  const unit = framed && 'module p-4';
   return (
     <div ref={box} className="flex min-h-0 flex-1 overflow-y-auto bg-base">
       <div
         className={clsx(
-          'flex min-w-0 flex-1 gap-6 self-start p-4',
-          narrow ? 'flex-col max-sm:p-3' : 'max-lg:gap-5',
-          kind && !narrow && 'mx-auto max-w-6xl py-6',
+          'flex min-w-0 flex-1 self-start p-4',
+          narrow ? 'flex-col gap-6 max-sm:p-3' : framed ? 'mx-auto max-w-6xl items-start gap-3 py-6' : 'gap-6 max-lg:gap-5',
         )}
       >
         <div
-          className={clsx('flex shrink-0 flex-col gap-3', narrow ? 'order-last w-full' : kind ? 'w-80 max-lg:w-72' : 'w-72 max-lg:w-60')}
+          className={clsx(
+            'flex shrink-0 flex-col gap-3',
+            unit,
+            narrow ? 'order-last w-full' : framed ? 'w-[22rem] max-lg:w-80' : 'w-72 max-lg:w-60',
+          )}
         >
           {!narrow && way}
           {!narrow && <What {...{ track, kind, live, kinds, busy }} />}
@@ -163,7 +168,7 @@ export function InputPanel({
             onChange={(inputProcessing) => setSettings({ inputProcessing })}
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className={clsx('flex min-w-0 flex-1 flex-col gap-4', unit)}>
           {narrow && way}
           {narrow && <What {...{ track, kind, live, kinds, busy }} />}
           <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +203,7 @@ export function InputPanel({
             <div className="min-w-0 flex-1 pt-4">
               <div className="flex items-center gap-2">
                 <Meter source={meter} label="ระดับสัญญาณเข้า" className="h-5 min-w-0 flex-1 overflow-hidden rounded-xs" />
-                <PeakReadout source={meter} className="h-6 w-12 rounded-xs bg-well text-center text-2xs tabular-nums" />
+                <PeakReadout source={meter} className="readout h-6 w-12 rounded-xs text-center text-2xs tabular-nums" />
               </div>
               <div aria-hidden className="relative mt-1 mr-14 h-4 text-2xs text-faint tabular-nums">
                 {MARKS.map((m) => (
@@ -219,7 +224,7 @@ export function InputPanel({
               : 'อัดซ้ำที่เดิมได้เรื่อย ๆ ทุกรอบเก็บเป็นเทคแยกกัน เลือกเทคที่ชอบได้ในหน้า Editor และเปิดบันทึกหลายแทร็กพร้อมกันด้วยปุ่มวงกลมแดงที่หัวแทร็ก'}
           </p>
         </div>
-        {third && tuner && <div className="w-[22rem] shrink-0">{tuner}</div>}
+        {third && tuner && <div className={clsx('shrink-0', framed ? 'w-96' : 'w-[22rem]', unit)}>{tuner}</div>}
       </div>
     </div>
   );
@@ -289,7 +294,7 @@ function What({
     return (
       <div className="flex flex-col gap-3">
         <div data-tone={live && LIVE_ICON[live].tone} className="flex items-center gap-3">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
+          <span className="readout flex size-12 shrink-0 items-center justify-center rounded-sm text-accent">
             {Icon && <Icon size={26} />}
           </span>
           <h2 className="text-lg font-semibold">อัด{now?.label}เอง</h2>
@@ -306,7 +311,7 @@ function What({
                 onClick={() => pick(x.id)}
                 className={clsx(
                   'flex h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-sm text-2xs transition-colors disabled:opacity-50',
-                  x.id === live ? 'bg-accent-low font-semibold text-ink' : 'bg-control/60 text-dim hover:bg-control hover:text-ink',
+                  x.id === live ? 'lamp bg-control font-semibold text-ink' : 'bg-raised text-dim hover:bg-control hover:text-ink',
                 )}
               >
                 <LiveIcon live={x.id} size={22} />

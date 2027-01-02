@@ -69,14 +69,14 @@ export function ChordPad({ large }: { large?: boolean }) {
               aria-pressed={on}
               onClick={() => tapChord(c)}
               className={clsx(
-                'min-w-0 rounded-md px-0.5 font-semibold transition-colors select-none',
+                'min-w-0 rounded-sm px-0.5 font-semibold transition-colors select-none',
                 large ? 'h-16 max-sm:h-14' : 'h-12',
                 name.length > 5 ? 'text-xs' : large ? 'text-lg' : 'text-md',
                 on
                   ? 'bg-accent text-on-accent'
                   : inKey.has(root)
-                    ? 'bg-accent-low text-accent-high hover:brightness-125'
-                    : 'bg-control text-dim hover:bg-hover hover:text-ink',
+                    ? 'lamp bg-control text-ink hover:bg-hover'
+                    : 'face bg-raised text-dim hover:bg-control hover:text-ink',
               )}
             >
               <span className="block truncate">{name}</span>
@@ -432,9 +432,9 @@ export function Steps({ src, large }: { src: Source; large?: boolean }) {
                   type="button"
                   aria-label={`คอร์ดที่ ${i + 1}: ${label} ${barsText(s.bars)}`}
                   className={clsx(
-                    'relative flex w-full flex-col items-center justify-center overflow-hidden rounded-md leading-tight transition-colors',
+                    'relative flex w-full flex-col items-center justify-center overflow-hidden rounded-sm leading-tight transition-colors',
                     large ? 'h-20 max-sm:h-16' : 'h-14',
-                    on ? 'bg-accent-low text-ink' : 'bg-control text-dim hover:bg-hover hover:text-ink',
+                    on ? 'bg-accent-low text-ink' : 'face bg-control text-dim hover:bg-hover hover:text-ink',
                   )}
                 >
                   {on && (

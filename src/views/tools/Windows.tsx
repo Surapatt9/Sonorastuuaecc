@@ -100,7 +100,6 @@ function PopupWindow({ id }: { id: ToolId }) {
       <div
         data-tool={id}
         data-tone={info.tone}
-        data-wash=""
         className="flex h-dvh flex-col bg-base"
         onPointerDownCapture={() => info.source && focusSource(info.source)}
       >
@@ -224,7 +223,6 @@ function FloatWindow({ id }: { id: ToolId }) {
       aria-label={`หน้าต่าง ${info.label}`}
       data-tool={id}
       data-tone={info.tone}
-      data-wash=""
       className="fixed flex animate-pop flex-col rounded-md border border-edge bg-base shadow-pop"
       style={{ left: f.x, top: f.y, width: f.w, height: f.h, zIndex: 40 + z }}
       onPointerDownCapture={() => {
@@ -277,7 +275,6 @@ export function SideTool() {
       aria-label={info.label}
       data-tool={id}
       data-tone={info.tone}
-      data-wash=""
       className="relative flex shrink-0 flex-col border-l border-edge bg-base"
       style={{ width }}
       onPointerDownCapture={() => info.source && focusSource(info.source)}

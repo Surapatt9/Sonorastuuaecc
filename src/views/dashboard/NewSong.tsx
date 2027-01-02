@@ -107,9 +107,7 @@ export function NewSong({
                 }}
                 className={clsx(
                   'flex h-11 items-center gap-2.5 rounded-sm px-3 text-left text-sm transition-colors',
-                  on
-                    ? 'bg-accent-low font-semibold outline-[1.5px] outline-accent outline-solid'
-                    : 'bg-accent-low/45 hover:bg-accent-low/80',
+                  on ? 'lamp bg-control font-semibold' : 'bg-raised text-dim hover:bg-control hover:text-ink',
                 )}
               >
                 <I size={18} className="shrink-0 text-accent" />
@@ -125,7 +123,7 @@ export function NewSong({
       <div className="grid grid-cols-[1fr_auto] gap-3">
         <div className="text-xs text-dim">
           ความเร็ว (BPM)
-          <div className="mt-1 flex h-10 items-center rounded-sm bg-well p-1">
+          <div className="readout mt-1 flex h-10 items-center rounded-sm p-1">
             <IconButton label="ลด BPM" size={30} onClick={() => step(-1)}>
               <Minus size={15} />
             </IconButton>
@@ -152,7 +150,7 @@ export function NewSong({
                   beat();
                 }
               }}
-              className="ml-0.5 flex h-[30px] items-center gap-1 rounded-sm bg-control px-2.5 font-semibold text-ink transition-colors hover:bg-hover active:bg-accent active:text-on-accent"
+              className="face ml-0.5 flex h-[30px] items-center gap-1 rounded-xs bg-control px-2.5 font-semibold text-ink transition-colors hover:bg-hover active:bg-accent active:text-on-accent"
             >
               <Hand key={taps} size={14} className={taps ? 'animate-pop' : ''} />
               Tap

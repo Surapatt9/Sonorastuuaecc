@@ -215,7 +215,7 @@ export function SetlistPage({ id }: { id: string }) {
         {ready ? (
           <Missing what="เซตลิสต์" page="setlists" label="ไปหน้าเซตลิสต์" />
         ) : (
-          <div role="status" aria-label="กำลังโหลดเซตลิสต์" className="h-60 animate-pulse rounded-lg bg-panel" />
+          <div role="status" aria-label="กำลังโหลดเซตลิสต์" className="h-60 animate-pulse module" />
         )}
       </BandPage>
     );
@@ -239,7 +239,7 @@ export function SetlistPage({ id }: { id: string }) {
   return (
     <BandPage
       title={list.name}
-      aside={<div className="sticky top-0 flex max-h-[calc(100dvh-52px-3rem)] flex-col rounded-lg bg-panel p-4">{picker}</div>}
+      aside={<div className="sticky top-0 flex max-h-[calc(100dvh-52px-3rem)] flex-col module p-4">{picker}</div>}
     >
       <div ref={box}>
         <div className="mb-1 flex items-center gap-3">

@@ -59,14 +59,9 @@ function Card({
   className?: string;
 }) {
   return (
-    <section
-      data-part={id}
-      data-tone={PART[id]}
-      aria-label={title}
-      className={clsx('flex min-w-0 scroll-mt-2 flex-col rounded-md bg-panel', className)}
-    >
+    <section data-part={id} data-tone={PART[id]} aria-label={title} className={clsx('module flex min-w-0 scroll-mt-2 flex-col', className)}>
       <header className="flex h-9 shrink-0 items-center gap-1.5 pr-1.5 pl-3">
-        <h3 className={clsx('flex-1 truncate text-xs font-semibold', off ? 'text-faint' : 'text-accent-high')}>{title}</h3>
+        <h3 className={clsx('legend flex-1 truncate', off ? 'text-faint!' : 'text-ink!')}>{title}</h3>
         {right}
       </header>
       <div className={clsx('flex min-h-0 flex-1 flex-col gap-2.5 px-3 pb-3 transition-opacity', off && 'opacity-55')}>{children}</div>
@@ -166,7 +161,7 @@ function Osc({ i, c }: { i: number; c: Ctx }) {
         </>
       }
     >
-      <WaveView params={c.params} i={i} className="h-20 rounded-sm bg-well" />
+      <WaveView params={c.params} i={i} className="h-20 readout rounded-sm" />
       <Knobs
         c={c}
         keys={['Level', 'Octave', 'Semi', 'Fine', 'Unison', 'Detune', 'Phase'].map((k) => `osc${i}${k}`)}
@@ -193,7 +188,7 @@ function Lfo({ i, c }: { i: 1 | 2; c: Ctx }) {
         </label>
       }
     >
-      <LfoView params={c.params} i={i} bpm={bpm} className="h-16 rounded-sm bg-well" />
+      <LfoView params={c.params} i={i} bpm={bpm} className="h-16 readout rounded-sm" />
       {shape?.kind === 'select' && (
         <Segmented
           size="sm"
@@ -289,7 +284,7 @@ export function SynthControls({ src, columns }: { src: Source; columns: number }
           </>
         }
       >
-        <FilterView params={src.params} onChange={src.set} onEnd={src.end} className="h-24 rounded-sm bg-well" />
+        <FilterView params={src.params} onChange={src.set} onEnd={src.end} className="h-24 readout rounded-sm" />
         <Knobs c={c} keys={['cutoff', 'resonance', 'envAmount', 'drive', 'keytrack']} className="justify-center" />
       </Card>
       <Card id="fenv" title="Filter Envelope">
@@ -298,7 +293,7 @@ export function SynthControls({ src, columns }: { src: Source; columns: number }
           keys={['fAttack', 'fDecay', 'fSustain', 'fRelease']}
           onChange={src.set}
           onEnd={src.end}
-          className="h-24 rounded-sm bg-well"
+          className="h-24 readout rounded-sm"
         />
         <Knobs c={c} keys={['fAttack', 'fDecay', 'fSustain', 'fRelease', 'pitchEnv']} className="justify-center" />
       </Card>
@@ -308,7 +303,7 @@ export function SynthControls({ src, columns }: { src: Source; columns: number }
           keys={['attack', 'decay', 'sustain', 'release']}
           onChange={src.set}
           onEnd={src.end}
-          className="h-24 rounded-sm bg-well"
+          className="h-24 readout rounded-sm"
         />
         <Knobs c={c} keys={['attack', 'decay', 'sustain', 'release', 'hold']} className="justify-center" />
       </Card>

@@ -169,7 +169,7 @@ function Strip({
           play();
         }}
         onKeyUp={lift}
-        className="h-7 w-full truncate rounded-xs bg-accent-low px-1 text-2xs font-medium transition-colors duration-75 hover:brightness-125 data-down:bg-accent data-down:text-on-accent"
+        className="lamp h-7 w-full truncate rounded-xs bg-control px-1 text-2xs font-medium transition-colors duration-75 hover:bg-hover data-down:bg-accent! data-down:text-on-accent"
       >
         {def.name}
       </button>

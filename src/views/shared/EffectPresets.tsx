@@ -1,4 +1,5 @@
 'use client';
+import { clsx } from 'clsx';
 import { Bookmark } from 'lucide-react';
 import { useEffect } from 'react';
 import { EFFECTS, presetIndex, presetOf } from '@/audio/effects/defs';
@@ -17,11 +18,13 @@ export function EffectPresets({
   params,
   enabled,
   onPick,
+  className = 'h-7! w-32',
 }: {
   type: EffectType;
   params: Params;
   enabled: boolean;
   onPick: (params: Params) => void;
+  /** size of the list */ className?: string;
 }) {
   const def = EFFECTS[type];
   const mine = useUserPresets('effect').filter((p) => p.data.type === type);
@@ -42,7 +45,7 @@ export function EffectPresets({
           if (user) onPick(user.data.params);
           else if (p) onPick(presetOf(type, p, params));
         }}
-        className="h-7! w-32 text-2xs!"
+        className={clsx('text-2xs!', className)}
       >
         {value === '-1' && (
           <option value="-1" disabled>

@@ -157,7 +157,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
       if (x + nw < keyW || x > right) continue;
       const y = Y(n.pitch);
       const on = selected.has(n.id);
-      g.fillStyle = on ? mix(base, 'white', 0.45) : mix(base, '#14120f', 0.42 + 0.56 * (n.velocity / 127));
+      g.fillStyle = on ? mix(base, 'white', 0.45) : mix(base, '#101113', 0.42 + 0.56 * (n.velocity / 127));
       const nh = row - 2;
       g.beginPath();
       g.roundRect(x + 0.5, y + 0.5, nw, nh, Math.min(3, nw / 2));
@@ -217,20 +217,20 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
         }
         continue;
       }
-      g.fillStyle = pressed ? color('accent', 1, g.canvas) : black ? '#1b1a18' : '#d9d5cd';
+      g.fillStyle = pressed ? color('accent', 1, g.canvas) : black ? '#18191b' : '#dad9d6';
       g.fillRect(0, y, keyW - 1, row);
       if (black && !pressed) {
-        g.fillStyle = '#d9d5cd';
+        g.fillStyle = '#dad9d6';
         g.fillRect(keyW * 0.64, y, keyW * 0.36 - 1, row);
-        g.fillStyle = '#8d877d';
+        g.fillStyle = '#8a8884';
         g.fillRect(keyW * 0.64, y + row / 2, keyW * 0.36 - 1, 1);
       }
       if (!black && !isBlackKey(p - 1)) {
-        g.fillStyle = '#8d877d';
+        g.fillStyle = '#8a8884';
         g.fillRect(0, y + row - 1, keyW - 1, 1);
       }
       if (p % 12 === 0 && row >= 9) {
-        g.fillStyle = '#2a2723';
+        g.fillStyle = '#26282b';
         g.font = `600 ${Math.min(12, row)}px ${FONT}`;
         g.textAlign = 'right';
         g.fillText(noteName(p), keyW - 5, y + row / 2 + 0.5);
@@ -251,7 +251,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
     g.beginPath();
     g.rect(keyW, 0, gridW, RULER);
     g.clip();
-    g.fillStyle = mix(base, '#14120f', 0.42);
+    g.fillStyle = mix(base, '#101113', 0.42);
     g.fillRect(a, RULER - 5, z - a, 5);
     const step = barStep(bar * px, 40);
     g.font = `600 12px ${FONT}`;
@@ -297,7 +297,7 @@ export function PianoRoll({ clip, track, project, compact }: { clip: MidiClip; t
       if (x < keyW - 8 || x > right + 8) continue;
       const on = selected.has(n.id);
       const vh = (n.velocity / 127) * (laneH - 8);
-      g.fillStyle = on ? color('ink') : mix(base, '#14120f', 0.85);
+      g.fillStyle = on ? color('ink') : mix(base, '#101113', 0.85);
       g.fillRect(x, bottom + laneH - 2 - vh, 2, vh);
       g.beginPath();
       g.arc(x + 1, bottom + laneH - 2 - vh, on ? 4 : 3.2, 0, 7);

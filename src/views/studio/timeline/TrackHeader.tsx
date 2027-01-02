@@ -70,7 +70,7 @@ export function ArmButton({ track, size = 24 }: { track: Track; size?: number })
       tone="rec"
       disabled={busy}
       onClick={() => toggleArm(track.id)}
-      className={clsx('bg-ink/7', !armed && 'text-rec-high')}
+      className={clsx('bg-ink/7', !armed && 'text-rec-lamp')}
     >
       <Circle size={11} fill="currentColor" strokeWidth={0} />
     </IconButton>
@@ -112,10 +112,10 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
     <span
       data-tip={compact ? roleOf(track) : `${roleOf(track)} ลากเพื่อเรียงแทร็ก`}
       className={clsx(
-        'flex shrink-0 items-center justify-center rounded-sm text-well',
+        'flex shrink-0 items-center justify-center rounded-sm',
+        selected ? 'bg-accent text-on-accent' : 'readout text-accent',
         compact ? 'size-6' : 'size-7 cursor-grab touch-none active:cursor-grabbing',
       )}
-      style={{ background: track.color }}
       onPointerDown={compact ? undefined : (e) => reorder(e, track.id)}
     >
       {sound === 'loading' ? <LoaderCircle size={15} className="animate-spin" /> : <TrackIcon track={track} size={compact ? 14 : 16} />}
@@ -141,11 +141,12 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
         }}
         className={clsx(
           'sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-1.5 border-r border-b border-line transition-colors duration-100',
-          compact ? 'px-1.5' : 'px-2.5',
-          selected ? 'bg-accent-low' : 'bg-panel',
+          compact ? 'pr-1.5 pl-2.5' : 'pr-2.5 pl-3.5',
+          selected ? 'bg-control' : 'bg-panel',
         )}
         style={{ width, height, ...trackTone(track).style }}
       >
+        <i aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />
         <div className="flex min-w-0 items-center gap-2">
           {icon}
           <EditableText
@@ -185,7 +186,7 @@ export const TrackHeader = memo(function TrackHeader({ track, height, width, com
                   <Meter
                     source={armed && track.type === 'audio' ? `input:${track.id}` : track.id}
                     label={`มิเตอร์ ${track.name}`}
-                    className="h-[7px] w-full overflow-hidden rounded-full"
+                    className="h-[7px] w-full overflow-hidden rounded-xs"
                   />
                 </TrackFader>
                 <TrackPan track={track} bare size={25} />

@@ -104,8 +104,8 @@ function Latest({ song }: { song: ProjectSummary }) {
   const [renaming, rename] = useState(false);
   return (
     <RightClick items={() => items(song, () => rename(true))}>
-      <article className="group relative overflow-hidden rounded-lg bg-panel transition-colors hover:bg-raised">
-        <div className="relative h-44 bg-well p-3 max-sm:h-32">
+      <article className="group module relative overflow-hidden transition-colors hover:bg-raised">
+        <div className="readout relative h-44 p-3 max-sm:h-32">
           <Arrangement song={song} className="size-full" />
           {!song.beats && <p className="absolute inset-0 flex items-center justify-center text-sm text-faint">ยังไม่มีคลิป</p>}
         </div>
@@ -124,7 +124,7 @@ function Latest({ song }: { song: ProjectSummary }) {
               ) : (
                 <a
                   href={routeHash({ page: 'studio', id: song.id })}
-                  className="block truncate outline-none after:absolute after:inset-0 after:z-1 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+                  className="block truncate outline-none after:absolute after:inset-0 after:z-1 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
                 >
                   {song.name}
                 </a>
@@ -158,7 +158,7 @@ function Row({ song }: { song: ProjectSummary }) {
   return (
     <RightClick items={() => items(song, () => rename(true))}>
       <li className="row-hover relative flex items-center gap-4 px-3 py-2.5 max-sm:gap-3 max-sm:px-2">
-        <span className="block h-12 w-36 shrink-0 rounded-sm bg-well p-1 max-sm:w-20">
+        <span className="readout block h-12 w-36 shrink-0 rounded-sm p-1 max-sm:w-20">
           <Arrangement song={song} className="size-full" />
         </span>
         <div className="min-w-0 flex-1">
@@ -257,16 +257,14 @@ function Welcome({ onDemo }: { onDemo: () => void }) {
     ['มิกซ์ ทำ Mastering แล้วส่งออก', 'ปรับระดับเสียง ใส่เอฟเฟกต์ ปรับเสียงทั้งเพลง แล้วดาวน์โหลดเป็น WAV, MP3 หรือ FLAC'],
   ];
   return (
-    <section className="rounded-lg bg-panel p-7 max-sm:p-5">
+    <section className="module p-7 max-sm:p-5">
       <h2 className="text-xl font-semibold">ยังไม่มีเพลงในเครื่องนี้</h2>
       <p className="mt-1 max-w-prose text-sm text-dim">ตั้งชื่อแล้วกดสร้างเพลงได้เลย งานจะบันทึกอัตโนมัติในเบราว์เซอร์นี้</p>
       <ol className="mt-6 grid gap-5 sm:grid-cols-3">
         {steps.map(([a, b], i) => (
-          <li key={a} data-tone={(['keys', 'drums', 'pro'] as const)[i]} className="text-sm">
+          <li key={a} className="text-sm">
             <span className="flex items-start gap-2 font-semibold">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-accent-low text-xs text-accent-high tabular-nums">
-                {i + 1}
-              </span>
+              <span className="readout flex size-6 shrink-0 items-center justify-center rounded-sm text-xs tabular-nums">{i + 1}</span>
               <span className="pt-0.5">{a}</span>
             </span>
             <span className="mt-1.5 block text-xs text-dim">{b}</span>
@@ -283,7 +281,7 @@ function Welcome({ onDemo }: { onDemo: () => void }) {
             เปิดเพลงตัวอย่าง
           </Button>
         </div>
-        <div className="mt-4 h-40 rounded-sm bg-well p-3 max-sm:h-28">
+        <div className="readout mt-4 h-40 rounded-sm p-3 max-sm:h-28">
           <Arrangement song={demo} className="size-full" />
         </div>
       </div>
@@ -359,7 +357,7 @@ export function Dashboard() {
             )}
             <Recovery />
             {!list ? (
-              <div aria-label="กำลังโหลดรายการเพลง" role="status" className="h-60 animate-pulse rounded-lg bg-panel" />
+              <div aria-label="กำลังโหลดรายการเพลง" role="status" className="module h-60 animate-pulse" />
             ) : !list.length ? (
               <Welcome onDemo={demo} />
             ) : (
@@ -399,7 +397,7 @@ export function Dashboard() {
             )}
           </main>
           <aside className={clsx(!empty && 'max-lg:hidden')}>
-            <div className="rounded-lg bg-panel p-5 max-sm:p-4">
+            <div className="module p-5 max-sm:p-4">
               <NewSong onOpenFile={pick} onMaster={master} onDemo={empty ? undefined : demo} />
             </div>
           </aside>

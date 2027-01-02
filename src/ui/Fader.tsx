@@ -114,16 +114,16 @@ export function Fader({ db, onChange, onEnd, label, vertical, className, childre
           />
           <span
             aria-hidden
-            className="absolute left-1/2 flex h-[26px] w-6 -translate-x-1/2 items-center rounded-xs border border-edge bg-hover shadow-[0_2px_5px_oklch(0.08_0_0/0.5)]"
+            className="absolute left-1/2 flex h-[26px] w-[22px] -translate-x-1/2 items-center rounded-xs bg-[linear-gradient(var(--color-edge),var(--color-hover)_32%,var(--color-raised)_47%,var(--color-raised)_53%,var(--color-hover)_68%,var(--color-control))] shadow-[inset_0_1px_0_oklch(1_0_0/0.16),0_0_0_1px_oklch(0_0_0/0.45),0_3px_6px_oklch(0_0_0/0.5)]"
             style={{ bottom: `calc((100% - 26px) * ${u})` }}
           >
-            <span className="h-0.5 w-full" style={{ background: color }} />
+            <span className="h-0.5 w-full bg-ink" />
           </span>
         </>
       ) : (
         <span
           aria-hidden
-          className="absolute top-1/2 h-4 w-2 -translate-y-1/2 rounded-xs bg-ink shadow-[0_1px_3px_oklch(0.08_0_0/0.6)]"
+          className="absolute top-1/2 h-4 w-2 -translate-y-1/2 rounded-xs bg-linear-to-r from-dim via-ink to-dim shadow-[0_0_0_1px_oklch(0_0_0/0.45),0_1px_3px_oklch(0_0_0/0.5)]"
           style={{ left: `calc(2px + (100% - 12px) * ${u})` }}
         />
       )}

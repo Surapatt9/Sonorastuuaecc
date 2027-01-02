@@ -148,8 +148,8 @@ export function Dock({ project, track }: { project: Project; track: Track | unde
         </div>
         {track && panel !== 'mixer' && !(panel === 'effects' && project.tracks.every((t) => t.id !== track.id)) && (
           <span className="ml-2 flex min-w-0 items-center gap-1.5 text-xs text-dim max-lg:hidden">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-xs text-well" style={{ background: track.color }}>
-              <TrackIcon track={track} size={12} />
+            <span className="flex shrink-0" style={{ color: track.color }}>
+              <TrackIcon track={track} size={15} />
             </span>
             <span className="truncate">{track.name}</span>
           </span>

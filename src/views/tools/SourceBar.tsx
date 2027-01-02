@@ -22,7 +22,7 @@ export function RecordButton({ kind, className }: { kind: SourceKind; className?
   return (
     <Button
       size="sm"
-      look={recording ? 'record' : 'danger'}
+      look={recording ? 'record' : 'normal'}
       className={className}
       disabled={busy}
       data-tip={song || recording ? undefined : 'สร้างเพลงใหม่ให้และเริ่มอัด'}
@@ -33,7 +33,7 @@ export function RecordButton({ kind, className }: { kind: SourceKind; className?
         ) : recording ? (
           <Square size={11} fill="currentColor" className="animate-rec" />
         ) : (
-          <Circle size={12} fill="currentColor" strokeWidth={0} />
+          <Circle size={12} fill="currentColor" strokeWidth={0} className="text-rec-lamp" />
         )
       }
       onClick={() => void toggleToolRecord(kind)}

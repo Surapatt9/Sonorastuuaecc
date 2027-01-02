@@ -47,11 +47,11 @@ export function InstrumentNav({ project, track, large }: { project: Project; tra
             onClick={() => open(kind)}
             className={clsx(
               'flex items-center justify-center rounded-sm font-medium transition-colors',
-              large ? 'h-20 w-28 flex-col gap-1.5 bg-control text-sm hover:bg-hover' : 'h-7 gap-1.5 px-2 text-xs',
+              large ? 'face h-20 w-28 flex-col gap-1.5 bg-control text-sm hover:bg-hover' : 'h-7 gap-1.5 px-2 text-xs',
               !large && (on ? 'bg-accent-low text-accent-high' : 'text-dim hover:bg-control/60 hover:text-ink'),
             )}
           >
-            <Icon size={large ? 26 : 15} className="text-accent" />
+            <Icon size={large ? 26 : 15} className={large || on ? 'text-accent' : undefined} />
             <span className={clsx(!large && 'max-xl:hidden max-lg:inline max-sm:hidden')}>{label}</span>
           </button>
         );

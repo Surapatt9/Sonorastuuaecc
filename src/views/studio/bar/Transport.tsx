@@ -33,6 +33,9 @@ import { Pop, PopClose } from '@/ui/Overlay';
 import { ClickSettings } from '../../tools/MetronomeTool';
 import { KeyPicker } from './KeyPicker';
 
+/** The keys of the transport stand side by side in one housing, like on a tape machine, and light up while they work. */
+const key = (lit = false): string => clsx('face rounded-xs!', !lit && 'bg-control enabled:hover:bg-hover!');
+
 export function TransportButtons({
   size = 36,
   record = true,
@@ -52,8 +55,8 @@ export function TransportButtons({
   const rolling = state !== 'stopped';
   const recording = status === 'recording';
   return (
-    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="ควบคุมการเล่น">
-      <IconButton label="กลับไปต้นเพลง" keys="Enter" size={size} disabled={recording || !song} onClick={() => void seek(0)}>
+    <div className="readout flex shrink-0 items-center gap-px rounded-sm p-px" role="group" aria-label="ควบคุมการเล่น">
+      <IconButton label="กลับไปต้นเพลง" keys="Enter" size={size} disabled={recording || !song} onClick={() => void seek(0)} className={key()}>
         <SkipBack size={16} fill="currentColor" />
       </IconButton>
       <IconButton
@@ -62,7 +65,7 @@ export function TransportButtons({
         size={size}
         disabled={!song || loading || status === 'preparing' || status === 'saving'}
         onClick={() => (rolling ? stop() : void play())}
-        className="w-11! bg-accent! text-on-accent! enabled:hover:bg-accent-high!"
+        className={clsx(key(rolling), 'w-12!', rolling ? 'bg-accent! text-on-accent! enabled:hover:bg-accent-high!' : 'text-ink!')}
       >
         {loading ? (
           <LoaderCircle size={18} className="animate-spin" />
@@ -72,7 +75,7 @@ export function TransportButtons({
           <Play size={18} fill="currentColor" strokeLinejoin="round" />
         )}
       </IconButton>
-      <IconButton label="หยุดแล้วกลับไปจุดเริ่ม" size={size} disabled={!song} onClick={() => stop(true)}>
+      <IconButton label="หยุดแล้วกลับไปจุดเริ่ม" size={size} disabled={!song} onClick={() => stop(true)} className={key()}>
         <Square size={14} fill="currentColor" />
       </IconButton>
       {record && (
@@ -84,7 +87,7 @@ export function TransportButtons({
           tone="rec"
           disabled={!song || status === 'preparing' || status === 'saving'}
           onClick={toggleRecord}
-          className={recording ? undefined : 'text-rec-high'}
+          className={clsx(key(recording || status === 'preparing'), !recording && 'text-rec-lamp')}
         >
           {status === 'preparing' || status === 'saving' ? (
             <LoaderCircle size={17} className="animate-spin" />
@@ -103,6 +106,7 @@ export function TransportButtons({
         tone="copper"
         disabled={recording || !song}
         onClick={toggleSongLoop}
+        className={key(loop)}
       >
         <Repeat size={16} />
       </IconButton>
@@ -111,7 +115,17 @@ export function TransportButtons({
 }
 
 /** bar, beat and time; counts down before a recording begins */
-export function Clock({ project, small, className }: { project: Project; small?: boolean; className?: string }) {
+export function Clock({
+  project,
+  small,
+  bare,
+  className,
+}: {
+  project: Project;
+  small?: boolean;
+  /** part of a display that is there already */ bare?: boolean;
+  className?: string;
+}) {
   const bars = useRef<HTMLSpanElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const state = useTransport((s) => s.state);
@@ -134,7 +148,8 @@ export function Clock({ project, small, className }: { project: Project; small?:
       aria-label="ตำแหน่งเล่น"
       data-tip="ห้อง . จังหวะ . เขบ็ตสองชั้น และเวลา"
       className={clsx(
-        'flex shrink-0 items-baseline justify-between gap-3 rounded-sm bg-well leading-none tabular-nums',
+        'flex shrink-0 items-baseline justify-between gap-3 leading-none tabular-nums',
+        !bare && 'readout rounded-sm',
         small ? 'h-8 px-2.5 pt-2' : 'h-9 w-[11.25rem] px-3 pt-[9px]',
         state === 'recording' || state === 'counting' ? 'text-rec-high' : 'text-ink',
         className,
@@ -156,7 +171,7 @@ export function Tempo({ project }: { project: Project }) {
   const drag = useRef<{ y: number; bpm: number } | null>(null);
   const [taps, setTaps] = useState(0);
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-sm" role="group" aria-label="ความเร็วเพลง">
+    <div className="flex h-9 shrink-0 items-center" role="group" aria-label="ความเร็วเพลง">
       <label data-tip="พิมพ์ค่า หรือลากคำว่า BPM ขึ้นลง" className="flex items-baseline gap-1 pl-2.5">
         <NumberInput
           label="BPM"
@@ -236,7 +251,7 @@ export function Tempo({ project }: { project: Project }) {
           setTaps((n) => n + 1);
           if (v) setBpm(v);
         }}
-        className="ml-0.5 flex h-full items-center gap-1 rounded-r-sm px-2 text-xs font-semibold text-dim transition-colors hover:bg-hover hover:text-ink active:bg-accent active:text-on-accent disabled:opacity-40"
+        className="ml-0.5 flex h-full items-center gap-1 px-2 text-xs font-semibold text-dim transition-colors hover:bg-hover hover:text-ink active:bg-accent active:text-on-accent disabled:opacity-40"
       >
         <Hand key={taps} size={14} className={taps ? 'animate-pop' : ''} />
         Tap

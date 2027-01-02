@@ -111,7 +111,7 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
         onPointerDown={pick}
         className={clsx(
           'flex h-full min-h-[15.5rem] w-[7.25rem] shrink-0 flex-col items-center gap-1.5 border-r border-line px-1.5 pt-1.5 pb-1.5 transition-colors',
-          selected ? 'bg-accent-low/55' : 'bg-panel',
+          selected ? 'bg-raised' : 'bg-panel',
         )}
       >
         <Slots owner={track.id} effects={track.effects} />
@@ -123,7 +123,7 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
               useDrumView.setState({ view: 'mixer', lower: 'mixer' });
               openTool('drums');
             }}
-            className="flex h-6 w-full shrink-0 items-center justify-center gap-1 rounded-xs bg-control text-2xs font-medium hover:bg-hover"
+            className="face flex h-6 w-full shrink-0 items-center justify-center gap-1 rounded-xs bg-control text-2xs font-medium hover:bg-hover"
           >
             <Drum size={12} />
             Drum Mixer
@@ -147,10 +147,17 @@ const Strip = memo(function Strip({ track }: { track: Track }) {
           <span className="pl-0.5 text-ink">
             <TrackDb track={track} />
           </span>
-          <PeakReadout source={track.id} className="h-[18px] min-w-10 rounded-xs bg-well px-1 text-dim" />
+          <PeakReadout source={track.id} className="readout h-[18px] min-w-10 rounded-xs px-1 text-dim" />
         </div>
-        <div className="flex h-7 w-full shrink-0 items-center gap-1.5 rounded-xs px-1.5 text-well" style={{ background: track.color }}>
-          <span data-tip={roleOf(track)} className="shrink-0">
+        {/* the name below a channel of a console; the chosen one is lit */}
+        <div
+          className={clsx(
+            'relative flex h-7 w-full shrink-0 items-center gap-1.5 overflow-hidden rounded-xs px-1.5',
+            selected ? 'bg-accent text-on-accent' : 'readout',
+          )}
+        >
+          {!selected && <i aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />}
+          <span data-tip={roleOf(track)} className={clsx('shrink-0', !selected && 'text-accent')}>
             <TrackIcon track={track} size={13} />
           </span>
           <EditableText
@@ -201,7 +208,7 @@ export function MixerPanel({ project }: { project: Project }) {
         </div>
         <div className="flex w-full shrink-0 items-center justify-between text-2xs tabular-nums">
           <span>{formatDb(master.volume)}</span>
-          <PeakReadout source="master" className="h-[18px] min-w-10 rounded-xs bg-well px-1 text-dim" />
+          <PeakReadout source="master" className="readout h-[18px] min-w-10 rounded-xs px-1 text-dim" />
         </div>
         <button
           type="button"
@@ -210,7 +217,7 @@ export function MixerPanel({ project }: { project: Project }) {
             setUi({ effectsOf: 'master' });
             openPanel('effects');
           }}
-          className="flex h-7 w-full shrink-0 items-center justify-center rounded-xs bg-ink text-2xs font-semibold text-well"
+          className="face flex h-7 w-full shrink-0 items-center justify-center rounded-xs bg-control text-2xs font-semibold hover:bg-hover"
         >
           Master
         </button>
@@ -218,7 +225,7 @@ export function MixerPanel({ project }: { project: Project }) {
           type="button"
           data-tip={mastered ? 'ใช้ Mastering อยู่ เปิดหน้า Mastering' : 'เปิดหน้า Mastering'}
           onClick={openMaster}
-          className="flex h-7 w-full shrink-0 items-center justify-center gap-1.5 rounded-xs bg-control text-2xs font-semibold hover:bg-hover"
+          className="face flex h-7 w-full shrink-0 items-center justify-center gap-1.5 rounded-xs bg-control text-2xs font-semibold hover:bg-hover"
         >
           <i aria-hidden className={clsx('size-1.5 rounded-full', mastered ? 'bg-accent' : 'bg-faint')} />
           Mastering

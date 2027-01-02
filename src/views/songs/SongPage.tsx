@@ -527,7 +527,7 @@ export function SongPage({ id }: { id: string }) {
         {ready ? (
           <Missing what="เพลง" page="songs" label="ไปคลังเพลง" />
         ) : (
-          <div role="status" aria-label="กำลังโหลดเพลง" className="h-60 animate-pulse rounded-lg bg-panel" />
+          <div role="status" aria-label="กำลังโหลดเพลง" className="h-60 animate-pulse module" />
         )}
       </BandPage>
     );

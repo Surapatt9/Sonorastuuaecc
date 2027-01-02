@@ -117,7 +117,7 @@ export function PianoKeys({
               key={p}
               data-key={p}
               aria-label={noteName(p)}
-              className="group/k absolute top-0 bottom-0 flex flex-col items-center justify-end gap-0.5 rounded-b-sm border-x border-b border-[#8d877d] bg-[#dedad2] pb-1 text-[#3b3732] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
+              className="group/k absolute top-0 bottom-0 flex flex-col items-center justify-end gap-0.5 rounded-b-sm border-x border-b border-[#8a8884] bg-[#dddcd8] pb-1 text-[#35363a] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
               style={{ left: i * kw, width: kw }}
             >
               {letter(p) && <span className="text-2xs leading-none font-semibold pointer-coarse:hidden">{letter(p)}</span>}
@@ -125,7 +125,7 @@ export function PianoKeys({
                 (pc === 0 ? (
                   <span className="text-2xs leading-none">{noteName(p)}</span>
                 ) : (
-                  <span className={clsx('mb-1 size-1.5 rounded-full', pcs.has(pc) ? 'bg-[#8d877d]' : 'bg-transparent')} />
+                  <span className={clsx('mb-1 size-1.5 rounded-full', pcs.has(pc) ? 'bg-[#8a8884]' : 'bg-transparent')} />
                 ))}
             </div>
           );
@@ -137,13 +137,13 @@ export function PianoKeys({
               key={p}
               data-key={p}
               aria-label={noteName(p, flats)}
-              className="absolute top-0 z-1 flex h-[61%] items-end justify-center rounded-b-xs bg-[#1d1b19] pb-1 text-[#e9e5dd] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
+              className="absolute top-0 z-1 flex h-[61%] items-end justify-center rounded-b-xs bg-[#18191b] pb-1 text-[#e6e7e9] transition-colors duration-75 data-down:bg-accent data-down:text-on-accent"
               style={{ left: left - kw * 0.31, width: kw * 0.62 }}
             >
               {letter(p) ? (
                 <span className="text-2xs leading-none font-semibold pointer-coarse:hidden">{letter(p)}</span>
               ) : h > 110 && pcs.has(p % 12) ? (
-                <span className="text-2xs leading-none text-[#a8a196]">{pitchClassName(p, flats)}</span>
+                <span className="text-2xs leading-none text-[#a3a6ab]">{pitchClassName(p, flats)}</span>
               ) : null}
             </div>
           );
@@ -240,7 +240,7 @@ function KeyRange({
         aria-disabled={all}
         data-tip={all ? undefined : 'ลากเพื่อเลื่อนไปเล่นช่วงเสียงอื่น'}
         className={clsx(
-          'relative h-5 min-w-0 flex-1 touch-none overflow-hidden rounded-xs bg-well pointer-coarse:h-7',
+          'relative h-5 min-w-0 flex-1 touch-none overflow-hidden readout rounded-xs pointer-coarse:h-7',
           !all && 'cursor-grab active:cursor-grabbing',
         )}
         onPointerDown={(e) => {

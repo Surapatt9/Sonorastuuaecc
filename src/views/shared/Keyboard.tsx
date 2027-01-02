@@ -204,8 +204,8 @@ export function DrumPads({
           data-key={p.note}
           data-tone={padTone(p)}
           className={clsx(
-            'flex min-h-11 flex-col justify-between rounded-sm bg-accent-low p-2 transition-colors duration-75 data-down:bg-accent data-down:text-on-accent',
-            selected === p.note ? 'outline-[1.5px] outline-ink outline-solid' : 'hover:brightness-125',
+            'flex min-h-11 flex-col justify-between rounded-sm bg-control lamp p-2 transition-colors duration-75 data-down:bg-accent! data-down:text-on-accent',
+            selected === p.note ? 'outline-[1.5px] outline-ink outline-solid' : 'hover:bg-hover',
           )}
         >
           <span className="truncate text-xs font-medium">{p.name}</span>

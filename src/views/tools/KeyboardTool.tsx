@@ -64,7 +64,7 @@ export function SoundHeader({ src, tile = true, children }: { src: Source; tile?
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
       {tile && (
-        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent">
+        <span aria-hidden className="readout flex size-11 shrink-0 items-center justify-center rounded-sm text-accent">
           <Icon size={24} />
         </span>
       )}

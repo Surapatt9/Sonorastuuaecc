@@ -90,7 +90,7 @@ export function InstrumentKnobs({
     <div className="flex flex-wrap gap-x-7 gap-y-4">
       {SYNTH_GROUPS.map((g) => (
         <section key={g.title}>
-          <h3 className="mb-1 pl-2 text-xs font-semibold text-dim">{g.title}</h3>
+          <h3 className="legend mb-1 pl-2">{g.title}</h3>
           <div className="flex flex-wrap gap-x-0.5 gap-y-2">
             {g.keys.map((k) => {
               const d = defs.find((x) => x.key === k);
@@ -168,7 +168,7 @@ function PresetPicker({ track, preset, name, compact }: { track: Track; preset: 
   return (
     <div className="min-w-0 flex-1">
       <div className={clsx('flex items-center gap-2.5', compact && 'sr-only')}>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-sm text-well" style={{ background: track.color }}>
+        <span className="readout flex size-10 shrink-0 items-center justify-center rounded-sm" style={{ color: track.color }}>
           <Icon size={22} strokeWidth={2} />
         </span>
         <div className="min-w-0">
@@ -306,8 +306,9 @@ function MyPresets({ src }: { src: Source }) {
       align="start"
       className="w-72"
       trigger={
-        <Button size="sm" icon={<BookmarkPlus size={14} />}>
-          พรีเซ็ตของฉัน
+        <Button size="sm" aria-label="พรีเซ็ตของฉัน" icon={<BookmarkPlus size={14} />}>
+          {/* on a phone the name of the sound needs the room */}
+          <span className="max-md:hidden">พรีเซ็ตของฉัน</span>
         </Button>
       }
     >

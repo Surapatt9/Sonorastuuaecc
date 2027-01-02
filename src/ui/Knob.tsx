@@ -83,7 +83,7 @@ export function Knob({
     setTyping(null);
   };
   const c = size / 2;
-  const r = c - 2.5;
+  const r = c - 2;
   const origin = def.origin === undefined ? 0 : toUnit(def, def.origin);
   const at = A0 + SWEEP * u;
   const knob = (
@@ -155,15 +155,21 @@ export function Knob({
       }}
     >
       {marked && <i aria-hidden data-marked className="absolute -top-0.5 -right-0.5 z-1 size-2 rounded-full bg-copper" />}
-      <svg width={size} height={size} className="block" aria-hidden>
-        <circle cx={c} cy={c} r={r - 4.5} fill={active ? 'var(--color-hover)' : 'var(--color-control)'} />
-        <path d={arc(c, r, A0, A0 + SWEEP)} fill="none" stroke="var(--color-well)" strokeWidth={3} strokeLinecap="round" />
-        <path d={arc(c, r, A0 + SWEEP * origin, at)} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" />
+      {/* the turned cap, lit from above */}
+      <i
+        aria-hidden
+        className={clsx(
+          'absolute inset-[6.5px] rounded-full bg-linear-to-b shadow-[inset_0_1px_0_oklch(1_0_0/0.13),0_2px_3px_oklch(0_0_0/0.5)]',
+          active ? 'from-edge to-hover' : 'from-hover to-raised',
+        )}
+      />
+      <svg width={size} height={size} className="relative block" aria-hidden>
+        <path d={arc(c, r, A0, A0 + SWEEP)} fill="none" stroke="var(--color-well)" strokeWidth={2.5} />
+        <path d={arc(c, r, A0 + SWEEP * origin, at)} fill="none" stroke={color} strokeWidth={2.5} />
         <path
-          d={`M${polar(c, r - 11 > 3 ? 3.5 : 1, at)}L${polar(c, r - 6.5, at)}`}
+          d={`M${polar(c, size < 30 ? 2 : 5, at)}L${polar(c, r - 4.5, at)}`}
           stroke="var(--color-ink)"
-          strokeWidth={2}
-          strokeLinecap="round"
+          strokeWidth={size < 30 ? 1.5 : 2}
         />
       </svg>
     </div>

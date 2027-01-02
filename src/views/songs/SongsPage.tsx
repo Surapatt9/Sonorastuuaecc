@@ -168,9 +168,9 @@ export function SongsPage() {
           )}
         </div>
         {!songs ? (
-          <div role="status" aria-label="กำลังโหลดคลังเพลง" className="h-60 animate-pulse rounded-lg bg-panel" />
+          <div role="status" aria-label="กำลังโหลดคลังเพลง" className="h-60 animate-pulse module" />
         ) : !all.length ? (
-          <section className="rounded-lg bg-panel p-7 max-sm:p-5">
+          <section className="module p-7 max-sm:p-5">
             <Music size={26} className="text-accent" />
             <h2 className="mt-3 text-lg font-semibold">เก็บเพลงของวงไว้ที่เดียว</h2>
             <p className="mt-1 max-w-prose text-sm text-dim">

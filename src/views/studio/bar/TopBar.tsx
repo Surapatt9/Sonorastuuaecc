@@ -161,19 +161,22 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
       </div>
       <TransportButtons />
       <RecordOptions />
-      <Clock project={project} small={!full} />
-      {full ? (
-        <>
-          <Tempo project={project} />
-          <Signature project={project} />
-          <KeyButton project={project} />
-        </>
-      ) : (
-        <SongButton project={project} />
-      )}
+      {/* one display for where the song is and how it goes */}
+      <div className="readout flex shrink-0 items-center divide-x divide-line rounded-sm">
+        <Clock project={project} small={!full} bare />
+        {full ? (
+          <>
+            <Tempo project={project} />
+            <Signature project={project} className="rounded-none!" />
+            <KeyButton project={project} className="rounded-l-none" />
+          </>
+        ) : (
+          <SongButton project={project} className="rounded-l-none" />
+        )}
+      </div>
       <MetronomeControl />
       {/* never narrower than what is in it: the song name gives way before anything lies over the transport */}
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className={clsx('flex items-center justify-end gap-2', width >= 960 && 'flex-1')}>
         {wide && (
           <div className="flex items-center gap-1.5">
             <Fader
@@ -183,9 +186,9 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
               label="ระดับเสียงรวม"
               className="flex h-9 w-28 items-center px-1.5"
             >
-              <Meter source="master" label="มิเตอร์เสียงรวม" className="h-[9px] w-full overflow-hidden rounded-full" />
+              <Meter source="master" label="มิเตอร์เสียงรวม" className="h-[9px] w-full overflow-hidden rounded-xs" />
             </Fader>
-            <PeakReadout source="master" className="h-6 w-11 rounded-xs bg-well text-center text-2xs tabular-nums" />
+            <PeakReadout source="master" className="readout h-6 w-11 rounded-xs text-center text-2xs tabular-nums" />
           </div>
         )}
         {width >= 1520 ? (
@@ -197,15 +200,16 @@ export function TopBar({ project, width }: { project: Project; width: number }) 
             <Disc3 size={18} />
           </IconButton>
         )}
-        <Button
-          look="primary"
-          icon={<Share size={16} strokeWidth={2.3} />}
-          disabled={busy}
-          onClick={openExport}
-          className={clsx(!wide && 'px-3')}
-        >
-          ส่งออก
-        </Button>
+        {/* on a tablet the name of the song needs the room */}
+        {width >= 960 ? (
+          <Button icon={<Share size={16} />} disabled={busy} onClick={openExport} className={clsx(!wide && 'px-3')}>
+            ส่งออก
+          </Button>
+        ) : (
+          <IconButton label="ส่งออก" disabled={busy} onClick={openExport}>
+            <Share size={18} />
+          </IconButton>
+        )}
       </div>
     </header>
   );
